@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>틈틈영어 개인정보처리방침 — Kali Quest</title>
+<meta name="description" content="틈틈영어(com.kaliquest.teumteum)의 개인정보처리방침. 카메라·앱 사용정보·오버레이 권한은 기기 안에서만 사용되며, 광고는 Google AdMob, 결제는 Google Play Billing으로 처리됩니다.">
+<style>
+  :root { --ink:#1b1d21; --muted:#5d6470; --line:#e6e8ec; --accent:#2f6b4f; --bg:#fbfbfc; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",Roboto,sans-serif;
+         line-height:1.7; -webkit-text-size-adjust:100%; }
+  .wrap { max-width:820px; margin:0 auto; padding:44px 20px 72px; }
+  header .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:.95rem; }
+  header .dot { width:12px; height:12px; border-radius:50%; background:var(--accent); }
+  h1 { font-size:1.72rem; line-height:1.35; margin:26px 0 6px; letter-spacing:-.01em; }
+  .meta { color:var(--muted); font-size:.9rem; margin:0 0 30px; }
+  nav.toc { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin:0 0 30px; font-size:.92rem; }
+  nav.toc ol { margin:6px 0 0; padding-left:20px; columns:2; column-gap:26px; }
+  nav.toc a { color:var(--accent); text-decoration:none; }
+  section { background:#fff; border:1px solid var(--line); border-radius:14px; padding:22px 22px 8px; margin:0 0 16px; }
+  h2 { font-size:1.1rem; margin:0 0 12px; }
+  h3 { font-size:1rem; margin:20px 0 6px; }
+  p, li { font-size:.96rem; color:#31363d; }
+  p { margin:0 0 14px; }
+  ul { margin:0 0 14px; padding-left:20px; }
+  li { margin-bottom:6px; }
+  strong { color:#14171b; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.86em; background:#f2f4f6; padding:1px 5px; border-radius:5px; }
+  table { width:100%; border-collapse:collapse; margin:4px 0 18px; font-size:.92rem; }
+  th, td { border:1px solid var(--line); padding:9px 10px; text-align:left; vertical-align:top; }
+  th { background:#f6f8f7; font-weight:600; white-space:nowrap; }
+  a { color:var(--accent); }
+  .note { background:#f4f8f5; border-left:3px solid var(--accent); border-radius:0 8px 8px 0; padding:12px 14px; margin:0 0 18px; font-size:.93rem; }
+  .en { border-top:1px dashed var(--line); }
+  footer { margin-top:34px; padding-top:20px; border-top:1px solid var(--line); color:var(--muted); font-size:.87rem; }
+  @media (max-width:520px){ h1 { font-size:1.4rem; } nav.toc ol { columns:1; } th { white-space:normal; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div class="brand"><span class="dot"></span>Kali Quest</div></header>
+
+  <h1>틈틈영어 개인정보처리방침</h1>
+  <p class="meta">앱 이름: 틈틈영어 (VocaBreak) · 패키지: <code>com.kaliquest.teumteum</code> · 운영: Kali Quest<br>
+  시행일: 2026-12-14 · 문의: <a href="mailto:halfmoonface77@gmail.com">halfmoonface77@gmail.com</a></p>
+
+  <nav class="toc">
+    <strong>목차</strong>
+    <ol>
+      <li><a href="#s1">총칙</a></li>
+      <li><a href="#s2">처리하는 정보</a></li>
+      <li><a href="#s3">앱 권한과 사용 목적</a></li>
+      <li><a href="#s4">카메라와 얼굴·시선 감지</a></li>
+      <li><a href="#s5">앱 사용정보 접근</a></li>
+      <li><a href="#s6">다른 앱 위에 표시</a></li>
+      <li><a href="#s7">광고 (Google AdMob)</a></li>
+      <li><a href="#s8">인앱 결제 (Google Play Billing)</a></li>
+      <li><a href="#s9">보관과 파기</a></li>
+      <li><a href="#s10">제3자 제공·처리 위탁·국외 이전</a></li>
+      <li><a href="#s11">이용자의 권리</a></li>
+      <li><a href="#s12">아동의 개인정보</a></li>
+      <li><a href="#s13">안전성 확보 조치</a></li>
+      <li><a href="#s14">방침의 변경</a></li>
+      <li><a href="#s15">문의처</a></li>
+      <li><a href="#english">English Summary</a></li>
+    </ol>
+  </nav>
+
+  <section id="s1">
+    <h2>1. 총칙</h2>
+    <p>Kali Quest(이하 "개발자")는 Android 앱 <strong>틈틈영어</strong>(패키지 <code>com.kaliquest.teumteum</code>, 이하 "앱")를 제공하며, 이용자의 개인정보를 소중하게 생각합니다. 본 방침은 앱이 어떤 정보에 접근하고, 그 정보를 어디에서 어떻게 처리하는지 알려 드립니다.</p>
+    <div class="note">앱은 회원가입이 없고, 개발자의 서버로 이용자의 개인정보를 전송하거나 보관하지 않습니다. 학습 설정·학습 기록 등은 이용자 기기 안에만 저장됩니다.</div>
+  </section>
+
+  <section id="s2">
+    <h2>2. 처리하는 정보</h2>
+    <p>개발자가 직접 수집·보관하는 개인정보는 없습니다. 앱이 기기 안에서 만들거나 읽는 정보는 다음과 같습니다.</p>
+    <ul>
+      <li><strong>앱 설정</strong>: 잠금 주기, 단어 표시 시간, 잠금 대상 앱 목록, 시간대·요일 스케줄, 테마 등 — 기기 내부 저장소에만 저장</li>
+      <li><strong>학습 기록</strong>: 학습 횟수, 목표 달성, 리포트에 표시되는 통계 — 기기 내부 저장소에만 저장</li>
+      <li><strong>구독 상태</strong>: Google Play에서 구매한 Pro 구독 여부 — 앱이 기기에서 확인</li>
+      <li><strong>광고·결제 관련 정보</strong>: 광고 표시와 결제를 위해 Google(AdMob·Play)이 처리하는 정보 — 아래 7·8항 참조</li>
+    </ul>
+    <p>이름, 전화번호, 이메일, 주소, 위치, 연락처, 사진, 통화·문자 기록을 수집하지 않습니다.</p>
+  </section>
+
+  <section id="s3">
+    <h2>3. 앱 권한과 사용 목적</h2>
+    <p>앱이 요청하는 권한과 사용 목적은 아래와 같습니다. 모든 처리는 기기 안에서 이루어지며, 별도로 표시한 광고·결제 목적 외에는 외부로 전송되지 않습니다.</p>
+    <table>
+      <thead><tr><th>권한</th><th>사용 목적</th><th>처리 방식</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>카메라<br><code>CAMERA</code></td>
+          <td>학습 중 이용자가 화면을 바라보고 있는지 얼굴·시선을 감지해 단어 표시를 진행</td>
+          <td>온디바이스(기기 안) 실시간 분석만. 사진·영상 촬영, 저장, 전송 없음</td>
+        </tr>
+        <tr>
+          <td>앱 사용정보 접근<br><code>PACKAGE_USAGE_STATS</code></td>
+          <td>이용자가 직접 고른 앱을 얼마나 사용했는지 확인해 학습 잠금 화면을 띄울 시점 판단</td>
+          <td>기기 안에서만 조회. 어떤 앱을 썼는지 외부 전송·보관 없음</td>
+        </tr>
+        <tr>
+          <td>다른 앱 위에 표시<br><code>SYSTEM_ALERT_WINDOW</code></td>
+          <td>지정한 앱 위에 학습 잠금 화면(단어 화면)을 표시</td>
+          <td>화면 표시에만 사용. 다른 앱의 내용을 읽거나 수집하지 않음</td>
+        </tr>
+        <tr>
+          <td>알림<br><code>POST_NOTIFICATIONS</code></td>
+          <td>학습 잠금 서비스가 실행 중임을 알리는 안내 알림 표시</td>
+          <td>기기 안 표시만</td>
+        </tr>
+        <tr>
+          <td>기기 재시작 시 실행<br><code>RECEIVE_BOOT_COMPLETED</code></td>
+          <td>기기를 껐다 켜도 설정한 잠금이 이어지도록 서비스 재시작</td>
+          <td>기기 안에서만 동작</td>
+        </tr>
+        <tr>
+          <td>포그라운드 서비스<br><code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_SPECIAL_USE</code>, <code>FOREGROUND_SERVICE_CAMERA</code></td>
+          <td>화면이 꺼져 있어도 학습 잠금 감지·카메라 감지가 안정적으로 유지되도록 실행</td>
+          <td>기기 안에서만 동작</td>
+        </tr>
+        <tr>
+          <td>인터넷, 광고 ID<br><code>INTERNET</code>, <code>com.google.android.gms.permission.AD_ID</code></td>
+          <td>광고 로드와 인앱 결제 처리</td>
+          <td>Google AdMob·Google Play와의 통신에만 사용</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>카메라, 앱 사용정보 접근, 다른 앱 위에 표시 권한은 앱 최초 실행 시 이용자가 직접 허용해야 동작하며, 허용하지 않아도 카메라 없이 진행하는 학습 방식 등 일부 기능을 제외하고 앱을 사용할 수 있습니다.</p>
+  </section>
+
+  <section id="s4">
+    <h2>4. 카메라와 얼굴·시선 감지</h2>
+    <p>앱의 카메라 기능은 <strong>학습 태도 확인</strong>만을 목적으로 합니다. 카메라 영상은 기기 안에서 실시간으로 분석되어 "화면을 보고 있는지" 여부만 판단하며, 다음을 명확히 밝힙니다.</p>
+    <ul>
+      <li>사진이나 동영상을 <strong>촬영하지 않습니다</strong>.</li>
+      <li>화면·영상·얼굴 이미지를 <strong>기기에 저장하지 않습니다</strong>.</li>
+      <li>영상이나 분석 결과를 <strong>외부로 전송하지 않습니다</strong>.</li>
+      <li>얼굴 이미지를 서버로 보내는 얼굴 인식·신원 확인 기능이 없으며, 생체정보를 수집·보관하지 않습니다.</li>
+    </ul>
+    <p>카메라 권한은 기기 설정에서 언제든지 끌 수 있으며, 이 경우 카메라 없이 진행하는 학습 방식으로 동작합니다.</p>
+  </section>
+
+  <section id="s5">
+    <h2>5. 앱 사용정보 접근 (PACKAGE_USAGE_STATS)</h2>
+    <p>앱은 이용자가 지정한 앱(예: 동영상·SNS 앱)의 사용 여부를 확인하기 위해 Android의 사용정보 접근 권한을 사용합니다. 이 권한은 기기 설정에서 이용자가 직접 허용해야 하며, 앱은 다음 범위 안에서만 사용합니다.</p>
+    <ul>
+      <li>잠금 대상으로 지정한 앱이 현재 화면에 있는지, 설정한 주기가 지났는지 판단</li>
+      <li>허용된 목적 외의 분석, 통계 작성, 외부 전송, 다른 앱 모니터링에 사용하지 않음</li>
+      <li>사용 기록을 기기 밖으로 보내거나 개발자 서버에 보관하지 않음</li>
+    </ul>
+  </section>
+
+  <section id="s6">
+    <h2>6. 다른 앱 위에 표시 (SYSTEM_ALERT_WINDOW)</h2>
+    <p>앱은 지정한 앱을 사용하는 동안 그 위에 학습 잠금 화면을 덮어 표시하기 위해 "다른 앱 위에 표시" 권한을 사용합니다. 이 권한은 화면을 표시하는 데에만 쓰이며, 다른 앱의 화면 내용·입력 내용을 읽거나 저장하지 않습니다.</p>
+    <p>잠금 화면을 닫는 방법(5분 긴급 패스, 설정한 잠금 해제 조건 등)은 앱 안에서 이용자가 직접 정합니다.</p>
+  </section>
+
+  <section id="s7">
+    <h2>7. 광고 (Google AdMob)</h2>
+    <p>앱은 무료 이용자를 위해 <strong>Google AdMob</strong> 광고를 표시합니다(하단 배너, 전면 광고, 보상형 광고). 광고 표시 과정에서 Google 및 광고 파트너는 다음과 같은 정보를 처리할 수 있습니다.</p>
+    <ul>
+      <li>광고 ID(AD_ID), 기기 정보(모델·OS 버전·언어·대략적 지역), IP 주소, 광고 상호작용 정보</li>
+      <li>맞춤 광고 제공, 광고 빈도 제한, 부정 클릭 방지, 광고 성과 측정</li>
+    </ul>
+    <p>이 정보는 Google의 정책에 따라 처리되며, 개발자는 개별 이용자를 식별할 수 있는 형태로 이를 보관하지 않습니다. 맞춤 광고는 기기 설정에서 끌 수 있습니다.</p>
+    <ul>
+      <li>Android: 설정 → Google → 광고 → <em>광고 ID 삭제/재설정</em>, <em>맞춤 광고 끄기</em></li>
+      <li>Google 광고 정책: <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener">policies.google.com/technologies/ads</a></li>
+      <li>Google의 파트너 사이트·앱 데이터 이용: <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">policies.google.com/technologies/partner-sites</a></li>
+    </ul>
+  </section>
+
+  <section id="s8">
+    <h2>8. 인앱 결제 (Google Play Billing)</h2>
+    <p>앱의 Pro 구독(월간·연간, 상품 ID <code>teum_pro</code>)은 <strong>Google Play 인앱 결제</strong>로 처리됩니다.</p>
+    <ul>
+      <li>신용카드·계좌 등 결제 수단 정보는 Google이 처리하며, 개발자는 결제 수단 정보를 받거나 보관하지 않습니다.</li>
+      <li>개발자는 Google Play가 알려 주는 <strong>구독 구매·갱신·취소 상태</strong>만 확인하여 Pro 기능을 켜고 끕니다.</li>
+      <li>구독 취소·환불은 Google Play 계정의 정기 결제 관리에서 할 수 있습니다.</li>
+    </ul>
+  </section>
+
+  <section id="s9">
+    <h2>9. 보관과 파기</h2>
+    <ul>
+      <li>앱 설정과 학습 기록은 이용자 기기 안에만 저장되며, 개발자 서버에는 저장되지 않습니다.</li>
+      <li>앱을 삭제하면 기기에 저장된 앱 데이터도 함께 삭제됩니다.</li>
+      <li>앱 안의 설정 초기화 기능으로 학습 기록·설정을 언제든지 지울 수 있습니다.</li>
+      <li>광고·결제 관련 정보의 보관 기간은 Google의 정책을 따릅니다.</li>
+    </ul>
+  </section>
+
+  <section id="s10">
+    <h2>10. 제3자 제공·처리 위탁·국외 이전</h2>
+    <p>개발자는 이용자의 개인정보를 판매하거나 제3자에게 제공하지 않습니다. 다만 앱의 광고와 결제 기능을 위해 아래 서비스가 정보를 처리합니다.</p>
+    <table>
+      <thead><tr><th>제공받는 자</th><th>목적</th><th>항목</th></tr></thead>
+      <tbody>
+        <tr><td>Google LLC (AdMob)</td><td>광고 표시·성과 측정</td><td>광고 ID, 기기·접속 정보, 광고 상호작용 정보</td></tr>
+        <tr><td>Google LLC (Google Play)</td><td>인앱 결제·구독 관리</td><td>구매·구독 상태, 결제 처리 정보</td></tr>
+      </tbody>
+    </table>
+    <p>위 서비스는 미국 등 국외에서 운영되며, 해당 정보는 서비스 제공을 위해 국외로 이전될 수 있습니다. 자세한 내용은 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google 개인정보처리방침</a>을 참고하세요.</p>
+  </section>
+
+  <section id="s11">
+    <h2>11. 이용자의 권리</h2>
+    <ul>
+      <li><strong>권한 철회</strong>: 기기 설정 → 앱 → 틈틈영어 → 권한에서 카메라·알림을 끌 수 있고, 특수 접근 권한(사용정보 접근, 다른 앱 위에 표시)은 Android 설정의 해당 메뉴에서 끌 수 있습니다.</li>
+      <li><strong>데이터 삭제</strong>: 앱 내 설정 초기화 또는 앱 삭제로 기기 내 데이터를 지울 수 있습니다.</li>
+      <li><strong>광고 선택</strong>: 기기 설정에서 맞춤 광고를 끄거나 광고 ID를 재설정할 수 있습니다.</li>
+      <li><strong>문의</strong>: 아래 문의처로 개인정보 관련 요청을 할 수 있으며, 지체 없이 답변합니다.</li>
+    </ul>
+  </section>
+
+  <section id="s12">
+    <h2>12. 아동의 개인정보</h2>
+    <p>앱은 만 14세 미만 아동을 주 대상으로 하지 않으며, 아동의 개인정보를 의도적으로 수집하지 않습니다. 앱은 회원가입이 없고 개인정보를 서버로 보내지 않습니다. 보호자가 아동의 기기에서 앱을 사용하게 하는 경우, 권한 허용과 구독 결제는 보호자가 직접 관리해 주시기 바랍니다.</p>
+  </section>
+
+  <section id="s13">
+    <h2>13. 안전성 확보 조치</h2>
+    <ul>
+      <li>카메라·사용정보·화면 표시 처리를 모두 기기 안에서 수행하여 외부 유출 가능성을 줄입니다.</li>
+      <li>광고·결제 통신은 Google의 보안 연결(HTTPS)을 통해 이루어집니다.</li>
+      <li>앱은 기기 백업(<code>allowBackup=false</code>)을 사용하지 않아 앱 데이터가 백업으로 복제되지 않습니다.</li>
+    </ul>
+  </section>
+
+  <section id="s14">
+    <h2>14. 방침의 변경</h2>
+    <p>본 방침이 변경되는 경우 이 페이지에 변경 내용과 시행일을 게시합니다. 이용자 권리에 중대한 변경이 있는 경우 앱 또는 스토어 페이지를 통해 알립니다.</p>
+  </section>
+
+  <section id="s15">
+    <h2>15. 문의처</h2>
+    <p>개인정보 처리에 관한 문의, 열람·삭제 요청은 아래로 연락해 주세요.</p>
+    <ul>
+      <li>개발자: Kali Quest</li>
+      <li>이메일: <a href="mailto:halfmoonface77@gmail.com">halfmoonface77@gmail.com</a></li>
+      <li>시행일: 2026-12-14</li>
+    </ul>
+  </section>
+
+  <section id="english" class="en">
+    <h2>English Summary — Privacy Policy for 틈틈영어 (VocaBreak)</h2>
+    <p class="meta">App: 틈틈영어 (VocaBreak) · Package: <code>com.kaliquest.teumteum</code> · Developer: Kali Quest · Effective date: 2026-12-14 · Contact: <a href="mailto:halfmoonface77@gmail.com">halfmoonface77@gmail.com</a></p>
+    <p>The app has no account or sign-in, and the developer does not collect or store personal data on any server. Settings and study records stay on your device and are removed when you delete the app or reset it in-app.</p>
+    <ul>
+      <li><strong>Camera (<code>CAMERA</code>)</strong>: used only for on-device face and gaze detection while you study, to check whether you are looking at the screen. No photos or videos are taken, stored, or transmitted, and no face images or biometric data leave the device or reach any server.</li>
+      <li><strong>Usage access (<code>PACKAGE_USAGE_STATS</code>)</strong>: used on-device only, to see whether an app you selected is in use and when to show the study lock screen. Usage history is never sent off the device.</li>
+      <li><strong>Display over other apps (<code>SYSTEM_ALERT_WINDOW</code>)</strong>: used only to draw the study lock screen over the apps you choose. The app does not read or store the content of other apps.</li>
+      <li><strong>Other permissions</strong>: notifications and boot-completed restart to keep the study lock running; foreground service (special use, camera) to keep detection stable while the screen is off; internet and advertising ID for ads and in-app purchases.</li>
+      <li><strong>Advertising</strong>: Google AdMob shows banner, interstitial, and rewarded ads. Google and its partners may process the advertising ID, device and connection information, and ad interaction data for ad delivery, frequency capping, fraud prevention, and measurement. You can reset or delete your advertising ID and opt out of personalized ads in Android Settings → Google → Ads.</li>
+      <li><strong>In-app purchases</strong>: the Pro subscription (product ID <code>teum_pro</code>) is handled by Google Play Billing. Payment details are processed by Google; the developer only receives the subscription status.</li>
+      <li><strong>Third parties</strong>: Google LLC (AdMob, Google Play) processes the data described above, possibly outside your country. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google's Privacy Policy</a>.</li>
+      <li><strong>Children</strong>: the app is not primarily directed to children under 14 and does not knowingly collect their personal information.</li>
+      <li><strong>Your choices</strong>: you can revoke camera and notification permissions, disable special access permissions, clear data in-app or by uninstalling, and control personalized ads in your device settings.</li>
+      <li><strong>Changes and contact</strong>: changes to this policy are posted on this page with an effective date. Questions: <a href="mailto:halfmoonface77@gmail.com">halfmoonface77@gmail.com</a>.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <p>© 2026 Kali Quest · <a href="index.html">앱 안내</a> · <a href="privacy-vocabreak.html">VocaBreak Privacy Policy</a></p>
+  </footer>
+</div>
+</body>
+</html>
