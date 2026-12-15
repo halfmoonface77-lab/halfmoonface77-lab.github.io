@@ -452,7 +452,7 @@ function homeView() {
     <section class="hero stagger">
       <span class="eyebrow">무료 만세력 · 500원 질문</span>
       <h1>궁금하면,<br /><em>500원.</em></h1>
-      <p>사주 8글자는 무료로 보여줄게. 그 사람 속마음처럼 진짜 궁금한 건 500원에 딱 한 번만.</p>
+      <p>사주 8글자는 무료로 보여줄게. 건강운이든 재물운이든 진짜 궁금한 그 한 가지는 500원.</p>
       <div class="hero-meta">
         <span class="pill gold">커피 반 잔 값</span>
         <span class="pill">만세력 계산 + 자체 해석</span>

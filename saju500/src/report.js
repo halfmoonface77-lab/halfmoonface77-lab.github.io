@@ -1089,7 +1089,7 @@ export function buildReport(saju, questionId, opts = {}) {
         '이번 주에 잠자는 시각을 하루만 30분 앞당겨봐. 몸은 그 30분에 가장 먼저 반응해.',
         `${ELEMENT_BODY[weakEl]} 쪽을 매일 5분씩 풀어주는 동작을 하나 정해. ${ELEMENT_HABIT[weakEl]}`,
         recoverDays.length
-          ? `이번 달 회복되는 날(${daysPhrase(recoverDays).split(',')[0]}) 중 하루는 아무 일정 없는 날로 비워둬. 그 하루가 다음 주 체력을 바꿔.`
+          ? `이번 달 회복되는 날 중 ${daysPhrase(recoverDays).split(',')[0]} 하루는 아무 일정 없는 날로 비워둬. 그 하루가 다음 주 체력을 바꿔.`
           : '이번 주에 하루를 통째로 비워두고 아무 일정도 잡지 마. 몸은 그 하루에서 제일 많이 회복돼.',
       ],
       caution: `몸이 보내는 신호를 "참을 만하다"고 넘기는 쪽이 이 사주에서 제일 큰 약점이야. ${low ? '특히 잠을 줄여서 시간을 버는 방식은 이 사주에 제일 안 맞아.' : '기운이 세서 본인은 괜찮다고 느끼는 순간이 이미 무리한 뒤야.'} ${iljuCaution(saju, 'health')}`,

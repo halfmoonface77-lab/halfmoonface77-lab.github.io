@@ -15,6 +15,9 @@
 import { currentDaeun, STEMS, tenGodOf, TEN_GOD_GROUP } from './saju-engine.js';
 import { branchRelation, innerRelations, iljuInfo, flowOf, kstTodayString, QUESTION_BY_ID } from './report.js';
 
+/** Worker가 요구하는 앱 전용 헤더 — 없으면 403 client_required */
+export const CLIENT_HEADER = { 'x-saju-client': 'saju500-web/1' };
+
 export const AI_CONFIG = {
   /** Cloudflare Worker 프록시 — Gemini 3.5 Flash-Lite 로 풀이를 만든다 */
   endpoint: 'https://saju500-ai.halfmoonface77.workers.dev',
@@ -273,6 +276,7 @@ export async function fetchAiReport(saju, questionId, opts = {}) {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
+        ...CLIENT_HEADER,
         ...(sharedKey() ? { 'x-saju-key': sharedKey() } : {}),
       },
       body: JSON.stringify(payload),
