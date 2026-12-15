@@ -664,7 +664,7 @@ function chartView() {
               </span>
               <span class="go">고르기 ›</span>
             </button>`
-          : `<div class="bundle-done">${QUESTIONS.length - lockedCount}개를 열었어요 · 남은 ${lockedCount}개는 단건 ${PRICE.toLocaleString('ko-KR')}원</div>`
+          : `<div class="bundle-done">${lockedCount === 0 ? `${QUESTIONS.length}개 리포트를 모두 열었어요` : `${QUESTIONS.length - lockedCount}개를 열었어요 · 남은 ${lockedCount}개는 단건 ${PRICE.toLocaleString('ko-KR')}원`}</div>`
       }
       ${QUESTION_CATS.map(catBlock).join('')}
     </div>
