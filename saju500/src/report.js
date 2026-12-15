@@ -1160,6 +1160,7 @@ export function buildReport(saju, questionId, opts = {}) {
               ? '수입 경로를 하나만 더 얇게 만들어봐'
               : '지금 대운에 맞춰 자산으로 남는 지출을 하나 골라'
         }.`,
+        '이번 주에 안 쓰는 구독·멤버십 하나를 정리해. 금액이 작아도 매달 나가는 돈이 제일 무겁다.',
       ],
       caution: `이번 달은 예정에 없던 지출이 한 번 생겨. 그때 다른 데서 아끼려고 하면 더 새. 그냥 인정하고 넘어가. ${iljuCaution(saju, 'money')}`,
       closing: `${STRENGTH_TEXT[saju.strength.level]} 이번 달만큼은 벌이보다 그릇부터 키워.`,
@@ -1232,6 +1233,7 @@ export function buildReport(saju, questionId, opts = {}) {
           ? '이번 주 안에 지원서·포트폴리오 초안을 끝내. 완벽하지 않아도 내는 게 이겨.'
           : '이번 달은 한 달치 준비를 쌓아. 다음 달 초에 던지면 판이 달라져.',
         '지금 다니는 자리에서 성과 하나를 숫자로 남겨둬. 그게 협상에서 제일 강한 카드야.',
+        '이번 달에 동료 한 명에게 내가 맡은 일의 결과를 숫자로 한 번 공유해. 다음 기회는 그 대화에서 나와.',
       ],
       caution: `이번 달 감정적으로 사표를 던지면 다음 세 달이 힘들어져. 결정은 숫자(조건·시간·돈)로만 해. ${iljuCaution(saju, 'career')}`,
       closing: `${master.shadow}`,
