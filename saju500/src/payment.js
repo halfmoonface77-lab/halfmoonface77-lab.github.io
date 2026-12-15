@@ -1,16 +1,17 @@
 /**
  * payment.js — 결제 어댑터
  *
- * 지금은 PG 가맹점 키가 없으므로 'test' 모드로 동작한다.
- *  · test 모드: 실제 결제 없이 "500원 테스트 결제(체험)"로 즉시 열람 (금액은 그대로 표기)
+ * 지금은 PG 가맹점 키가 없으므로 'test' 모드로 동작한다(체험 결제 — 실제 청구 없음).
+ *  · test 모드: 결제 없이 즉시 열람, 열람 기록에 mode:'test' 로 남긴다
  *  · live 모드: PAYMENT_CONFIG.mode='live' + 키를 채우면 토스페이먼츠 / 포트원으로 전환
  *
  * 실결제로 바꿀 때 체크리스트
  *  1) PAYMENT_CONFIG.mode = 'live'
- *  2) 토스: clientKey(공개키) 입력, 결제 승인·검증은 서버에서 처리 (toss payments /v1/payments/confirm)
- *     포트원: storeId·channelKey(또는 impKey) 입력, 결제 조회는 서버에서 /payments/{imp_uid} 로 검증
- *  3) 본 파일의 confirmPaymentOnServer()에 서버 엔드포인트 연결
- *  4) successUrl / failUrl 페이지에서 orderId 로 서버 검증 후 열람 잠금 해제
+ *  2) 토스: clientKey(공개키) 입력 / 포트원: storeId·channelKey(또는 impKey) 입력
+ *  3) 서버 검증 엔드포인트를 PAYMENT_CONFIG.confirmEndpoint 에 넣는다
+ *     (토스 /v1/payments/confirm, 포트원 /payments/{imp_uid} 조회 — 금액·주문번호 재검증 필수)
+ *  4) 토스 리다이렉트로 돌아온 화면에서 confirmRedirectPayment() 를 호출한다(서버 검증 성공 시에만 열람 해제)
+ *  5) 서버 검증 없이 live 모드를 켜지 않는다 — 클라이언트만으로는 결제를 신뢰할 수 없다.
  *
  * ⚠️ 테스트 모드에서도 열람 기록은 실제와 같은 저장소에 남는다(mode:'test' 표시).
  */
@@ -89,7 +90,7 @@ export function clearUnlocks() {
 
 /**
  * @param {object} p
- * @param {string} p.productId 'love'|'money'|'career'|'match'
+ * @param {string} p.productId 'health'|'money'|'career'|'match'
  * @param {string} p.productName
  * @param {string} p.sajuKey 사주 식별자 (열람 잠금 키)
  * @returns {Promise<{ok:boolean, mode:string, paymentId?:string, orderId:string, amount:number, error?:string}>}
@@ -169,6 +170,30 @@ async function payWithPortOne({ productId, productName, sajuKey, orderId, amount
  * 리다이렉트 결제(토스) 성공 페이지에서 호출하는 서버 검증 훅.
  * 서버 없이 클라이언트만으로는 결제를 신뢰할 수 없으므로 반드시 서버에서 금액을 재확인한다.
  */
+/**
+ * 토스 successUrl 로 돌아온 화면에서 호출한다.
+ * 서버 검증이 성공한 경우에만 이 기기의 열람 잠금을 해제한다.
+ */
+export async function confirmRedirectPayment({ sajuKey, productId, query }) {
+  const params = query && typeof query.get === 'function' ? query : new URLSearchParams(query || '');
+  const paymentKey = params.get('paymentKey');
+  const orderId = params.get('orderId');
+  const amount = Number(params.get('amount') || PAYMENT_CONFIG.price);
+  if (!paymentKey || !orderId) return { ok: false, error: '결제 승인 정보가 없어요.' };
+  const res = await confirmPaymentOnServer({ paymentKey, orderId, amount });
+  if (!res || !res.ok) return { ok: false, error: (res && (res.error || res.message)) || '결제 확인에 실패했어요.' };
+  saveUnlock(sajuKey, productId, {
+    productId,
+    productName: `궁금하면 500원 · ${productId}`,
+    amount,
+    orderId,
+    paymentId: paymentKey,
+    mode: 'live',
+    paidAt: new Date().toISOString(),
+  });
+  return { ok: true, orderId, amount };
+}
+
 export async function confirmPaymentOnServer({ paymentKey, orderId, amount }) {
   if (!PAYMENT_CONFIG.confirmEndpoint) {
     return { ok: false, error: '서버 검증 엔드포인트가 설정되지 않았어요(PAYMENT_CONFIG.confirmEndpoint).' };

@@ -3,7 +3,7 @@
  *
  *  #/            입력
  *  #/chart       무료 만세력 (8글자·오행·오늘의 한 줄)
- *  #/q/love|money|career|match   500원 질문 리포트
+ *  #/q/health|money|career|match   500원 질문 리포트
  *  #/share       공유 카드
  */
 import { computeSaju, STEMS, BRANCHES, ELEMENTS, ELEMENT_HANJA, currentDaeun } from './saju-engine.js';
@@ -21,8 +21,9 @@ import {
   compatibility,
   shareText,
 } from './report.js';
-import { PAYMENT_CONFIG, requestPayment, hasUnlock, getUnlock, isTestMode } from './payment.js';
-import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiEndpoint } from './ai.js';
+import { PAYMENT_CONFIG, requestPayment, hasUnlock, getUnlock, isTestMode, confirmRedirectPayment } from './payment.js';
+import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId } from './ai.js';
+import { BUSINESS, BUSINESS_ROWS, LEGAL_DOCS } from './legal.js';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modal-root');
@@ -37,6 +38,7 @@ const state = {
   input: loadJSON(LAST_INPUT_KEY),
   draft: { gender: '여', unknownTime: false, zi23: false, solarTimeAdj: false },
   ai: { pending: {}, failed: {}, error: {} },
+  lastQuestion: null,
 };
 
 /* ───────────────────────── 유틸 ───────────────────────── */
@@ -77,12 +79,21 @@ function toast(msg) {
   if (!t) {
     t = document.createElement('div');
     t.className = 'toast';
+    t.setAttribute('role', 'status');
+    t.setAttribute('aria-live', 'polite');
     document.body.appendChild(t);
   }
   t.textContent = msg;
   requestAnimationFrame(() => t.classList.add('show'));
   clearTimeout(toast._timer);
-  toast._timer = setTimeout(() => t.classList.remove('show'), 2400);
+  clearTimeout(toast._removeTimer);
+  toast._timer = setTimeout(() => {
+    t.classList.remove('show');
+    // 스크린리더가 사라진 안내를 계속 읽지 않도록 DOM에서도 치운다
+    toast._removeTimer = setTimeout(() => {
+      if (t.parentNode) t.parentNode.removeChild(t);
+    }, 260);
+  }, 2400);
 }
 
 function b64urlEncode(obj) {
@@ -101,9 +112,14 @@ function b64urlDecode(str) {
 
 const elClass = { 목: 'mok', 화: 'hwa', 토: 'to', 금: 'geum', 수: 'su' };
 
+/**
+ * 열람 잠금 키 = 8글자 + 성별.
+ * 성별은 만세력을 바꾸지 않지만 대운의 순행·역행을 바꾼다. 키에 넣지 않으면
+ * 같은 생일·같은 시의 남녀가 서로의 유료 리포트를 그대로 보게 된다.
+ */
 function sajuKeyOf(saju) {
   const p = saju.pillars;
-  return `${p.year.ko}${p.month.ko}${p.day.ko}${p.hour ? p.hour.ko : 'X'}`;
+  return `${p.year.ko}${p.month.ko}${p.day.ko}${p.hour ? p.hour.ko : 'X'}·${saju.gender || '여'}`;
 }
 
 function inputToSaju(input) {
@@ -150,7 +166,8 @@ function boot() {
 
   // 토스 결제 성공 리다이렉트 처리 훅 (live 모드에서만 동작)
   const payState = state.route.params.get('payment');
-  if (payState === 'success') toast('결제가 완료됐어요. 리포트를 열어볼게요.');
+  if (payState === 'success') handlePaymentReturn();
+  if (payState === 'fail') toast('결제가 취소됐어요. 다시 시도할 수 있어요.');
 
   window.addEventListener('hashchange', () => {
     state.route = parseHash();
@@ -162,7 +179,15 @@ function boot() {
 }
 
 function go(path) {
-  location.hash = `#/${path}`;
+  const next = `#/${path}`;
+  if (location.hash === next) {
+    // 같은 주소로 이동하면 hashchange가 오지 않는다 → 지금 화면을 다시 그린다
+    state.route = parseHash();
+    render();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    return;
+  }
+  location.hash = next;
 }
 
 /* ───────────────────────── 렌더 ───────────────────────── */
@@ -223,8 +248,8 @@ function formHtml(prefix, input = {}) {
   const isLeap = calendar === 'lunar' && !!input.isLeapMonth && leapMonth === selMonth;
   const days = dayOptionsFor(calendar, selYear, selMonth, isLeap);
   const selDay = Math.min(input.day || 1, days.length);
-  const hourVal = input.hour === null || input.hour === undefined ? 'unknown' : String(input.hour);
-  const unknown = input.unknownTime || hourVal === 'unknown';
+  const unknown = !!input.unknownTime || input.hour === null || input.hour === undefined;
+  const hourVal = unknown ? 'unknown' : String(input.hour);
   const leapEnabled = calendar === 'lunar' && leapMonth > 0 && selMonth === leapMonth;
 
   return `
@@ -418,7 +443,7 @@ function homeView() {
   const inv = state.invite;
   const invBanner = inv
     ? `<div class="card" style="border-color:rgba(154,140,245,.45);background:rgba(154,140,245,.08)">
-        <h2 style="font-size:15px">💌 ${esc(inv.n || '누군가')}님이 궁합을 보자고 보냈어요</h2>
+        <h2 style="font-size:15px">💌 궁합을 보자고 부탁이 왔어요</h2>
         <p class="tiny" style="margin-top:8px">내 정보를 넣으면 두 사람 궁합을 바로 계산해 줄게요. 결제는 결과를 볼 때 500원.</p>
       </div>`
     : '';
@@ -430,7 +455,7 @@ function homeView() {
       <p>사주 8글자는 무료로 보여줄게. 그 사람 속마음처럼 진짜 궁금한 건 500원에 딱 한 번만.</p>
       <div class="hero-meta">
         <span class="pill gold">커피 반 잔 값</span>
-        <span class="pill">정통 만세력 계산</span>
+        <span class="pill">만세력 계산 + 자체 해석</span>
         <span class="pill">시간 몰라도 OK</span>
       </div>
     </section>
@@ -442,7 +467,8 @@ function homeView() {
     <p class="footer">
       입춘·절입 시각을 천문 계산으로 직접 구해 사주를 세워요.<br />
       결과는 재미와 참고용이에요. 결정은 언제나 당신 몫.
-    </p>`;
+    </p>
+    ${legalFooter()}`;
 }
 
 /* ───────── 사주 풀이(무료) ───────── */
@@ -455,15 +481,8 @@ function pillarsHtml(saju) {
     ['년', saju.pillars.year],
   ];
   const cells = order
+    .filter(([, p]) => p)
     .map(([pos, p]) => {
-      if (!p) {
-        return `<div class="pillar empty bar-to">
-          <div class="pos">${pos}</div>
-          <div class="glyph"><span class="han">?</span><span class="ko">시간 모름</span></div>
-          <div class="divider"></div>
-          <div class="glyph"><span class="han">?</span><span class="ko">시주 없음</span></div>
-        </div>`;
-      }
       const godStem = pos === '일' ? '일간' : saju.tenGodDetail.find((t) => t.label === `${pos}간`)?.tenGod || '';
       const godBranch = saju.tenGodDetail.find((t) => t.label === `${pos}지`)?.tenGod || '';
       return `<div class="pillar bar-${elClass[p.stem.el]}">
@@ -489,8 +508,8 @@ function ohangHtml(saju) {
   return Object.entries(saju.counts)
     .map(([el, count]) => {
       const pct = saju.percents[el];
-      const width = Math.max(3, Math.round((count / maxCount) * 100));
-      return `<div class="ohang-row">
+      const width = count > 0 ? Math.max(3, Math.round((count / maxCount) * 100)) : 0;
+      return `<div class="ohang-row${count === 0 ? ' zero' : ''}">
         <span class="name"><b class="el-${elClass[el]}">${ELEMENT_HANJA[el]}</b>${el}</span>
         <span class="bar bar-${elClass[el]}"><i style="width:${width}%"></i></span>
         <span class="pct">${count}개</span>
@@ -504,9 +523,10 @@ function daeunHtml(saju) {
   const d = saju.daeun;
   if (!d || !d.list || !d.list.length) return '';
   const cur = currentDaeun(saju, kstTodayString());
+  const curActive = cur && !cur.beforeStart;
   const items = d.list
     .map((x) => {
-      const isCur = cur && cur.index === x.index;
+      const isCur = curActive && cur.index === x.index;
       return `<div class="daeun-item${isCur ? ' current' : ''}">
         <span class="gz">${x.ganji}</span>
         <span class="age">${x.startAge}~${x.endAge}세</span>
@@ -522,9 +542,11 @@ function daeunHtml(saju) {
       </div>
       <div class="daeun-scroll">${items}</div>
       <p class="tiny" style="margin-top:10px">${
-        cur
-          ? `지금은 <b style="color:#f4c76a">${cur.ganji} 대운</b>(${cur.startAge}~${cur.endAge}세 · ${cur.startYear}~${cur.endYear}년 · ${cur.stemGod}).`
-          : ''
+        cur && cur.beforeStart
+          ? `아직 대운 시작 전이야. 첫 대운 <b style="color:#f4c76a">${cur.ganji}</b>가 ${cur.startAge}세(${cur.startYear}년)부터 시작돼.`
+          : cur
+            ? `지금은 <b style="color:#f4c76a">${cur.ganji} 대운</b>(${cur.startAge}~${cur.endAge}세 · ${cur.startYear}~${cur.endYear}년 · ${cur.stemGod}).`
+            : ''
       } 대운은 년간 음양과 성별로 순행·역행이 갈리고, 생일에서 절입(節入)까지 일수를 3일=1년으로 환산해 시작 나이를 정해요. 성별을 바꾸면 대운 흐름이 달라지는 이유예요.</p>
     </div>`;
 }
@@ -596,7 +618,13 @@ function chartView() {
         teaser.daeun ? ` · ${teaser.daeun.ganji} 대운` : ''
       }</div>
       <p>“${mdLite(teaser.line)}”</p>
-      <div class="note">${mdLite(teaser.elementNote)}${teaser.daeun ? ` 지금은 ${teaser.daeun.ganji} 대운(${teaser.daeun.startAge}~${teaser.daeun.endAge}세)이야.` : ''}</div>
+      <div class="note">${mdLite(teaser.elementNote)}${
+        teaser.daeun && teaser.daeun.beforeStart
+          ? ` 아직 대운 시작 전이고, 첫 대운 ${teaser.daeun.ganji}는 ${teaser.daeun.startAge}세(${teaser.daeun.startYear}년)부터야.`
+          : teaser.daeun
+            ? ` 지금은 ${teaser.daeun.ganji} 대운(${teaser.daeun.startAge}~${teaser.daeun.endAge}세)이야.`
+            : ''
+      }</div>
     </div>
 
     <div class="card" style="margin-top:14px">
@@ -626,7 +654,8 @@ function chartView() {
       <button class="btn btn-ghost btn-small" data-action="reset">처음부터</button>
     </div>
 
-    <p class="footer">무료로 보이는 건 여기까지. 궁금한 그 한 가지는 500원이야.</p>`;
+    <p class="footer">무료로 보이는 건 여기까지. 궁금한 그 한 가지는 500원이야.</p>
+    ${legalFooter()}`;
 }
 
 function dayMasterBrief(saju) {
@@ -653,7 +682,11 @@ function dayMasterBrief(saju) {
       ? `${missing.map((e) => ELEMENT_HANJA[e]).join('·')} 기운이 비어 있어서 그쪽이 늘 아쉬워.`
       : `오행이 다 갖춰져 있어서 어디서든 굴러가는 편이야.`,
     spouse,
-    cur ? `지금은 ${cur.ganji} 대운(${cur.startAge}~${cur.endAge}세 · ${cur.stemGod})이야.` : '',
+    cur && cur.beforeStart
+      ? `아직 대운 시작 전이야. 첫 대운 ${cur.ganji}가 ${cur.startAge}세(${cur.startYear}년)부터 와.`
+      : cur
+        ? `지금은 ${cur.ganji} 대운(${cur.startAge}~${cur.endAge}세 · ${cur.stemGod})이야.`
+        : '',
   ];
   return parts.filter(Boolean).join(' ');
 }
@@ -671,6 +704,7 @@ function questionView(id) {
   const saju = state.saju;
   const key = sajuKeyOf(saju);
   const unlocked = hasUnlock(key, id);
+  state.lastQuestion = id;
 
   if (id === 'match' && !state.partner) {
     return matchIntroView(unlocked);
@@ -806,7 +840,8 @@ function gateView(q, report, saju) {
     <div class="sticky-cta">
       <button class="btn btn-primary" data-action="pay" data-q="${q.id}">500원으로 열기</button>
     </div>
-    <p class="footer">한 번 열면 이 사주에서는 다시 결제하지 않아도 돼요.</p>`;
+    <p class="footer">한 번 열면 이 사주에서는 다시 결제하지 않아도 돼요.</p>
+    ${legalFooter()}`;
 }
 
 function reportView(q, report, saju, unlock, ai = {}) {
@@ -850,8 +885,8 @@ function reportView(q, report, saju, unlock, ai = {}) {
       ${unlock ? `<div class="paid-badge" style="margin:12px 0 0">${unlock.mode === 'test' ? '테스트 결제(체험) · ' : '결제 완료 · '}${new Date(unlock.paidAt).toLocaleDateString('ko-KR')}</div>` : ''}
       ${
         ai.source === 'ai'
-          ? `<div class="ai-badge">✦ AI 풀이${ai.aiModel ? ` · ${esc(ai.aiModel)}` : ''}${ai.aiAt ? ` · ${new Date(ai.aiAt).toLocaleDateString('ko-KR')} 저장` : ''}</div>`
-          : `<div class="ai-badge local">로컬 미리보기 모드 · AI API 연결 전</div>`
+          ? `<div class="ai-badge">✦ AI 풀이${ai.aiAt ? ` · ${new Date(ai.aiAt).toLocaleDateString('ko-KR')} 저장` : ''}</div>`
+          : `<div class="ai-badge local">지금은 기본 풀이로 보여드려요</div>`
       }
     </div>
 
@@ -890,7 +925,8 @@ function reportView(q, report, saju, unlock, ai = {}) {
           </div>`
         : ''
     }
-    <p class="footer">결제 기록은 이 기기에 저장돼요. 다시 열면 바로 보여요.</p>`;
+    <p class="footer">결제 기록은 이 기기에 저장돼요. 다시 열면 바로 보여요.</p>
+    ${legalFooter()}`;
 }
 
 function scoreRing(score) {
@@ -941,20 +977,21 @@ function matchIntroView(unlocked) {
         <h2>링크로 보내기</h2>
         <span class="hint">상대가 자기 정보를 넣어요</span>
       </div>
-      <p class="tiny">아래 링크를 보내면 상대가 열어서 자기 생일을 넣고 두 사람 궁합을 볼 수 있어. 링크에는 네 생일 정보만 담겨.</p>
+      <p class="tiny">아래 링크를 보내면 상대가 열어서 자기 생일을 넣고 두 사람 궁합을 볼 수 있어. 링크에는 네 생년월일·성별만 담기고 이름은 담기지 않아.</p>
       <div class="btn-row">
         <button class="btn btn-ghost btn-small" data-action="copy-invite">링크 복사</button>
         <button class="btn btn-ghost btn-small" data-action="share-invite">카톡으로 보내기</button>
       </div>
       <p class="tiny" style="margin-top:10px;word-break:break-all;color:#7d778d">${esc(inviteLink)}</p>
     </div>
-    <p class="footer">궁합 결과는 500원. 상대가 보낸 링크로 들어와도 같아요.</p>`;
+    <p class="footer">궁합 결과는 500원. 상대가 보낸 링크로 들어와도 같아요.</p>
+    ${legalFooter()}`;
 }
 
 function buildInviteLink() {
   const i = state.input || {};
   const payload = {
-    n: i.name || '',
+    // 이름은 담지 않는다 — 링크는 생년월일시·성별만으로 궁합을 계산한다
     y: i.year,
     m: i.month,
     d: i.day,
@@ -991,7 +1028,8 @@ function matchView() {
 
 function shareView() {
   const s = state.saju;
-  const text = shareText(s, 'love', null);
+  const qid = state.lastQuestion || 'health';
+  const text = shareText(s, qid, null);
   return `
     ${brandBar(true, '뒤로')}
     <div class="report-hero">
@@ -1010,7 +1048,8 @@ function shareView() {
       <div class="card-head"><h2>텍스트로 복사</h2></div>
       <pre style="white-space:pre-wrap;font:inherit;font-size:13px;color:#b9b3c6;margin:0">${esc(text)}</pre>
       <div class="btn-row"><button class="btn btn-ghost btn-small" data-action="copy-text">문구 복사</button></div>
-    </div>`;
+    </div>
+    ${legalFooter()}`;
 }
 
 /* ───────── 이벤트 바인딩 ───────── */
@@ -1093,8 +1132,18 @@ function handleAction(action, btn, event) {
       root.dataset.unknown = next ? '1' : '0';
       btn.setAttribute('aria-pressed', String(next));
       btn.querySelector('.switch').setAttribute('aria-checked', String(next));
-      root.querySelector('[data-field="hour"]').disabled = next;
-      root.querySelector('[data-field="minute"]').disabled = next;
+      const hourSel = root.querySelector('[data-field="hour"]');
+      const minSel = root.querySelector('[data-field="minute"]');
+      hourSel.disabled = next;
+      minSel.disabled = next;
+      // 화면도 '모름' 상태로 맞춘다 — 12시로 보이는데 모름으로 계산되면 오해를 준다
+      if (next) {
+        hourSel.value = 'unknown';
+        minSel.value = '0';
+      } else if (hourSel.value === 'unknown') {
+        hourSel.value = '12';
+        minSel.value = '0';
+      }
       break;
     }
     case 'toggle-leap': {
@@ -1151,6 +1200,7 @@ function handleAction(action, btn, event) {
       go('share');
       break;
     case 'share-report': {
+      state.lastQuestion = btn.dataset.q;
       const q = QUESTION_BY_ID[btn.dataset.q];
       const report = buildReport(state.saju, btn.dataset.q, {
         today: kstTodayString(),
@@ -1161,7 +1211,7 @@ function handleAction(action, btn, event) {
       break;
     }
     case 'ai-refresh': {
-      const id = btn.dataset.q || 'love';
+      const id = btn.dataset.q || 'health';
       clearAiEntry(state.saju, id);
       const fk = aiFailKey(state.saju, id);
       delete state.ai.failed[fk];
@@ -1173,7 +1223,9 @@ function handleAction(action, btn, event) {
       state.partner = null;
       saveJSON(PARTNER_KEY, null);
       go('match');
-      render();
+      break;
+    case 'legal':
+      openLegal(btn.dataset.doc);
       break;
     case 'copy-invite':
       copyText(buildInviteLink(), '궁합 링크를 복사했어요');
@@ -1182,7 +1234,7 @@ function handleAction(action, btn, event) {
       shareNative('내 사주 궁합 보러 오기', `궁금하면 500원 — ${buildInviteLink()}`);
       break;
     case 'copy-text':
-      copyText(shareText(state.saju, 'love', null), '문구를 복사했어요');
+      copyText(shareText(state.saju, state.lastQuestion || 'health', null), '문구를 복사했어요');
       break;
     case 'download-card': {
       const canvas = document.getElementById('share-canvas-hidden');
@@ -1201,16 +1253,16 @@ function handleAction(action, btn, event) {
           const file = new File([blob], 'saju500-card.png', { type: 'image/png' });
           if (navigator.canShare({ files: [file] })) {
             try {
-              await navigator.share({ files: [file], text: shareText(state.saju, 'love', null) });
+              await navigator.share({ files: [file], text: shareText(state.saju, state.lastQuestion || 'health', null) });
               return;
             } catch {
               /* 사용자가 취소 */
             }
           }
-          shareNative('궁금하면 500원', shareText(state.saju, 'love', null));
+          shareNative('궁금하면 500원', shareText(state.saju, state.lastQuestion || 'health', null));
         });
       } else {
-        shareNative('궁금하면 500원', shareText(state.saju, 'love', null));
+        shareNative('궁금하면 500원', shareText(state.saju, state.lastQuestion || 'health', null));
       }
       break;
     }
@@ -1237,7 +1289,7 @@ function openPaymentSheet(productId) {
         </div>
         <p class="mode-note">${
           isTestMode()
-            ? '<b>테스트 결제(체험)</b> — 지금은 PG 가맹점 키가 없어 실제 결제가 이뤄지지 않아요. 아래 버튼을 누르면 결제 없이 바로 리포트가 열립니다. 실결제 전환은 <code>src/payment.js</code>의 <code>PAYMENT_CONFIG</code>만 채우면 돼요.'
+            ? '지금은 체험용 결제예요. 실제 결제는 곧 열려요.'
             : `${PAYMENT_CONFIG.provider === 'toss' ? '토스페이먼츠' : '포트원'} 결제창으로 이동합니다.`
         }</p>
         <div class="btn-row">
@@ -1276,6 +1328,73 @@ function openPaymentSheet(productId) {
 
 function closeModal() {
   modalRoot.innerHTML = '';
+}
+
+/* ───────── 사업자 정보 · 약관 ───────── */
+
+function legalFooter() {
+  const rows = BUSINESS_ROWS()
+    .map(([k, v]) => `<div><span>${esc(k)}</span>${esc(v)}</div>`)
+    .join('');
+  return `
+  <footer class="site-footer">
+    <div class="biz">${rows}</div>
+    <div class="legal-links">
+      <button type="button" data-action="legal" data-doc="terms">이용약관</button>
+      <button type="button" data-action="legal" data-doc="privacy">개인정보처리방침</button>
+      <button type="button" data-action="legal" data-doc="refund">환불·청약철회 규정</button>
+    </div>
+    <p class="tiny" style="margin-top:10px">사주 풀이는 재미와 참고용이에요. 의료·법률·투자 판단의 근거가 아니에요.</p>
+  </footer>`;
+}
+
+function openLegal(kind) {
+  const doc = LEGAL_DOCS[kind];
+  if (!doc) return;
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" data-modal="backdrop">
+      <div class="sheet sheet-doc" role="dialog" aria-modal="true" aria-label="${esc(doc.title)}">
+        <div class="doc-head">
+          <div>
+            <h3>${esc(doc.title)}</h3>
+            <p class="tiny" style="margin-top:4px">시행일 ${esc(doc.updated)} · ${esc(BUSINESS.name)}</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-small" data-modal-close>닫기</button>
+        </div>
+        <div class="doc-body">
+          ${doc.blocks
+            .map((b) => `<section><h4>${esc(b.h)}</h4>${b.p.map((t) => `<p>${esc(t)}</p>`).join('')}</section>`)
+            .join('')}
+        </div>
+      </div>
+    </div>`;
+  const close = () => closeModal();
+  modalRoot.querySelector('[data-modal-close]').addEventListener('click', close);
+  modalRoot.querySelector('[data-modal="backdrop"]').addEventListener('click', (e) => {
+    if (e.target.dataset.modal === 'backdrop') close();
+  });
+}
+
+/** 토스 successUrl 로 돌아왔을 때: 서버 검증 후 열람 잠금 해제 (live 모드) */
+async function handlePaymentReturn() {
+  const params = state.route.params;
+  const productId = params.get('productId') || 'health';
+  if (!state.saju) {
+    toast('결제는 확인했어요. 사주를 다시 입력하면 열람돼요.');
+    return;
+  }
+  toast('결제를 확인하고 있어요…');
+  const saved = await confirmRedirectPayment({
+    sajuKey: sajuKeyOf(state.saju),
+    productId,
+    query: params,
+  });
+  if (!saved.ok) {
+    toast(saved.error || '결제 확인에 실패했어요. 고객문의로 알려주세요.');
+    return;
+  }
+  toast('결제가 확인됐어요. 리포트를 열게요.');
+  go(`q/${productId}`);
 }
 
 /* ───────── 공유 카드 캔버스 ───────── */

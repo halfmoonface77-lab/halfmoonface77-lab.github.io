@@ -63,9 +63,13 @@ export function monthKey(today = kstTodayString()) {
   return String(today).slice(0, 7);
 }
 
+/**
+ * 사주 식별자 = 8글자 + 성별.
+ * 성별은 대운의 순행·역행을 바꾸므로 키에 반드시 들어가야 한다.
+ */
 export function sajuKeyOf(saju) {
   const p = saju.pillars;
-  return `${p.year.ko}${p.month.ko}${p.day.ko}${p.hour ? p.hour.ko : 'X'}`;
+  return `${p.year.ko}${p.month.ko}${p.day.ko}${p.hour ? p.hour.ko : 'X'}·${saju.gender || '여'}`;
 }
 
 /* ───────────────────────── 페이로드 ───────────────────────── */
@@ -139,7 +143,7 @@ function personPayload(saju, today) {
     relations: rels,
     sewoon: { ganji: flow.yearGanji, tenGod: flow.yearTenGod, group: flow.yearGroup },
     monthFlow: { ganji: flow.monthGanji, tenGod: flow.monthTenGod, group: flow.monthGroup, jeol: flow.monthJeol },
-    daewoon: cur
+    daewoon: cur && !cur.beforeStart
       ? {
           ganji: cur.ganji,
           startAge: cur.startAge,
@@ -154,6 +158,10 @@ function personPayload(saju, today) {
           relationToSpouse: branchRelation(p.day.branch.ko, ['자','축','인','묘','진','사','오','미','신','유','술','해'][cur.branchIdx]) || '',
         }
       : null,
+    daewoonNote:
+      cur && cur.beforeStart
+        ? `아직 대운 시작 전 — 첫 대운 ${cur.ganji}는 ${cur.startAge}세(${cur.startYear}년)부터. 지금 대운이 있는 것처럼 쓰지 말 것.`
+        : '',
   };
 }
 
@@ -201,8 +209,13 @@ function writeCache(obj) {
   }
 }
 
+/**
+ * AI 캐시 키 = 사주키(8글자+성별) | 이름 | 질문 | 이번 달.
+ * 같은 사주라도 이름을 바꾸면 새 글이 나오고, 같은 사람·같은 질문은 재호출하지 않는다.
+ */
 export function aiCacheId(saju, questionId, today = kstTodayString()) {
-  return `${sajuKeyOf(saju)}|${questionId}|${monthKey(today)}`;
+  const name = String((saju && saju.input && saju.input.name) || '').trim();
+  return `${sajuKeyOf(saju)}|${name}|${questionId}|${monthKey(today)}`;
 }
 
 export function getAiCache(saju, questionId, today = kstTodayString()) {

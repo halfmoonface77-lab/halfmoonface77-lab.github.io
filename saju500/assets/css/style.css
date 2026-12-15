@@ -1322,3 +1322,99 @@ details.advanced summary::before {
   font-weight: 700;
   color: #f7f2e8;
 }
+
+/* ───────── 사업자 정보 · 약관 푸터 ───────── */
+
+.site-footer {
+  margin: 26px 0 8px;
+  padding: 16px 2px 6px;
+  border-top: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--ink-faint);
+  line-height: 1.85;
+}
+
+.site-footer .biz div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.site-footer .biz span {
+  min-width: 84px;
+  color: var(--ink-dim);
+}
+
+.site-footer .legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 12px;
+}
+
+.site-footer .legal-links button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--ink-dim);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.site-footer .legal-links button:hover {
+  color: var(--gold);
+}
+
+/* 약관 문서 시트 (스크롤) */
+.sheet-doc {
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(16px + var(--safe-b));
+}
+
+.sheet-doc .doc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sheet-doc .doc-body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-top: 4px;
+  margin-top: 4px;
+}
+
+.sheet-doc .doc-body h4 {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 16px 0 6px;
+}
+
+.sheet-doc .doc-body p {
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--ink-dim);
+  margin: 0 0 6px;
+}
+
+/* 오행 0개는 막대를 그리지 않는다 */
+.ohang-row.zero .bar > i {
+  box-shadow: none;
+}
+
+.ohang-row.zero .bar {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ohang-row.zero .pct {
+  color: var(--ink-faint);
+  opacity: 0.7;
+}
