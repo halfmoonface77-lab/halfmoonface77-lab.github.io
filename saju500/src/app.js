@@ -774,7 +774,7 @@ function aiLoadingView(q, report, saju) {
       <p class="ai-loading-title">만세력을 바탕으로 사주를 읽고 있어요…</p>
       <p class="tiny" style="margin-top:8px">
         ${saju.pillars.day.ko}일주 · ${d ? `${d.ganji} 대운` : '대운'} · 이번 달 ${kstTodayString().slice(5, 7)}월 운까지 넣어서 읽는 중이에요.<br />
-        보통 5~15초 걸려요. 잠시만 기다려 주세요.
+        보통 5~20초 걸려요. 잠시만 기다려 주세요.
       </p>
     </div>
     <p class="footer">글은 AI가 쓰고, 만세력 계산은 앱이 직접 한 값이에요.</p>`;

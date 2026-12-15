@@ -20,8 +20,8 @@ export const AI_CONFIG = {
   endpoint: 'https://saju500-ai.halfmoonface77.workers.dev',
   /** 'auto' | 'off' */
   mode: 'auto',
-  /** 응답을 기다리는 최대 시간(ms) — 실측 6초, 느린 날·대체 모델 대비 여유 */
-  timeoutMs: 25000,
+  /** 응답을 기다리는 최대 시간(ms) — 실측 6~13초, 느린 날·재시도 대비 여유 */
+  timeoutMs: 32000,
   cacheKey: 'saju500.aiCache.v1',
   /** 캐시는 이번 달 기준으로만 쓴다 (월운이 바뀌면 새로 쓴다) */
   cacheMonths: 1,
