@@ -22,10 +22,20 @@ import {
 
 export const PRICE = 500;
 
+/** 3개 묶음 — 3개를 골라 한 번에 열면 1,200원 (단건 3개 1,500원에서 300원 할인) */
+export const BUNDLE = { size: 3, price: 1200, save: 300 };
+
+/** 질문 묶음 — 8개를 한 화면에서 10초 안에 훑을 수 있게 두 갈래로 나눈다 */
+export const QUESTION_CATS = [
+  { id: 'now', label: '지금의 운', hint: '건강 · 돈 · 일 · 내년' },
+  { id: 'bond', label: '인연과 날', hint: '연애 · 궁합 · 재회 · 택일' },
+];
+
 export const QUESTIONS = [
   {
     id: 'health',
     emoji: '💪',
+    cat: 'now',
     title: '올해 건강·체력운',
     sub: '내 몸이 어디서 먼저 지치는지',
     teaser: '지금 대운의 몸 상태부터 이번 달 회복 타이밍까지',
@@ -33,6 +43,7 @@ export const QUESTIONS = [
   {
     id: 'money',
     emoji: '💰',
+    cat: 'now',
     title: '이번 달 재물·돈 흐름',
     sub: '들어오는 돈, 새는 돈을 갈라서',
     teaser: '이번 달에 돈이 붙는 날과 새는 구간',
@@ -40,16 +51,50 @@ export const QUESTIONS = [
   {
     id: 'career',
     emoji: '💼',
+    cat: 'now',
     title: '이직·시험·진로 타이밍',
     sub: '지금 움직여도 되는 달인지',
     teaser: '버틸 달과 던질 달을 나눠서',
   },
   {
+    id: 'newyear',
+    emoji: '🐎',
+    cat: 'now',
+    title: '2027 정미년 신년운세',
+    sub: '한 해 전체 흐름과 상·하반기',
+    teaser: '2027 정미년 — 상반기·하반기와 조심할 달까지',
+  },
+  {
+    id: 'love',
+    emoji: '❤️',
+    cat: 'bond',
+    title: '올해 연애·인연운',
+    sub: '새 인연이 들어오는 달과 만남의 결',
+    teaser: '내 사주로 보는 인연의 문과 만남 타이밍',
+  },
+  {
     id: 'match',
     emoji: '🤝',
+    cat: 'bond',
     title: '친구·연인 궁합 보기',
     sub: '두 사람 사이 온도와 오래 가는 법',
     teaser: '상대 정보를 넣거나 링크를 보내면 끝',
+  },
+  {
+    id: 'reunion',
+    emoji: '🌧️',
+    cat: 'bond',
+    title: '재회·속마음 운',
+    sub: '끊긴 인연이 다시 이어지는 달',
+    teaser: '연락이 오는 달과 재회 타이밍',
+  },
+  {
+    id: 'auspicious',
+    emoji: '📅',
+    cat: 'bond',
+    title: '좋은 날 택일',
+    sub: '계약·이사·면접·고백에 맞는 길일',
+    teaser: '향후 45일 만세력 일진에서 고른 길일 3일과 피할 날',
   },
 ];
 
@@ -885,6 +930,20 @@ const ILJU_CAUTION = {
     overcomes: '내가 일을 누르는 쪽이라, 위에서만 보면 아래가 안 보여.',
     overcomeBy: '압박이 세지면 일이 재미를 잃고 속도가 떨어져.',
   },
+  love: {
+    same: '내 방식이 강해서 상대의 속도를 기다리는 일이 어려워.',
+    generates: '마음을 먼저 다 쏟아서 정작 확인받을 때는 지쳐 있어.',
+    generatedBy: '받쳐주는 사람이 있어야 마음이 열리는 결이라, 표현이 늦어.',
+    overcomes: '상대를 내 쪽으로 끌어오려는 힘이 세서, 상대는 좋으면서도 숨이 차.',
+    overcomeBy: '상대가 세게 나오면 마음이 먼저 굳어서 할 말을 삼키게 돼.',
+  },
+  reunion: {
+    same: '같은 자리로 돌아가려는 힘이 세서, 달라진 걸 보여주지 못하면 또 같은 결말이야.',
+    generates: '먼저 말을 꺼내는 쪽이라, 그 한마디의 온도가 관계를 정해.',
+    generatedBy: '상대의 말 한마디에 마음이 크게 움직이는 결이라, 답을 기다리는 시간이 길어.',
+    overcomes: '확실하게 결론을 내려는 결이라, 상대가 숨을 고를 틈을 안 줘.',
+    overcomeBy: '답이 안 오면 마음이 굳어버리는 결이라, 한 번 더 물어보기 전에 손을 놓쳐.',
+  },
 };
 
 function iljuCaution(saju, area = 'health') {
@@ -1004,6 +1063,358 @@ export function compatibility(a, b) {
   else { grade = '부딪히는 편'; headline = '서로 다른 사람이라 맞추는 데 시간이 걸려. 대신 배우는 게 많아.'; }
 
   return { score, grade, headline, points };
+}
+
+/* ───────────────────────── 연애·재회·신년·택일 재료 ───────────────────────── */
+
+const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** 'YYYY-MM-DD' 에 n일을 더한 날짜 */
+function shiftDate(dateStr, n) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return `${t.getUTCFullYear()}-${pad2(t.getUTCMonth() + 1)}-${pad2(t.getUTCDate())}`;
+}
+
+function weekdayOf(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return WEEKDAY_KO[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+}
+
+/** '2026-12-24' → '12월 24일(목)' */
+export function dateLabelKo(dateStr) {
+  const [, m, d] = dateStr.split('-').map(Number);
+  return `${m}월 ${d}일(${weekdayOf(dateStr)})`;
+}
+
+/** 일간별 천을귀인 지지 (엔진의 신살 계산과 같은 표) */
+const CHEONEUL_BRANCH = {
+  갑: ['축', '미'], 을: ['자', '신'], 병: ['해', '유'], 정: ['해', '유'],
+  무: ['축', '미'], 기: ['자', '신'], 경: ['축', '미'], 신: ['인', '오'],
+  임: ['묘', '사'], 계: ['묘', '사'],
+};
+
+const SAMHAP_SETS = [
+  ['인', '오', '술'],
+  ['해', '묘', '미'],
+  ['신', '자', '진'],
+  ['사', '유', '축'],
+];
+
+/** 삼합 중 두 글자만 만난 반합 */
+function halfHap(a, b) {
+  if (!a || !b || a === b) return false;
+  return SAMHAP_SETS.some((set) => set.includes(a) && set.includes(b));
+}
+
+/** 그 날의 십성군이 잘 맞는 일 */
+const DAY_USE = {
+  재성: '계약·거래·이사·돈 이야기',
+  관성: '면접·시험·서류 제출·보증',
+  식상: '고백·발표·새로 공개하는 일',
+  인성: '상담·공부·집들이·사람을 맞는 일',
+  비겁: '모임·소개팅·사람을 부르는 자리',
+};
+
+const REL_WORD = {
+  육합: '육합(六合)',
+  충: '충(沖)',
+  원진: '원진(元嗔)',
+  반합: '반합(半合)',
+  '같은 글자': '복음(伏吟)',
+};
+
+/** 그 지지가 내 일지·년지와 맺는 관계 → 점수와 근거 */
+function branchFit(saju, branchKo) {
+  const myDay = saju.pillars.day.branch.ko;
+  const myYear = saju.pillars.year.branch.ko;
+  let score = 0;
+  const notes = [];
+  const rel = branchRelation(myDay, branchKo);
+  if (rel === '육합') {
+    score += 14;
+    notes.push(`일지 ${josa(myDay, '과', '와')} 육합이라 사람 사이 일이 자연스럽게 풀려`);
+  } else if (rel === '충') {
+    score -= 20;
+    notes.push(`일지 ${josa(myDay, '과', '와')} 충이라 결정이 흔들려`);
+  } else if (rel === '원진') {
+    score -= 14;
+    notes.push(`일지 ${josa(myDay, '과', '와')} 원진이라 감정이 이유 없이 상해`);
+  } else if (rel === '같은 글자') {
+    score -= 4;
+    notes.push(`일지와 같은 ${branchKo}가 겹쳐 기운이 굳어`);
+  } else if (halfHap(myDay, branchKo)) {
+    score += 9;
+    notes.push(`일지 ${josa(myDay, '과', '와')} ${REL_WORD.반합}이라 힘이 모여`);
+  }
+  if (myYear !== myDay) {
+    const yrel = branchRelation(myYear, branchKo);
+    if (yrel === '충') {
+      score -= 7;
+      notes.push(`년지 ${josa(myYear, '과', '와')} 충이라 주변이 소란해`);
+    } else if (yrel === '육합') {
+      score += 3;
+    }
+  }
+  return { score, notes };
+}
+
+/** 그 날의 오행이 내 보완 오행(용신)인지, 넘치는 오행이 또 오는지 */
+function elementFit(saju, stemEl, branchEl) {
+  const yong = saju.strength.yongsin || [];
+  const most = ohangSummary(saju).most;
+  let score = 0;
+  const notes = [];
+  const hits = [stemEl, branchEl].filter((e) => yong.includes(e));
+  if (hits.length) {
+    score += 12;
+    const uniq = [...new Set(hits)];
+    notes.push(`보완 오행 ${uniq.map((e) => ELEMENT_HANJA[e]).join('·')}(${uniq.join('·')}) 기운이 들어와`);
+  }
+  if (branchEl === most && (saju.counts[most] || 0) >= 4) {
+    score -= 8;
+    notes.push(`이미 넘치는 ${ELEMENT_HANJA[most]} 기운이 또 와서 한쪽으로 쏠려`);
+  }
+  return { score, notes };
+}
+
+/**
+ * 하루의 택일 점수 — 실제 만세력 일진과 내 사주(일지·년지·용신·천을귀인)를 대조한다.
+ * 날짜·간지·요일은 모두 엔진이 계산한 실제 값이다.
+ */
+export function dayFortune(saju, dateStr) {
+  const day = sajuOfDate(dateStr);
+  if (!day || !day.ok) return null;
+  const dStem = day.pillars.day.stem;
+  const dBranch = day.pillars.day.branch;
+  const tenGod = tenGodOf(saju.dayMaster.stemIdx, day.pillars.day.stemIdx);
+  const group = TEN_GOD_GROUP[tenGod];
+  const fit = branchFit(saju, dBranch.ko);
+  const el = elementFit(saju, dStem.el, dBranch.el);
+  const cheoneul = (CHEONEUL_BRANCH[saju.dayMaster.ko] || []).includes(dBranch.ko);
+  const notes = [...fit.notes, ...el.notes];
+  let score = 50 + fit.score + el.score + (cheoneul ? 16 : 0);
+  if (cheoneul) notes.unshift(`일간 ${saju.dayMaster.ko} 기준 천을귀인 자리라 도와주는 사람이 붙어`);
+  return {
+    date: dateStr,
+    label: dateLabelKo(dateStr),
+    weekday: weekdayOf(dateStr),
+    ganji: day.pillars.day.ko,
+    hanja: day.pillars.day.han,
+    tenGod,
+    group,
+    score,
+    goodFor: DAY_USE[group],
+    notes,
+    cheoneul,
+    yongsinHit: el.notes.length > 0 && [dStem.el, dBranch.el].some((e) => (saju.strength.yongsin || []).includes(e)),
+  };
+}
+
+/** 택일 범위 — 오늘 다음 날부터 45일(6주 + 오늘 제외 6일) */
+export const AUSPICIOUS_SPAN_DAYS = 45;
+
+/**
+ * 좋은 날 택일 — 향후 45일을 하루씩 일진을 세워 3구간(15일씩)으로 나누고
+ * 구간마다 가장 점수가 높은 날을 하나씩 고른다(가까운 날 · 중간 · 먼 날).
+ * 모든 날짜·간지·요일은 엔진 계산값이라 없는 날이 나오지 않는다.
+ */
+export function auspiciousPlan(saju, today = kstTodayString()) {
+  const all = [];
+  for (let i = 0; i < AUSPICIOUS_SPAN_DAYS; i += 1) {
+    const f = dayFortune(saju, shiftDate(today, i + 1));
+    if (f) all.push(f);
+  }
+  const segLen = Math.ceil(all.length / 3);
+  const picked = [];
+  for (let s = 0; s < 3; s += 1) {
+    const chunk = all.slice(s * segLen, (s + 1) * segLen);
+    const best = chunk
+      .filter((d) => !picked.includes(d))
+      .sort((a, b) => b.score - a.score || (a.date < b.date ? -1 : 1))[0];
+    if (best) picked.push(best);
+  }
+  if (picked.length < 3) {
+    for (const d of [...all].sort((a, b) => b.score - a.score || (a.date < b.date ? -1 : 1))) {
+      if (picked.length >= 3) break;
+      if (!picked.includes(d)) picked.push(d);
+    }
+  }
+  picked.sort((a, b) => (a.date < b.date ? -1 : 1));
+  const avoid = all
+    .filter((d) => !picked.includes(d))
+    .sort((a, b) => a.score - b.score || (a.date < b.date ? -1 : 1))
+    .slice(0, 2)
+    .sort((a, b) => (a.date < b.date ? -1 : 1));
+  return {
+    today,
+    from: shiftDate(today, 1),
+    to: shiftDate(today, AUSPICIOUS_SPAN_DAYS),
+    spanDays: AUSPICIOUS_SPAN_DAYS,
+    days: picked.map((d, i) => ({ ...d, rank: i + 1 })),
+    avoid,
+    basis: {
+      dayBranch: saju.pillars.day.branch.ko,
+      yongsin: saju.strength.yongsin || [],
+      most: ohangSummary(saju).most,
+      dayMaster: `${saju.dayMaster.ko}${ELEMENT_HANJA[saju.dayMaster.el]}`,
+    },
+  };
+}
+
+/** 2027 정미년 */
+export const NEWYEAR_YEAR = 2027;
+
+/**
+ * 신년운세 재료 — 2027년 12개월의 월운(간지·십성)과 세운(정미)을 엔진으로 계산한다.
+ * 1월은 아직 입춘 전이라 2026년 병오년 기운이라는 표시(beforeIpchun)를 함께 남긴다.
+ */
+export function newyearPlan(saju) {
+  const year = NEWYEAR_YEAR;
+  const anchor = sajuOfDate(`${year}-06-01`);
+  const ganji = anchor.pillars.year.ko;
+  const hanja = anchor.pillars.year.han;
+  const seunTenGod = tenGodOf(saju.dayMaster.stemIdx, anchor.pillars.year.stemIdx);
+  const months = [];
+  for (let m = 1; m <= 12; m += 1) {
+    const s = sajuOfDate(`${year}-${pad2(m)}-15`);
+    const tenGod = tenGodOf(saju.dayMaster.stemIdx, s.pillars.month.stemIdx);
+    const branch = s.pillars.month.branch;
+    const fit = branchFit(saju, branch.ko);
+    const el = elementFit(saju, s.pillars.month.stem.el, branch.el);
+    months.push({
+      month: m,
+      date: `${year}-${pad2(m)}-15`,
+      ganji: s.pillars.month.ko,
+      hanja: s.pillars.month.han,
+      yearGanji: s.pillars.year.ko,
+      tenGod,
+      group: TEN_GOD_GROUP[tenGod],
+      branch: branch.ko,
+      score: 50 + fit.score + el.score + ((CHEONEUL_BRANCH[saju.dayMaster.ko] || []).includes(branch.ko) ? 10 : 0),
+      notes: [...fit.notes, ...el.notes],
+      beforeIpchun: s.pillars.year.ko !== ganji,
+    });
+  }
+  const ranked = [...months].sort((a, b) => b.score - a.score || a.month - b.month);
+  return {
+    year,
+    ganji,
+    hanja,
+    ipchun: anchor.solarInfo.ipchunKST,
+    seun: {
+      ganji,
+      hanja,
+      stem: anchor.pillars.year.stem.ko,
+      stemHan: anchor.pillars.year.stem.han,
+      stemEl: anchor.pillars.year.stem.el,
+      branch: anchor.pillars.year.branch.ko,
+      branchHan: anchor.pillars.year.branch.han,
+      branchEl: anchor.pillars.year.branch.el,
+      tenGod: seunTenGod,
+      group: TEN_GOD_GROUP[seunTenGod],
+      branchGod: tenGodOf(saju.dayMaster.stemIdx, STEMS.findIndex((x) => x.ko === anchor.pillars.year.branch.hidden[0])),
+      relation: branchRelation(saju.pillars.day.branch.ko, anchor.pillars.year.branch.ko) || '',
+    },
+    months,
+    good: ranked.slice(0, 3).sort((a, b) => a.month - b.month),
+    caution: ranked.slice(-2).sort((a, b) => a.month - b.month),
+    halves: {
+      first: months.slice(0, 6),
+      second: months.slice(6),
+    },
+  };
+}
+
+/** 이번 달부터 n개월의 월운 — 이번 달은 오늘 날짜로, 다음 달부터는 15일로 센다 */
+function upcomingMonths(saju, today, n = 3) {
+  const [y, m] = today.split('-').map(Number);
+  const out = [];
+  for (let i = 0; i < n; i += 1) {
+    const t = new Date(Date.UTC(y, m - 1 + i, i === 0 ? Number(today.slice(8, 10)) : 15));
+    const yy = t.getUTCFullYear();
+    const mm = t.getUTCMonth() + 1;
+    const ds = `${yy}-${pad2(mm)}-${pad2(t.getUTCDate())}`;
+    const s = sajuOfDate(ds);
+    if (!s || !s.ok) continue;
+    const tenGod = tenGodOf(saju.dayMaster.stemIdx, s.pillars.month.stemIdx);
+    out.push({
+      year: yy,
+      month: mm,
+      label: i === 0 ? '이번 달' : `${mm}월`,
+      ganji: s.pillars.month.ko,
+      tenGod,
+      group: TEN_GOD_GROUP[tenGod],
+      relation: branchRelation(saju.pillars.day.branch.ko, s.pillars.month.branch.ko) || (halfHap(saju.pillars.day.branch.ko, s.pillars.month.branch.ko) ? '반합' : ''),
+      jeol: s.solarInfo.monthJeol,
+    });
+  }
+  return out;
+}
+
+/** 세운 십성군이 한 해 전체에 하는 말 (해 단위 문장) */
+const FLOW_YEAR = {
+  비겁: '내 힘으로 밀어붙이는 해야. 경쟁이 붙어도 내 편이 있으면 이기는 쪽이 나야.',
+  식상: '내가 만든 것이 밖으로 나가는 해야. 표현하고 내놓는 만큼 돌아와.',
+  재성: '돈과 현실이 실제로 움직이는 해야. 벌이가 살아나는 대신 새는 곳도 같이 커져.',
+  관성: '책임과 평가가 무거워지는 해야. 대신 그 안에서 자리가 올라가.',
+  인성: '채우고 정비하는 해야. 지금 채운 게 다음 해에 결과로 나와.',
+};
+
+/** 세운 십성군이 인연에 하는 말 */
+const LOVE_YEAR = {
+  비겁: '사람이 모이고 경쟁도 붙는 해야. 인연이 생겨도 내가 한 발 먼저 나서지 않으면 남의 자리가 돼.',
+  식상: '내가 표현하는 만큼 인연이 붙는 해야. 말과 행동이 밖으로 나가야 만남이 생겨. 가만히 있으면 아무 일도 안 생겨.',
+  재성: '현실적인 만남이 늘어나는 해야. 소개·일·모임에서 "이 사람 괜찮다" 싶은 사람이 실제로 등장해.',
+  관성: '관계에 이름이 붙는 해야. 만나던 사이가 공식적인 사이가 되거나, 반대로 정리돼. 어중간한 상태로 두면 이 해에 결정이 나.',
+  인성: '혼자 정리하고 채우는 해야. 급하게 만드는 것보다 생활을 정돈하면 인연이 그 위로 들어와.',
+};
+
+/** 월운 십성군이 연애에 하는 말 */
+const LOVE_MONTH = {
+  비겁: '사람 사이가 붐비고 비교가 생기는 달이야. 마음이 흔들려도 결정은 다음 달로 미뤄.',
+  식상: '표현이 살아나는 달이야. 연락하고 고백하기 좋고, 내 매력이 밖으로 드러나.',
+  재성: '만남이 실제로 잡히는 달이야. 소개·약속이 구체적인 날짜로 굳어.',
+  관성: '관계의 선이 정리되는 달이야. 애매한 사이가 이름을 얻거나 정리돼.',
+  인성: '마음이 안쪽으로 들어가는 달이야. 연락은 줄고 생각은 많아지니 이 달에 결론을 내지 마.',
+};
+
+/** 재회 — 세운·월운이 끊긴 인연에 하는 말 */
+const REUNION_YEAR = {
+  비겁: '내가 먼저 움직이는 해야. 상대가 오기를 기다리면 그대로 흘러가고, 연락을 내가 끊으면 다시 이어지는 쪽은 나야.',
+  식상: '말과 표현이 통하는 해야. 사과든 안부든 말로 꺼낼 때 문이 열려. 다만 감정이 앞서면 같은 자리로 돌아가.',
+  재성: '현실적인 계기가 생기는 해야. 물건·돈·일 때문에라도 다시 연락할 일이 생겨.',
+  관성: '관계의 이름이 정리되는 해야. 다시 만나면 애매한 사이가 아니라 이름이 붙은 사이가 돼.',
+  인성: '마음이 깊어지는 해야. 연락은 뜸해도 생각은 오래 남아. 이 해에 서두르면 오히려 멀어져.',
+};
+
+const REUNION_MONTH = {
+  비겁: '내 쪽 마음이 먼저 올라오는 달이야. 연락하고 싶은 마음이 크면 그건 상대 신호가 아니라 내 신호야.',
+  식상: '상대에게 말이 닿기 쉬운 달이야. 짧은 안부 한 줄이 다음 대화를 만든다.',
+  재성: '연락이 실제로 오갈 조건이 생기는 달이야. 용무를 핑계로도 다시 이어질 수 있어.',
+  관성: '관계의 선이 정리되는 달이야. 다시 만나면 규칙을 정해야 오래 가.',
+  인성: '혼자 정리하는 달이야. 이 달에 보낸 연락은 답이 늦게 와도 마음이 상하지 않게 준비해.',
+};
+
+/** 끊긴 인연의 '연락이 오는 달' — 월운 지지가 일지와 합이 되거나 배우자성이 오는 달 */
+function contactMonths(saju, today, isMale, n = 6) {
+  const spouseGroup = isMale ? '재성' : '관성';
+  return upcomingMonths(saju, today, n).map((m) => ({
+    ...m,
+    signal:
+      m.relation === '육합' ? '육합' :
+      m.relation === '반합' ? '반합' :
+      m.group === spouseGroup ? '배우자성' : '',
+  }));
+}
+
+/** 여러 달의 월운에서 가장 많은 십성군 */
+function dominantGroup(list) {
+  const c = {};
+  for (const m of list) c[m.group] = (c[m.group] || 0) + 1;
+  return Object.entries(c).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))[0][0];
 }
 
 export function buildReport(saju, questionId, opts = {}) {
@@ -1324,6 +1735,332 @@ export function buildReport(saju, questionId, opts = {}) {
       score: comp.score,
       grade: comp.grade,
       meta: { flow, today, comp },
+    };
+  }
+
+  if (questionId === 'love') {
+    const palace = spousePalace(saju);
+    const dayBranchKo = BRANCHES[saju.pillars.day.branchIdx].ko;
+    const hasDohwa = f.sinsal.includes('도화살');
+    const spouseGroup = isMale ? '재성' : '관성';
+    const spouseCount = isMale
+      ? (saju.tenGodCounts['정재'] || 0) + (saju.tenGodCounts['편재'] || 0)
+      : (saju.tenGodCounts['정관'] || 0) + (saju.tenGodCounts['편관'] || 0);
+    const spouseEl = ELEMENTS.find((e) => elementRelation(dm.el, e) === (isMale ? 'overcomes' : 'overcomeBy')) || dm.el;
+    const spouseStems = STEMS.filter((s) => s.el === spouseEl).map((s) => s.ko).join('·');
+    const months = upcomingMonths(saju, today, 3);
+    const openMonths = months.filter((m) => m.group === spouseGroup || m.relation === '육합' || m.relation === '반합');
+    const meetDays = flowingDays(saju, today, [spouseGroup], 4);
+    const spousePos = groupPositions(saju, spouseGroup);
+    const near = spousePos.some((pos) => pos === '월' || pos === '일');
+
+    const sections = [
+      {
+        heading: `인연의 그릇 : ${saju.pillars.day.ko}일주`,
+        paragraphs: [f.paragraphs[0], master.romance],
+      },
+      {
+        heading: '끌리는 사람의 결',
+        paragraphs: [
+          SPOUSE_PALACE_TEXT[palace.group],
+          DAY_BRANCH_SPOUSE[dayBranchKo],
+          spouseStarText(saju),
+          `네 사주에서 인연이 앉는 오행은 ${ELEMENT_HANJA[spouseEl]}(${spouseEl})야. 그 기운을 탄 일간은 ${spouseStems}이고, 그런 사람 앞에서 네 어깨에 힘이 빠져. 편해지는 쪽이 오래 가는 인연이야.`,
+        ],
+      },
+      {
+        heading: '인연이 붙는 힘',
+        paragraphs: [
+          hasDohwa
+            ? `${SINSAL_TEXT.도화살} 그래서 이 사주는 기다리는 쪽보다 먼저 다가가는 쪽이 유리해. 상대가 알아채길 기다리면 좋은 자리를 놓쳐.`
+            : '사주에 도화가 크게 드러나 있진 않아. 그래서 첫눈에 끌리는 타입은 아니고, 두세 번 만나야 사람이 붙어. 대신 한 번 붙으면 오래 가.',
+          `${SEASON_TEXT[saju.seasonal.season]} 사람을 끄는 방식도 계절을 타. ${elementTone(dm.el)} 움직이는 사람에게 네 문이 잘 열려.`,
+        ],
+      },
+      {
+        heading: `올해(${flow.yearGanji}년) 인연이 들어오는 문`,
+        paragraphs: [seunSummary(saju, flow), LOVE_YEAR[flow.yearGroup], daeunRelation(saju, d)],
+      },
+      {
+        heading: '이번 달과 다음 두 달',
+        paragraphs: [
+          LOVE_MONTH[flow.monthGroup],
+          monthLine,
+          openMonths.length
+            ? `앞으로 석 달 중 인연이 실제로 움직이는 달은 ${openMonths
+                .map((m) => `${m.label}(${m.ganji} · ${m.tenGod}${m.relation ? ` · 일지와 ${m.relation}` : ''})`)
+                .join(', ')}이야. 소개·약속·먼저 연락하기는 이 달로 잡아.`
+            : '앞으로 석 달은 인연이 크게 움직이는 달이 아니야. 이 세 달은 내 생활을 정리하는 데 쓰고, 그 다음 달을 노려.',
+        ],
+      },
+      {
+        heading: '인연이 붙는 날',
+        paragraphs: [
+          `이번 달 남은 날 중 ${spouseGroup}(배우자성) 기운이 오는 날은 ${daysPhrase(meetDays)}이야. 소개받기·약속 잡기·먼저 연락하기는 이 날들로 몰아.`,
+          spouseCount === 0
+            ? `네 사주엔 ${spouseGroup}이 하나도 없어. 이건 인연이 없다는 뜻이 아니라, 인연이 일·공부·사람 소개를 타고 들어온다는 뜻이야. 그래서 새로운 자리와 모임을 일부러 만들어야 문이 열려.`
+            : `사주에 ${spouseGroup}이 ${spouseCount}개 있고, 그 자리가 ${spousePos.join('·')}에 앉아 있어. 인연이 ${near ? '생활 가까이에서' : '바깥 활동에서'} 들어오는 구조라, ${near ? '익숙한 동선 안에서 다시 만나는 사람을' : '나가서 만나는 자리의 사람을'} 눈여겨봐.`,
+        ],
+      },
+    ];
+
+    return {
+      id: questionId,
+      title: QUESTION_BY_ID[questionId].title,
+      kicker: `${saju.gender || '여'} · ${saju.pillars.day.ko}일주 · 배우자궁 ${dayBranchKo} · ${spouseGroup} ${spouseCount}개 · ${d.ganji} 대운`,
+      oneLiner: pick([
+        `${d.ganji} 대운의 ${d.group} 흐름 · 올해는 ${flow.yearTenGod}의 해 — ${openMonths.length ? `${openMonths[0].label}에 인연이 실제로 움직여` : '지금은 내 생활을 정리할 때'}야.`,
+        `끌리는 사람은 ${ELEMENT_HANJA[spouseEl]}(${spouseEl}) 기운 · 이번 달은 ${flow.monthTenGod}의 달 — ${flow.monthGroup === '인성' ? '연락보다 정리에 집중하는 쪽이 나아' : '먼저 말을 꺼내는 쪽이 이겨'}.`,
+        `배우자궁 ${dayBranchKo} · 올해 인연은 ${flow.yearGroup === '관성' || flow.yearGroup === '재성' ? '현실적인 만남에서' : '내가 움직일 때'} 열리는 해야.`,
+      ]),
+      sections,
+      actions: [
+        openMonths.length
+          ? `${openMonths[0].label}(${openMonths[0].ganji})에 잡아둔 일정 하나는 꼭 사람 만나는 자리로 바꿔봐. 그 달이 올해 인연의 문이야.`
+          : '지금 석 달은 사람을 새로 만나는 자리보다, 이미 아는 사람에게 연락하는 쪽이 효율적이야. 한 명만 골라 안부를 물어봐.',
+        `${ELEMENT_HANJA[spouseEl]}(${spouseEl}) 기운을 살리는 자리를 하나 정해. ${spouseEl === '수' ? '물가·조용한 카페' : spouseEl === '목' ? '공원·산책로' : spouseEl === '화' ? '볕 드는 낮' : spouseEl === '토' ? '동네 익숙한 곳' : '정리된 공간'}에서 만나는 약속이 잘 풀려.`,
+        meetDays.length
+          ? `이번 달 ${daysPhrase(meetDays).split(',')[0]} 하루는 비워두고, 그날 누군가를 만날 약속을 하나 잡아.`
+          : '이번 달 안에 내 사진 한 장과 소개 문구 한 줄을 새로 만들어 둬. 소개 자리에서 바로 쓰게 돼.',
+      ],
+      caution: `좋아하는 마음이 앞서면 상대의 속도를 못 기다리는 게 이 사주의 약점이야. ${iljuCaution(saju, 'love')} 관계는 속도가 아니라 리듬으로 가.`,
+      closing: `${STRENGTH_TEXT[saju.strength.level]} 인연도 내 기운을 아껴 쓸 때 오래 가.`,
+      meta: { flow, today, daeun: d, spouseGroup, openMonths },
+    };
+  }
+
+  if (questionId === 'newyear') {
+    const plan = newyearPlan(saju);
+    const seun = plan.seun;
+    const ip = plan.ipchun;
+    const first = plan.halves.first;
+    const second = plan.halves.second;
+    const g1 = dominantGroup(first);
+    const g2 = dominantGroup(second);
+    const monthList = (list) => list.map((m) => `${m.month}월 ${m.ganji}(${m.tenGod})`).join(' · ');
+    const NEG = /충|원진|넘치는|겹쳐|굳어/;
+    const posNotes = (m) => m.notes.filter((n) => !NEG.test(n));
+    const negNotes = (m) => m.notes.filter((n) => NEG.test(n));
+    const relText = seun.relation === '육합'
+      ? `지지 ${josa(seun.branch, '이', '가')} 네 배우자궁과 육합이라, 사람 사이 일이 이 해에 자연스럽게 풀려.`
+      : seun.relation === '충'
+        ? `지지 ${josa(seun.branch, '이', '가')} 네 배우자궁과 충이라, 관계에서 결정이 흔들리는 일이 한 번은 생겨. 감정이 올라온 날엔 결론을 미뤄.`
+        : seun.relation === '원진'
+          ? `지지 ${josa(seun.branch, '이', '가')} 네 배우자궁과 원진이라, 이유 없이 서운해지는 순간이 생겨. 그 감정을 쌓아두면 안 돼.`
+          : `지지 ${seun.branch}은 네 배우자궁과 크게 부딪히지 않아서, 관계는 급하게 만들기보다 생활 리듬을 맞추는 쪽이 이겨.`;
+
+    const sections = [
+      {
+        heading: `${plan.year} ${seun.ganji}년이 오는 자리`,
+        paragraphs: [
+          `${plan.year}년은 ${seun.ganji}(${seun.hanja})년이야. 입춘인 ${ip.y}년 ${ip.m}월 ${ip.d}일부터 2028년 입춘 전까지가 2027년 기운이고, 그 전 1월은 아직 2026년 병오년 기운이 남아 있어.`,
+          `네 일간 ${dm.ko}${ELEMENT_HANJA[dm.el]} 기준으로 천간 ${seun.stem}${seun.stemHan}은 ${seun.tenGod}, 지지 ${seun.branch}${seun.branchHan}은 ${seun.branchGod} 자리야. ${FLOW_YEAR[seun.group]}`,
+          relText,
+        ],
+      },
+      {
+        heading: `상반기 : ${first[0].month}~${first[first.length - 1].month}월`,
+        paragraphs: [
+          `상반기 6개월의 월운은 ${monthList(first)}이야. 이 가운데 ${g1} 기운이 가장 많아. ${FLOW_YEAR[g1]}`,
+          first.some((m) => m.beforeIpchun)
+            ? '다만 1월은 아직 2026년 병오년 기운이 남아 있는 달이라, 새해 계획을 1월에 다 밀어붙이면 힘이 빠져. 2월 입춘을 지나서 본격적으로 시작해.'
+            : '',
+        ].filter(Boolean),
+      },
+      {
+        heading: `하반기 : ${second[0].month}~${second[second.length - 1].month}월`,
+        paragraphs: [
+          `하반기 월운은 ${monthList(second)}이야. 이쪽은 ${g2} 기운이 바탕에 깔려. ${FLOW_YEAR[g2]}`,
+          `상반기가 ${g1}, 하반기가 ${g2}이라면, ${g1 === g2 ? '한 해 전체가 같은 결로 흘러. 그래서 상반기에 잡은 방향을 하반기에 그대로 밀면 돼.' : '상반기에 벌인 일을 하반기에 정리하는 그림이 자연스러워. 하반기에 새로 벌리면 마무리할 시간이 부족해.'}`,
+        ],
+      },
+      {
+        heading: `${plan.year}년에 밀어볼 달`,
+        paragraphs: plan.good.map(
+          (m) => `${m.month}월 ${m.ganji}(${m.tenGod}) — ${posNotes(m).length ? posNotes(m).join('. ') : '크게 부딪히는 자리가 없어'}. ${m.group === '재성' ? '돈이 걸린 결정은 이 달에.' : m.group === '관성' ? '시험·면접·평가를 이 달로.' : m.group === '인성' ? '공부·준비·계약 검토를 이 달에.' : m.group === '식상' ? '만들고 내놓는 일을 이 달에.' : '사람을 만나고 판을 키우는 일을 이 달에.'}`,
+        ),
+      },
+      {
+        heading: `${plan.year}년에 조심할 달`,
+        paragraphs: plan.caution.map(
+          (m) => `${m.month}월 ${m.ganji}(${m.tenGod}) — ${negNotes(m).length ? negNotes(m).join('. ') : '기운이 무겁게 깔려'}. 큰 결정·큰 지출·감정적인 통보는 이 달을 피해.`,
+        ),
+      },
+      {
+        heading: '돈 · 일 · 인연 한 줄씩',
+        paragraphs: [
+          `돈 — ${FLOW_AREA.money[seun.group]}`,
+          `일 — ${FLOW_AREA.career[seun.group]}`,
+          `인연 — ${LOVE_YEAR[seun.group]}`,
+        ],
+      },
+    ];
+
+    return {
+      id: questionId,
+      title: QUESTION_BY_ID[questionId].title,
+      kicker: `${plan.year} ${seun.ganji}(${plan.hanja}) · ${seun.tenGod}의 해 · 상반기 ${g1} · 하반기 ${g2}`,
+      oneLiner: pick([
+        `${plan.year} ${seun.ganji}년은 ${seun.tenGod}의 해야. ${plan.caution.map((m) => `${m.month}월`).join('·')}만 조심하면 ${plan.good.map((m) => `${m.month}월`).join('·')}에 판이 열려.`,
+        `상반기 ${g1} · 하반기 ${g2} — ${seun.ganji}년은 ${g1 === g2 ? '한 방향으로 흐르는 해' : '벌이고 정리하는 해'}야.`,
+        `${seun.ganji}(${seun.hanja})의 해, 네 사주에는 ${seun.tenGod} 기운이 들어와. ${seun.group === '재성' ? '현실적인 결정이 돈이 돼' : seun.group === '관성' ? '평가와 책임이 커지는 대신 자리가 올라가' : seun.group === '인성' ? '채우는 만큼 다음 해가 가벼워져' : seun.group === '식상' ? '내놓는 만큼 돌아와' : '내 힘으로 판을 바꿀 수 있어'}.`,
+      ]),
+      sections,
+      actions: [
+        `${plan.year}년 달력에 ${plan.good.map((m) => `${m.month}월`).join('·')}을 먼저 표시해 두고, 그 달에 미뤄둔 큰 일을 하나씩 배치해.`,
+        `${plan.caution.map((m) => `${m.month}월`).join('·')}에는 계약·이사·큰 결제를 새로 잡지 않는 규칙을 정해. 그 두 달은 지키는 달이야.`,
+        `1월에 세운 계획을 2월 입춘 이후로 한 번 다시 써. 2027년 기운은 입춘부터 시작이라, 1월 계획은 절반이 2026년 기운으로 돌아.`,
+      ],
+      caution: `신년운세는 한 해의 바탕 기운이야. 좋은 달에 아무것도 안 하면 그 달도 지나가. ${STRENGTH_TEXT[saju.strength.level]}`,
+      closing: `${plan.year} ${seun.ganji}년 — ${FLOW_YEAR[seun.group]}`,
+      meta: { flow, today, newyear: plan },
+    };
+  }
+
+  if (questionId === 'auspicious') {
+    const plan = auspiciousPlan(saju, today);
+    const yong = plan.basis.yongsin;
+    const yongText = yong.length ? yong.map((e) => `${ELEMENT_HANJA[e]}(${e})`).join('·') : '뚜렷하지 않음';
+    const sections = [
+      {
+        heading: '어떻게 골랐나',
+        paragraphs: [
+          `오늘(${dateLabelKo(today)}) 다음 날부터 ${plan.spanDays}일을 하루씩 만세력 일진으로 세워 보고, 네 사주에 맞는 날만 추렸어. 보완 오행 ${yongText} 기운이 오는 날, 일지 ${josa(plan.basis.dayBranch, '과', '와')} 합이 되는 날, 천을귀인이 붙는 날에 점수를 주고, 충·원진이 걸리는 날은 깎았어.`,
+          `날짜·요일·간지는 전부 실제 만세력 값이야. 어림하거나 만들어 낸 날은 하나도 없어. 회사·학교 일정과 겹치면 같은 주 안에서 아래 순위를 참고해.`,
+        ],
+      },
+      {
+        heading: '1순위부터 3순위',
+        paragraphs: plan.days.map(
+          (x) => `${x.rank}순위 ${x.label} ${x.ganji}(${x.hanja})일 — ${x.notes.length ? x.notes.join('. ') : '크게 부딪히는 자리가 없는 날'}. ${x.goodFor}에 좋아.`,
+        ),
+      },
+      {
+        heading: '이 날들은 피해',
+        paragraphs: plan.avoid.length
+          ? [
+              `${plan.avoid.map((a) => `${a.label} ${a.ganji}일`).join(', ')} — ${plan.avoid[0].notes.length ? plan.avoid[0].notes.join('. ') : '기운이 무겁게 깔려'}. 계약·고백·서류 제출처럼 되돌리기 어려운 일은 이 날을 피해.`,
+              '여기 없는 날이 다 나쁜 건 아니야. 피할 날은 "그 날에 결정을 내리면 흔들린다"는 뜻이지, 아무것도 하지 말라는 뜻이 아니야.',
+            ]
+          : ['이번 45일 안에는 크게 걸리는 날이 없어. 편한 날을 골라도 돼.'],
+      },
+      {
+        heading: '날을 잡을 때',
+        paragraphs: [
+          `택일은 날짜 하나를 고르는 일이 아니라, 그 날에 뭘 시작할지 정하는 일이야. ${plan.basis.dayMaster} 일간에 ${plan.basis.dayBranch}일지인 네 사주는 ${saju.strength.label}이라 ${saju.strength.supportPct >= 45 ? '한 번에 크게 벌이는 것보다 작게 시작해 키우는 쪽' : '작게 시작해 남에게 도움을 청하는 쪽'}이 맞아.`,
+          `${iljuCaution(saju, 'career')} 그래서 날을 잡았으면 그 날 안에 첫 단계 하나만 끝내. 나머지는 다음 순위 날로 이어가면 돼.`,
+        ],
+      },
+    ];
+
+    return {
+      id: questionId,
+      title: QUESTION_BY_ID[questionId].title,
+      kicker: `${plan.from.replace(/-/g, '.')}~${plan.to.replace(/-/g, '.')} · 일지 ${plan.basis.dayBranch} · 보완 ${yongText}`,
+      oneLiner: pick([
+        `${plan.days[0].label} ${plan.days[0].ganji}일이 가장 세. ${plan.avoid[0] ? `${plan.avoid[0].label}은 피해.` : ''}`,
+        `길일은 ${plan.days.map((x) => x.label).join(', ')} — 셋 중 일정이 맞는 날로 잡으면 돼.`,
+        `향후 ${plan.spanDays}일 안에서 일지 ${josa(plan.basis.dayBranch, '과', '와')} 맞는 날 3일을 골랐어.`,
+      ]),
+      sections,
+      actions: [
+        `${plan.days[0].label} ${plan.days[0].ganji}일 오전에 가장 중요한 일부터 처리해. 오전이 그 날 기운을 가장 잘 받아.`,
+        plan.days[1] ? `${plan.days[1].label}은 ${plan.days[1].goodFor}에 쓰고, 계약서·서류는 이 날 서명해.` : '두 번째 길일에는 서류와 약속을 정리해.',
+        plan.avoid[0] ? `${plan.avoid[0].label}에는 새 약속을 잡지 말고 이미 잡힌 일만 처리해.` : '이번 달은 피할 날이 없으니 일정대로 가.',
+      ],
+      caution: '택일은 기운을 맞추는 일이지 결과를 보장하는 날짜가 아니야. 이미 정해진 마감이 있으면 그 날을 기준으로 준비 순서만 바꿔.',
+      closing: `좋은 날은 기다리는 게 아니라 쓰는 거야. ${plan.days[0].label}에 첫 단계 하나만 끝내봐.`,
+      meta: { flow, today, auspicious: plan },
+    };
+  }
+
+  if (questionId === 'reunion') {
+    const palace = spousePalace(saju);
+    const dayBranchKo = BRANCHES[saju.pillars.day.branchIdx].ko;
+    const spouseGroup = isMale ? '재성' : '관성';
+    const months = contactMonths(saju, today, isMale, 6);
+    const signal = months.filter((m) => m.signal);
+    const days = [];
+    for (let i = 0; i < 21; i += 1) {
+      const x = dayFortune(saju, shiftDate(today, i + 1));
+      if (x) days.push(x);
+    }
+    const ranked = [...days].sort((a, b) => b.score - a.score || (a.date < b.date ? -1 : 1));
+    const goodDays = ranked.slice(0, 2).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const badDays = ranked.slice(-2).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const plan27 = newyearPlan(saju);
+    const seun27 = plan27.seun;
+
+    const sections = [
+      {
+        heading: '지금 이 인연의 온도',
+        paragraphs: [
+          daeunSummary(d),
+          daeunRelation(saju, d),
+          `${seunSummary(saju, flow)} ${REUNION_YEAR[flow.yearGroup]}`,
+        ],
+      },
+      {
+        heading: '상대 속마음은 사주로 알 수 있어',
+        paragraphs: [
+          '정직하게 말할게. 상대 생일 없이 네 사주만으로 상대의 속마음을 아는 건 안 돼. 대신 네 사주로 읽을 수 있는 건 두 가지야 — 다시 이어지는 시기와, 네가 하는 말이 상대에게 어떻게 닿는지.',
+          `네 배우자궁은 ${dayBranchKo}이고 ${palace.group}이 앉아 있어. ${palace.group === '관성' ? '상대가 나를 규정하려 들면 확 물러서는 결이라, 다시 만날 때는 "나는 이렇게 하고 싶다"를 먼저 말해야 해.' : palace.group === '재성' ? '생활이 잡힌 사람에게 마음이 열리는 결이라, 다시 만날 때는 감정보다 실제 계획을 꺼내는 쪽이 먹혀.' : palace.group === '인성' ? '나를 감싸주는 사람에게 약한 결이라, 다시 만날 때 그 자리를 기대하면 상대가 부담을 느껴.' : palace.group === '식상' ? '말이 통하는 사람에게 약한 결이라, 용건 하나를 정해서 짧게 말하는 게 좋아.' : '친구처럼 편한 사람에게 끌리는 결이라, 친구처럼 가볍게 닿는 첫 연락이 효과적이야.'}`,
+          '상대 생일을 알고 있으면 궁합(🤝)에서 두 사람 온도를 같이 볼 수 있어. 그쪽은 상대 사주까지 넣고 계산해.',
+        ],
+      },
+      {
+        heading: '연락이 오는 달',
+        paragraphs: [
+          `앞으로 6개월 중 일지와 합이 되거나 ${spouseGroup}이 오는 달은 ${signal.length ? signal.map((m) => `${m.label}(${m.ganji} · ${m.tenGod})`).join(', ') : '없어'}. ${signal.length ? '이 달들에 상대 쪽에서 물건·용무·안부로 닿을 일이 생겨. 먼저 연락할 거면 이 달이 훨씬 자연스러워.' : '이 6개월은 흐름이 조용해. 억지로 연락하기보다 내 생활을 정리하는 쪽에 쓰고, 그 다음을 봐.'}`,
+          REUNION_MONTH[flow.monthGroup],
+        ],
+      },
+      {
+        heading: '재회 타이밍',
+        paragraphs: [
+          `2027년은 ${seun27.ganji}(${seun27.hanja})년이고, 네 일간 기준 ${seun27.tenGod}의 해야. ${REUNION_YEAR[seun27.group]}`,
+          `2027년 안에서 다시 이어지는 쪽은 ${plan27.good.map((m) => `${m.month}월 ${m.ganji}`).join(', ')}이야. ${plan27.caution.map((m) => `${m.month}월`).join('·')}은 감정이 올라오기 쉬운 달이라, 그 달에 결론을 내면 같은 자리로 돌아가.`,
+        ],
+      },
+      {
+        heading: '다시 만나면 달라지는 것',
+        paragraphs: [
+          `${master.shadow}`,
+          `${iljuCaution(saju, 'reunion')} 다시 만나면 먼저 바꿔야 하는 건 상대가 아니라 이 한 가지야.`,
+          `${saju.strength.label}이라 ${saju.strength.supportPct >= 45 ? '내가 버티면 된다고 혼자 다 짊어지는 쪽' : '상대 기분에 맞춰 나를 미루는 쪽'}이 이 관계에서 반복됐어. 이번엔 그 자리를 말로 정해.`,
+        ],
+      },
+      {
+        heading: '연락하기 좋은 날 · 피할 날',
+        paragraphs: [
+          `앞으로 3주 중 연락하기 좋은 날은 ${goodDays.map((x) => `${x.label} ${x.ganji}일`).join(', ')}이야. ${goodDays[0].notes.length ? goodDays[0].notes.join('. ') : '크게 부딪히는 자리가 없어'}.`,
+          `피할 날은 ${badDays.map((x) => `${x.label} ${x.ganji}일`).join(', ')}이야. ${badDays[0].notes.length ? badDays[0].notes.join('. ') : '기운이 무거워'}. 이 날 보낸 긴 문자는 대개 후회로 남아.`,
+        ],
+      },
+    ];
+
+    return {
+      id: questionId,
+      title: QUESTION_BY_ID[questionId].title,
+      kicker: `${saju.gender || '여'} · ${saju.pillars.day.ko}일주 · 배우자궁 ${dayBranchKo} · ${d.ganji} 대운`,
+      oneLiner: pick([
+        signal.length
+          ? `연락이 자연스러운 달은 ${signal.map((m) => `${m.label}(${m.ganji})`).join(', ')} — 그 전에 결론을 내면 같은 자리로 돌아가.`
+          : '앞으로 6개월은 흐름이 조용해. 지금은 재회보다 내 자리를 정리할 때야.',
+        `${seun27.ganji}년 ${seun27.tenGod}의 해 — 재회의 문은 ${plan27.good.map((m) => `${m.month}월`).join('·')} 쪽이야.`,
+        `좋은 날은 ${goodDays.map((x) => x.label).join(', ')} — 그 날 짧은 안부 한 줄부터.`,
+      ]),
+      sections,
+      actions: [
+        signal.length
+          ? `${signal[0].label}(${signal[0].ganji})에 보낼 한 줄을 지금 써둬. 용건 아니어도 좋아. "잘 지내?" 한 줄이면 충분해.`
+          : '지금은 연락을 미뤄. 그 대신 다음 달에 할 일(운동·정리·새 자리) 하나를 정해. 그게 다시 이어질 때의 재료가 돼.',
+        `${goodDays[0].label} ${goodDays[0].ganji}일 오전에 연락해. 오전에 보낸 짧은 메시지가 답을 받기 쉬워.`,
+        `${plan27.caution.map((m) => `${m.month}월`).join('·')}에는 그 사람 이야기를 꺼내지 마. 그 두 달은 내 쪽을 정리하는 데 써.`,
+      ],
+      caution: `상대의 속마음을 사주로 단정하지 마. 재회는 상대 마음이 아니라 두 사람이 다시 만났을 때 달라질 수 있는 것에 달려 있어. ${STRENGTH_TEXT[saju.strength.level]}`,
+      closing: '끊어진 인연은 되돌리는 게 아니라, 다시 시작하는 거야.',
+      meta: { flow, today, daeun: d, signal, goodDays, badDays },
     };
   }
 

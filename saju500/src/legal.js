@@ -19,7 +19,11 @@ export const BUSINESS = {
   /** 환불·문의 처리 기간 */
   refundDays: '3영업일',
   price: 500,
+  /** 3개 묶음 가격 */
+  bundlePrice: 1200,
+  bundleSize: 3,
   productName: '사주 풀이 디지털 콘텐츠(1회 열람)',
+  bundleProductName: '사주 풀이 디지털 콘텐츠 3종 묶음(각 1회 열람)',
 };
 
 const TODO = '등록 후 반영 예정';
@@ -47,14 +51,17 @@ export const LEGAL_DOCS = {
       {
         h: '제2조 (서비스의 내용)',
         p: [
-          '서비스는 생년월일시를 입력받아 사주 여덟 글자와 오행·대운 등 만세력 정보를 무료로 보여주고, 질문별 사주 풀이 리포트(건강·체력운, 재물운, 이직·진로, 궁합)를 1건 500원에 제공합니다.',
+          '서비스는 생년월일시를 입력받아 사주 여덟 글자와 오행·대운 등 만세력 정보를 무료로 보여주고, 질문별 사주 풀이 리포트를 1건 500원에 제공합니다.',
+          '리포트 주제는 건강·체력운, 이번 달 재물·돈 흐름, 이직·시험·진로 타이밍, 2027 정미년 신년운세, 올해 연애·인연운, 친구·연인 궁합, 재회·속마음 운, 좋은 날 택일의 8가지입니다.',
+          `같은 사주의 리포트 3개를 한 번에 결제하는 묶음 상품은 ${BUSINESS.bundlePrice.toLocaleString('ko-KR')}원이며, 단건 3개(${(BUSINESS.price * BUSINESS.bundleSize).toLocaleString('ko-KR')}원)보다 ${(BUSINESS.price * BUSINESS.bundleSize - BUSINESS.bundlePrice).toLocaleString('ko-KR')}원 저렴합니다.`,
           '리포트는 결제 후 해당 사주·질문에 대해 열람할 수 있으며, 한 번 열람한 리포트는 같은 기기에서 다시 결제하지 않고 볼 수 있습니다.',
         ],
       },
       {
         h: '제3조 (결제)',
         p: [
-          `리포트 1건의 이용 금액은 ${BUSINESS.price.toLocaleString('ko-KR')}원이며, 토스페이먼츠 또는 포트원을 통해 결제됩니다.`,
+          `리포트 1건의 이용 금액은 ${BUSINESS.price.toLocaleString('ko-KR')}원, 3개 묶음은 ${BUSINESS.bundlePrice.toLocaleString('ko-KR')}원이며, 토스페이먼츠 또는 포트원을 통해 결제됩니다.`,
+          '묶음은 아직 열지 않은 서로 다른 주제 3개를 골라 결제하는 상품이며, 결제 후 고른 3개가 한 번에 열립니다.',
           '서비스는 현재 체험(테스트) 결제 기간을 운영할 수 있으며, 이 기간에는 실제 금액이 청구되지 않습니다. 체험 기간의 종료와 실결제 전환은 서비스 화면에 미리 안내합니다.',
         ],
       },
@@ -156,7 +163,7 @@ export const LEGAL_DOCS = {
       {
         h: '1. 대상 상품',
         p: [
-          `${BUSINESS.productName} · 1건 ${BUSINESS.price.toLocaleString('ko-KR')}원. 결제 후 해당 사주·질문의 리포트를 열람하는 디지털 콘텐츠입니다.`,
+          `${BUSINESS.productName} · 1건 ${BUSINESS.price.toLocaleString('ko-KR')}원 / ${BUSINESS.bundleProductName} · ${BUSINESS.bundlePrice.toLocaleString('ko-KR')}원. 결제 후 해당 사주·질문의 리포트를 열람하는 디지털 콘텐츠입니다.`,
         ],
       },
       {
@@ -169,6 +176,7 @@ export const LEGAL_DOCS = {
         h: '3. 열람 후 — 청약철회 제한',
         p: [
           '리포트를 열람한 경우에는 「전자상거래 등에서의 소비자보호에 관한 법률」 제17조 제2항에 따라 청약철회가 제한됩니다. 콘텐츠가 즉시 제공되어 반환이 불가능한 성질의 상품이기 때문입니다.',
+          '묶음 상품은 결제 후 3개 중 하나라도 열람하면 같은 기준이 적용되며, 하나도 열지 않은 경우에는 결제일로부터 7일 이내에 전액 환불합니다.',
           '다만 아래의 경우에는 열람 후에도 다시 풀어드리거나 환불합니다.',
         ],
       },

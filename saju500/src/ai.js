@@ -13,7 +13,16 @@
  *  · 배포 없이: 브라우저 콘솔에서 localStorage.setItem('saju500.aiEndpoint.v1', 'https://…') 후 새로고침
  */
 import { currentDaeun, STEMS, tenGodOf, TEN_GOD_GROUP } from './saju-engine.js';
-import { branchRelation, innerRelations, iljuInfo, flowOf, kstTodayString, QUESTION_BY_ID } from './report.js';
+import {
+  branchRelation,
+  innerRelations,
+  iljuInfo,
+  flowOf,
+  kstTodayString,
+  QUESTION_BY_ID,
+  auspiciousPlan,
+  newyearPlan,
+} from './report.js';
 
 /** Worker가 요구하는 앱 전용 헤더 — 없으면 403 client_required */
 export const CLIENT_HEADER = { 'x-saju-client': 'saju500-web/1' };
@@ -188,7 +197,54 @@ export function buildAiPayload(saju, questionId, opts = {}) {
     payload.partner = personPayload(opts.partner, today);
     payload.partner.name = opts.partnerName || (opts.partner.input && opts.partner.input.name) || '';
   }
+  // 택일·신년운세는 앱이 계산한 실제 날짜·간지를 넘긴다 (AI가 날짜를 만들지 않게)
+  if (questionId === 'auspicious') payload.auspicious = auspiciousPayload(auspiciousPlan(saju, today));
+  if (questionId === 'newyear') payload.newyear = newyearPayload(newyearPlan(saju));
   return payload;
+}
+
+/** 택일 재료 — 실제 날짜·요일·간지와 근거만 담는다 */
+export function auspiciousPayload(plan) {
+  const brief = (d) => ({
+    date: d.date,
+    weekday: d.weekday,
+    ganji: d.ganji,
+    hanja: d.hanja,
+    ...(d.tenGod ? { tenGod: d.tenGod, group: d.group } : {}),
+    ...(d.goodFor ? { goodFor: d.goodFor } : {}),
+    notes: d.notes || [],
+  });
+  return {
+    today: plan.today,
+    from: plan.from,
+    to: plan.to,
+    spanDays: plan.spanDays,
+    days: plan.days.map((d) => ({ rank: d.rank, ...brief(d) })),
+    avoid: plan.avoid.map(brief),
+    basis: plan.basis,
+  };
+}
+
+/** 신년운세 재료 — 2027년 12개월 월운 */
+export function newyearPayload(plan) {
+  return {
+    year: plan.year,
+    ganji: plan.ganji,
+    hanja: plan.hanja,
+    ipchun: plan.ipchun ? { y: plan.ipchun.y, m: plan.ipchun.m, d: plan.ipchun.d } : null,
+    seun: plan.seun,
+    months: plan.months.map((m) => ({
+      month: m.month,
+      ganji: m.ganji,
+      hanja: m.hanja,
+      tenGod: m.tenGod,
+      group: m.group,
+      yearGanji: m.yearGanji,
+      beforeIpchun: !!m.beforeIpchun,
+    })),
+    good: plan.good.map((m) => m.month),
+    caution: plan.caution.map((m) => m.month),
+  };
 }
 
 /* ───────────────────────── 캐시 ───────────────────────── */
@@ -223,7 +279,9 @@ function writeCache(obj) {
  */
 export function aiCacheId(saju, questionId, today = kstTodayString()) {
   const name = String((saju && saju.input && saju.input.name) || '').trim();
-  return `${sajuKeyOf(saju)}|${name}|${questionId}|${monthKey(today)}`;
+  // 택일은 "좋은 날"이 매일 바뀌므로 달이 아니라 날짜로 캐시한다 (어제 날짜를 보여주지 않게)
+  const period = questionId === 'auspicious' ? today : monthKey(today);
+  return `${sajuKeyOf(saju)}|${name}|${questionId}|${period}`;
 }
 
 export function getAiCache(saju, questionId, today = kstTodayString()) {

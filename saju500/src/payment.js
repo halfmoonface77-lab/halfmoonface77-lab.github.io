@@ -19,6 +19,9 @@
 export const PAYMENT_CONFIG = {
   mode: 'test', // 'test' | 'live'
   price: 500,
+  /** 3개를 골라 한 번에 열면 1,200원 (단건 3개 1,500원에서 300원 할인) */
+  bundlePrice: 1200,
+  bundleSize: 3,
   currency: 'KRW',
   companyName: '궁금하면 500원',
   provider: 'toss', // 'toss' | 'portone'
@@ -123,7 +126,71 @@ export async function requestPayment({ productId, productName, sajuKey }) {
   }
 }
 
-async function payWithToss({ productId, productName, sajuKey, orderId, amount }) {
+/* ───────────────────────── 3개 묶음 ───────────────────────── */
+
+export function bundlePrice() {
+  return PAYMENT_CONFIG.bundlePrice;
+}
+
+/**
+ * 3개 묶음 결제 — 고른 3개를 한 주문으로 결제하고 열람 잠금을 한 번에 푼다.
+ * 상품 3개 각각에 열람 기록을 남기므로, 묶음으로 산 뒤에도 단건 구매와 똑같이 동작한다.
+ * @param {object} p
+ * @param {string[]} p.productIds 서로 다른 3개
+ * @param {string} p.sajuKey 사주 식별자
+ */
+export async function requestBundlePayment({ productIds, sajuKey, productNames }) {
+  const amount = PAYMENT_CONFIG.bundlePrice;
+  const ids = Array.isArray(productIds) ? [...new Set(productIds.map((x) => String(x || '').trim()).filter(Boolean))] : [];
+  const orderId = makeOrderId('bundle');
+  if (ids.length !== PAYMENT_CONFIG.bundleSize) {
+    return { ok: false, mode: isTestMode() ? 'test' : 'live', orderId, amount, error: `묶음은 ${PAYMENT_CONFIG.bundleSize}개를 골라야 해요.` };
+  }
+  const already = ids.filter((id) => hasUnlock(sajuKey, id));
+  if (already.length) {
+    return { ok: false, mode: isTestMode() ? 'test' : 'live', orderId, amount, error: '이미 열린 질문이 섞여 있어요.' };
+  }
+  const productName = `궁금하면 500원 · 3개 묶음`;
+
+  if (isTestMode()) {
+    await new Promise((r) => setTimeout(r, 700));
+    const paymentId = `test_${orderId}`;
+    saveBundleUnlocks(sajuKey, ids, { orderId, amount, paymentId, mode: 'test', productNames });
+    return { ok: true, mode: 'test', paymentId, orderId, amount, productIds: ids };
+  }
+
+  try {
+    if (PAYMENT_CONFIG.provider === 'toss') {
+      return await payWithToss({ productId: ids.join(','), productName, sajuKey, orderId, amount, bundle: true });
+    }
+    return await payWithPortOne({ productId: ids.join(','), productName, sajuKey, orderId, amount, bundle: true });
+  } catch (e) {
+    return { ok: false, mode: 'live', orderId, amount, error: e && e.message ? e.message : '결제를 시작하지 못했어요.' };
+  }
+}
+
+/** 묶음으로 열린 상품 3개에 열람 기록을 같이 남긴다 */
+export function saveBundleUnlocks(sajuKey, productIds, { orderId, amount, paymentId, mode, productNames }) {
+  const share = Math.round(amount / productIds.length);
+  productIds.forEach((id, i) => {
+    saveUnlock(sajuKey, id, {
+      productId: id,
+      productName: (productNames && productNames[id]) || `궁금하면 500원 · ${id}`,
+      amount: share,
+      bundle: true,
+      bundleSize: productIds.length,
+      bundleAmount: amount,
+      bundleProducts: [...productIds],
+      orderId,
+      paymentId,
+      mode,
+      paidAt: new Date().toISOString(),
+    });
+    void i;
+  });
+}
+
+async function payWithToss({ productId, productName, sajuKey, orderId, amount, bundle }) {
   const { clientKey, successUrl, failUrl } = PAYMENT_CONFIG.toss;
   if (!clientKey) throw new Error('토스 클라이언트 키가 없어요. PAYMENT_CONFIG.toss.clientKey를 채워주세요.');
   if (!window.TossPayments) throw new Error('토스 결제 SDK를 불러오지 못했어요. index.html의 script 주석을 확인해 주세요.');
@@ -135,7 +202,7 @@ async function payWithToss({ productId, productName, sajuKey, orderId, amount })
     amount: { currency: PAYMENT_CONFIG.currency, value: amount },
     orderId,
     orderName: productName,
-    successUrl: `${successUrl}${successUrl.includes('?') ? '&' : '?'}orderId=${orderId}&productId=${productId}`,
+    successUrl: `${successUrl}${successUrl.includes('?') ? '&' : '?'}orderId=${orderId}&productId=${encodeURIComponent(productId)}${bundle ? '&bundle=1' : ''}`,
     failUrl: `${failUrl}${failUrl.includes('?') ? '&' : '?'}orderId=${orderId}`,
     customerName: '궁금한 사람',
   });
@@ -143,7 +210,7 @@ async function payWithToss({ productId, productName, sajuKey, orderId, amount })
   return { ok: true, mode: 'live', orderId, amount };
 }
 
-async function payWithPortOne({ productId, productName, sajuKey, orderId, amount }) {
+async function payWithPortOne({ productId, productName, sajuKey, orderId, amount, bundle }) {
   const { storeId, channelKey, impKey } = PAYMENT_CONFIG.portone;
   const IMP = window.IMP;
   if (!IMP) throw new Error('포트원 SDK(IMP)를 불러오지 못했어요.');
@@ -157,13 +224,19 @@ async function payWithPortOne({ productId, productName, sajuKey, orderId, amount
     name: productName,
     amount,
     buyer_name: '궁금한 사람',
-    custom_data: { sajuKey, productId },
+    custom_data: { sajuKey, productId, bundle: !!bundle },
   });
   if (!res || !res.success) return { ok: false, mode: 'live', orderId, amount, error: (res && res.error_msg) || '결제가 취소됐어요.' };
-  saveUnlock(sajuKey, productId, {
-    productId, productName, amount, orderId, paymentId: res.imp_uid || res.txId, mode: 'live', paidAt: new Date().toISOString(),
-  });
-  return { ok: true, mode: 'live', orderId, amount, paymentId: res.imp_uid || res.txId };
+  const ids = String(productId).split(',').filter(Boolean);
+  const paymentId = res.imp_uid || res.txId;
+  if (bundle) {
+    saveBundleUnlocks(sajuKey, ids, { orderId, amount, paymentId, mode: 'live' });
+  } else {
+    saveUnlock(sajuKey, productId, {
+      productId, productName, amount, orderId, paymentId, mode: 'live', paidAt: new Date().toISOString(),
+    });
+  }
+  return { ok: true, mode: 'live', orderId, amount, paymentId, productIds: bundle ? ids : undefined };
 }
 
 /**
@@ -179,19 +252,33 @@ export async function confirmRedirectPayment({ sajuKey, productId, query }) {
   const paymentKey = params.get('paymentKey');
   const orderId = params.get('orderId');
   const amount = Number(params.get('amount') || PAYMENT_CONFIG.price);
+  const ids = String(productId || params.get('productId') || '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const isBundle = ids.length > 1 || params.get('bundle') === '1';
   if (!paymentKey || !orderId) return { ok: false, error: '결제 승인 정보가 없어요.' };
+  const expected = isBundle ? PAYMENT_CONFIG.bundlePrice : PAYMENT_CONFIG.price;
+  if (Number.isFinite(amount) && amount !== expected) {
+    return { ok: false, error: '결제 금액이 상품 금액과 달라요. 고객문의로 알려주세요.' };
+  }
   const res = await confirmPaymentOnServer({ paymentKey, orderId, amount });
   if (!res || !res.ok) return { ok: false, error: (res && (res.error || res.message)) || '결제 확인에 실패했어요.' };
-  saveUnlock(sajuKey, productId, {
-    productId,
-    productName: `궁금하면 500원 · ${productId}`,
+  if (isBundle) {
+    if (ids.length !== PAYMENT_CONFIG.bundleSize) return { ok: false, error: '묶음 상품 정보가 올바르지 않아요.' };
+    saveBundleUnlocks(sajuKey, ids, { orderId, amount, paymentId: paymentKey, mode: 'live' });
+    return { ok: true, orderId, amount, productIds: ids, bundle: true };
+  }
+  saveUnlock(sajuKey, ids[0], {
+    productId: ids[0],
+    productName: `궁금하면 500원 · ${ids[0]}`,
     amount,
     orderId,
     paymentId: paymentKey,
     mode: 'live',
     paidAt: new Date().toISOString(),
   });
-  return { ok: true, orderId, amount };
+  return { ok: true, orderId, amount, productIds: ids };
 }
 
 export async function confirmPaymentOnServer({ paymentKey, orderId, amount }) {

@@ -16,12 +16,24 @@ import {
   buildReport,
   QUESTIONS,
   QUESTION_BY_ID,
+  QUESTION_CATS,
+  BUNDLE,
+  PRICE,
   freeTeaser,
   kstTodayString,
   compatibility,
   shareText,
+  auspiciousPlan,
 } from './report.js';
-import { PAYMENT_CONFIG, requestPayment, hasUnlock, getUnlock, isTestMode, confirmRedirectPayment } from './payment.js';
+import {
+  PAYMENT_CONFIG,
+  requestPayment,
+  requestBundlePayment,
+  hasUnlock,
+  getUnlock,
+  isTestMode,
+  confirmRedirectPayment,
+} from './payment.js';
 import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText, aiRetryHelpful } from './ai.js';
 import { BUSINESS, BUSINESS_ROWS, LEGAL_DOCS } from './legal.js';
 
@@ -39,6 +51,8 @@ const state = {
   draft: { gender: '여', unknownTime: false, zi23: false, solarTimeAdj: false },
   ai: { pending: {}, failed: {}, error: {}, autoRetry: {} },
   lastQuestion: null,
+  /** 3개 묶음에서 고른 질문 id (최대 3개) */
+  picks: [],
 };
 
 /* ───────────────────────── 유틸 ───────────────────────── */
@@ -198,6 +212,7 @@ function render() {
 
   if (path === '' ) html = homeView();
   else if (path === 'chart') html = state.saju ? chartView() : homeView();
+  else if (path === 'bundle') html = state.saju ? bundleView() : homeView();
   else if (path.startsWith('q/')) html = questionView(path.slice(2));
   else if (path === 'match') html = matchView();
   else if (path === 'share') html = state.saju ? shareView() : homeView();
@@ -557,17 +572,24 @@ function chartView() {
   const p = s.pillars;
   const birth = s.input;
   const dateLabel = birthLabel(s);
-  const qCards = QUESTIONS.map((q) => {
-    const unlocked = hasUnlock(sajuKeyOf(s), q.id);
-    return `<button class="q-card" data-action="open-question" data-q="${q.id}">
+  const key = sajuKeyOf(s);
+  const lockedCount = QUESTIONS.filter((q) => !hasUnlock(key, q.id)).length;
+
+  const tile = (q) => {
+    const unlocked = hasUnlock(key, q.id);
+    return `<button class="q-tile${unlocked ? ' open' : ''}" data-action="open-question" data-q="${q.id}">
       <span class="emoji">${q.emoji}</span>
-      <span>
-        <span class="t">${q.title}</span>
-        <span class="s">${q.sub}</span>
-      </span>
-      <span class="price ${unlocked ? 'open' : ''}">${unlocked ? '열림' : '500원'}</span>
+      <span class="t">${q.title}</span>
+      <span class="s">${q.sub}</span>
+      <span class="price ${unlocked ? 'open' : ''}">${unlocked ? '열림' : `${PRICE.toLocaleString('ko-KR')}원`}</span>
     </button>`;
-  }).join('');
+  };
+  const catBlock = (cat) => {
+    const list = QUESTIONS.filter((q) => q.cat === cat.id);
+    if (!list.length) return '';
+    return `<div class="q-cat"><b>${esc(cat.label)}</b><span>${esc(cat.hint)}</span></div>
+      <div class="q-grid">${list.map(tile).join('')}</div>`;
+  };
 
   return `
     ${brandBar(true, '다시 입력', 'to-input')}
@@ -617,7 +639,7 @@ function chartView() {
       <div class="ganji">오늘의 핵심 한 줄 · ${kstTodayString().replace(/-/g, '.')} (${teaser.ganji}일 · ${teaser.tenGod})${
         teaser.daeun && !teaser.daeun.beforeStart ? ` · ${teaser.daeun.ganji} 대운` : ''
       }</div>
-      <p>“${mdLite(teaser.line)}”</p>
+      <p>\u201c${mdLite(teaser.line)}\u201d</p>
       <div class="note">${mdLite(teaser.elementNote)}${
         teaser.daeun && teaser.daeun.beforeStart
           ? ` 아직 대운 시작 전이고, 첫 대운 ${teaser.daeun.ganji}는 ${teaser.daeun.startAge}세(${teaser.daeun.startYear}년)부터야.`
@@ -632,7 +654,19 @@ function chartView() {
         <h2>더 궁금한 것 하나</h2>
         <span class="hint">한 번 열면 계속 볼 수 있어요</span>
       </div>
-      <div class="q-list">${qCards}</div>
+      ${
+        lockedCount >= BUNDLE.size
+          ? `<button class="bundle-banner" data-action="open-bundle">
+              <span class="gift">🎁</span>
+              <span class="bb">
+                <b>${BUNDLE.size}개 묶음 ${BUNDLE.price.toLocaleString('ko-KR')}원</b>
+                <small>${BUNDLE.save.toLocaleString('ko-KR')}원 할인 · 원하는 ${BUNDLE.size}가지 한 번에</small>
+              </span>
+              <span class="go">고르기 ›</span>
+            </button>`
+          : `<div class="bundle-done">${QUESTIONS.length - lockedCount}개를 열었어요 · 남은 ${lockedCount}개는 단건 ${PRICE.toLocaleString('ko-KR')}원</div>`
+      }
+      ${QUESTION_CATS.map(catBlock).join('')}
     </div>
 
     <details class="advanced" style="margin-top:16px">
@@ -655,6 +689,67 @@ function chartView() {
     </div>
 
     <p class="footer">무료로 보이는 건 여기까지. 궁금한 그 한 가지는 500원이야.</p>
+    ${legalFooter()}`;
+}
+
+/* ───────── 3개 묶음 (1,200원) ───────── */
+
+/** 고른 질문이 아직 잠겨 있는지 등 묶음 선택 상태를 지금 사주 기준으로 맞춘다 */
+function syncPicks() {
+  if (!state.saju) return [];
+  const key = sajuKeyOf(state.saju);
+  const locked = new Set(QUESTIONS.filter((q) => !hasUnlock(key, q.id)).map((q) => q.id));
+  state.picks = state.picks.filter((id) => locked.has(id)).slice(0, BUNDLE.size);
+  return [...locked];
+}
+
+function bundleView() {
+  const lockedIds = syncPicks();
+  const pickedName = (id) => QUESTION_BY_ID[id] || { title: id, emoji: '🔮' };
+  const rows = QUESTIONS.map((q) => {
+    const unlocked = !lockedIds.includes(q.id);
+    const picked = state.picks.includes(q.id);
+    return `<button class="pick-row${picked ? ' picked' : ''}${unlocked ? ' done' : ''}" data-action="pick" data-q="${q.id}" ${unlocked ? 'disabled' : ''} aria-pressed="${picked}">
+      <span class="box">${unlocked ? '✓' : picked ? '✓' : ''}</span>
+      <span class="emoji">${q.emoji}</span>
+      <span class="txt"><b>${q.title}</b><small>${unlocked ? '이미 열렸어요' : q.sub}</small></span>
+      <span class="tag">${unlocked ? '열림' : `${PRICE.toLocaleString('ko-KR')}원`}</span>
+    </button>`;
+  }).join('');
+
+  const n = state.picks.length;
+  const full = n === BUNDLE.size;
+  const need = BUNDLE.size - n;
+
+  return `
+    ${brandBar(true, '뒤로')}
+    <div class="report-hero stagger">
+      <span class="kicker">🎁 ${BUNDLE.size}개 묶음 · ${BUNDLE.price.toLocaleString('ko-KR')}원</span>
+      <h1>원하는 ${BUNDLE.size}가지, 한 번에</h1>
+      <p class="one">단건 ${(PRICE * BUNDLE.size).toLocaleString('ko-KR')}원 · 묶음 ${BUNDLE.price.toLocaleString('ko-KR')}원. ${BUNDLE.save.toLocaleString('ko-KR')}원 아껴요.</p>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="card-head">
+        <h2>${BUNDLE.size}개를 골라 주세요</h2>
+        <span class="hint">${n} / ${BUNDLE.size} 선택</span>
+      </div>
+      ${lockedIds.length < BUNDLE.size
+        ? `<p class="tiny" style="margin-bottom:10px">아직 안 열린 질문이 ${lockedIds.length}개라 묶음을 쓸 수 없어. 남은 질문은 단건 ${PRICE.toLocaleString('ko-KR')}원으로 열 수 있어.</p>`
+        : ''}
+      <div class="pick-list">${rows}</div>
+    </div>
+
+    <div class="sticky-cta">
+      <button class="btn btn-primary" data-action="bundle-pay" ${full ? '' : 'disabled'}>
+        ${full
+          ? `고른 ${BUNDLE.size}개 · ${BUNDLE.price.toLocaleString('ko-KR')}원으로 열기`
+          : need === BUNDLE.size
+            ? `${BUNDLE.size}개를 고르면 결제할 수 있어요`
+            : `${need}개 더 고르면 ${BUNDLE.price.toLocaleString('ko-KR')}원`}
+      </button>
+    </div>
+    <p class="footer">한 번 열면 이 사주에서는 다시 결제하지 않아도 돼요. 결제는 한 번만 됩니다.</p>
     ${legalFooter()}`;
 }
 
@@ -864,6 +959,7 @@ function gateView(q, report, saju) {
 }
 
 function reportView(q, report, saju, unlock, ai = {}) {
+  const auspiciousBlock = report.meta && report.meta.auspicious ? auspiciousCard(report.meta.auspicious) : '';
   const sections = report.sections
     .map(
       (s) => `<section>
@@ -913,6 +1009,8 @@ function reportView(q, report, saju, unlock, ai = {}) {
 
     ${scoreBlock}
 
+    ${auspiciousBlock}
+
     <div class="report">
       ${sections}
     </div>
@@ -955,8 +1053,30 @@ function reportView(q, report, saju, unlock, ai = {}) {
     ${legalFooter()}`;
 }
 
-function scoreRing(score) {
-  const r = 44;
+/** 택일 리포트 위에 붙는 "실제 날짜" 카드 — 앱이 만세력으로 계산한 값만 보여준다 */
+function auspiciousCard(plan) {
+  if (!plan || !plan.days || !plan.days.length) return '';
+  const rows = plan.days
+    .map(
+      (d) => `<div class="day-row">
+        <span class="rank">${d.rank}</span>
+        <span class="date"><b>${esc(d.label)}</b><small>${esc(d.ganji)}(${esc(d.hanja)})일</small></span>
+        <span class="use">${esc(d.goodFor)}</span>
+      </div>`,
+    )
+    .join('');
+  const avoid = (plan.avoid || []).map((d) => `${d.label}`).join(' · ');
+  return `<div class="card day-card">
+    <div class="card-head">
+      <h2>좋은 날 ${plan.days.length}일</h2>
+      <span class="hint">${esc(plan.from)} ~ ${esc(plan.to)} · 만세력 일진</span>
+    </div>
+    <div class="day-list">${rows}</div>
+    ${avoid ? `<div class="day-avoid"><b>피할 날</b> ${esc(avoid)}</div>` : ''}
+  </div>`;
+}
+
+function scoreRing(score) {  const r = 44;
   const c = 2 * Math.PI * r;
   const dash = (score / 100) * c;
   return `<div class="score-ring">
@@ -1191,6 +1311,25 @@ function handleAction(action, btn, event) {
     case 'open-question':
       go(`q/${btn.dataset.q}`);
       break;
+    case 'open-bundle':
+      state.picks = [];
+      go('bundle');
+      break;
+    case 'pick': {
+      const id = btn.dataset.q;
+      if (!id) break;
+      if (state.picks.includes(id)) state.picks = state.picks.filter((x) => x !== id);
+      else if (state.picks.length < BUNDLE.size) state.picks = [...state.picks, id];
+      else {
+        toast(`${BUNDLE.size}개까지 고를 수 있어요 · 하나를 빼고 고르세요`);
+        return;
+      }
+      render();
+      break;
+    }
+    case 'bundle-pay':
+      if (state.picks.length === BUNDLE.size) openBundleSheet();
+      break;
     case 'pay':
       openPaymentSheet(btn.dataset.q);
       break;
@@ -1360,6 +1499,66 @@ function closeModal() {
   modalRoot.innerHTML = '';
 }
 
+/** 3개 묶음 결제 시트 — 고른 3개와 1,200원을 한 번에 확인한다 */
+function openBundleSheet() {
+  if (!state.saju) return;
+  const ids = [...state.picks];
+  if (ids.length !== BUNDLE.size) return;
+  const names = ids.map((id) => {
+    const q = QUESTION_BY_ID[id] || { emoji: '🔮', title: id };
+    return `<li>${q.emoji} ${esc(q.title)}</li>`;
+  }).join('');
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" data-modal="backdrop">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="3개 묶음 결제">
+        <h3>🎁 ${BUNDLE.size}개 묶음</h3>
+        <p class="sub">고른 ${BUNDLE.size}개를 한 번에 열어요.</p>
+        <ul class="bundle-pick-list">${names}</ul>
+        <div class="amount">
+          <span>결제 금액 <em style="font-style:normal;color:#8f88a3;font-size:12px">(단건 ${(PRICE * BUNDLE.size).toLocaleString('ko-KR')}원 → ${BUNDLE.save.toLocaleString('ko-KR')}원 할인)</em></span>
+          <b>${BUNDLE.price.toLocaleString('ko-KR')}원</b>
+        </div>
+        <p class="mode-note">${
+          isTestMode()
+            ? '지금은 체험용 결제예요. 실제 결제는 곧 열려요.'
+            : `${PAYMENT_CONFIG.provider === 'toss' ? '토스페이먼츠' : '포트원'} 결제창으로 이동합니다.`
+        }</p>
+        <div class="btn-row">
+          <button class="btn btn-ghost" data-modal-close>취소</button>
+          <button class="btn btn-primary" data-modal-pay="bundle">
+            ${isTestMode() ? '1,200원 테스트 결제하고 열기' : '1,200원 결제하기'}
+          </button>
+        </div>
+      </div>
+    </div>`;
+
+  modalRoot.querySelector('[data-modal-close]').addEventListener('click', closeModal);
+  modalRoot.querySelector('[data-modal="backdrop"]').addEventListener('click', (e) => {
+    if (e.target.dataset.modal === 'backdrop') closeModal();
+  });
+  const payBtn = modalRoot.querySelector('[data-modal-pay]');
+  payBtn.addEventListener('click', async () => {
+    payBtn.disabled = true;
+    payBtn.innerHTML = `<span class="spinner"></span>결제 중…`;
+    const res = await requestBundlePayment({
+      productIds: ids,
+      sajuKey: sajuKeyOf(state.saju),
+      productNames: Object.fromEntries(ids.map((id) => [id, `궁금하면 500원 · ${QUESTION_BY_ID[id] ? QUESTION_BY_ID[id].title : id}`])),
+    });
+    if (!res.ok) {
+      payBtn.disabled = false;
+      payBtn.textContent = '다시 시도';
+      toast(res.error || '결제를 완료하지 못했어요');
+      return;
+    }
+    closeModal();
+    state.picks = [];
+    toast(res.mode === 'test' ? `테스트 결제 완료 — ${BUNDLE.size}개를 열었어요` : `${BUNDLE.size}개를 열었어요`);
+    go(`q/${ids[0]}`);
+    render();
+  });
+}
+
 /* ───────── 사업자 정보 · 약관 ───────── */
 
 function legalFooter() {
@@ -1408,7 +1607,9 @@ function openLegal(kind) {
 /** 토스 successUrl 로 돌아왔을 때: 서버 검증 후 열람 잠금 해제 (live 모드) */
 async function handlePaymentReturn() {
   const params = state.route.params;
-  const productId = params.get('productId') || 'health';
+  const rawId = params.get('productId') || 'health';
+  const isBundle = rawId.includes(',') || params.get('bundle') === '1';
+  const firstId = rawId.split(',')[0] || 'health';
   if (!state.saju) {
     toast('결제는 확인했어요. 사주를 다시 입력하면 열람돼요.');
     return;
@@ -1416,15 +1617,16 @@ async function handlePaymentReturn() {
   toast('결제를 확인하고 있어요…');
   const saved = await confirmRedirectPayment({
     sajuKey: sajuKeyOf(state.saju),
-    productId,
+    productId: rawId,
     query: params,
   });
   if (!saved.ok) {
     toast(saved.error || '결제 확인에 실패했어요. 고객문의로 알려주세요.');
     return;
   }
-  toast('결제가 확인됐어요. 리포트를 열게요.');
-  go(`q/${productId}`);
+  toast(isBundle ? `${BUNDLE.size}개를 열었어요. 리포트로 갈게요.` : '결제가 확인됐어요. 리포트를 열게요.');
+  state.picks = [];
+  go(`q/${firstId}`);
 }
 
 /* ───────── 공유 카드 캔버스 ───────── */
