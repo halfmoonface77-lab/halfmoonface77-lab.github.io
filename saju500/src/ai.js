@@ -294,8 +294,13 @@ export function retryableAiError(res) {
 export function aiErrorText(error) {
   if (error === 'daily_limit_reached') return '오늘 AI 풀이 사용량이 다 찼어요 · 내일 다시 되살아나요';
   if (error === 'rate_limited') return '잠깐 사이에 너무 많이 불렀어요 · 1분 뒤에 다시 시도해 주세요';
-  if (error === 'timeout') return 'AI가 붐비네요 · 다시 시도';
+  if (error === 'network') return '지금은 기본 풀이로 보여드려요';
   return '지금 AI가 붐비네요 · 다시 시도';
+}
+
+/** 다시 시도해서 풀릴 수 있는 실패인가 (연결 자체가 막힌 곳에서는 버튼을 보여주지 않는다) */
+export function aiRetryHelpful(error) {
+  return !!error && error !== 'network' && error !== 'no_endpoint';
 }
 
 async function attemptAiReport(url, saju, questionId, opts, today) {
@@ -323,7 +328,10 @@ async function attemptAiReport(url, saju, questionId, opts, today) {
     return { ok: true, report, provider: data.provider, model: data.model, elapsedMs: data.elapsedMs };
   } catch (err) {
     const aborted = err && err.name === 'AbortError';
-    return { ok: false, error: aborted ? 'timeout' : String((err && err.message) || err) };
+    // 브라우저 fetch 는 연결 자체가 막히면 TypeError('Failed to fetch')를 낸다.
+    // 미니앱(Pickle 화면)처럼 바깥 네트워크가 막힌 곳에서는 이 오류가 나므로 'network' 로 구분한다.
+    const network = err && (err.name === 'TypeError' || /failed to fetch|networkerror|load failed/i.test(String(err.message || '')));
+    return { ok: false, error: aborted ? 'timeout' : network ? 'network' : String((err && err.message) || err) };
   } finally {
     clearTimeout(timer);
   }

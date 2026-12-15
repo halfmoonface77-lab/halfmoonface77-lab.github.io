@@ -22,7 +22,7 @@ import {
   shareText,
 } from './report.js';
 import { PAYMENT_CONFIG, requestPayment, hasUnlock, getUnlock, isTestMode, confirmRedirectPayment } from './payment.js';
-import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText } from './ai.js';
+import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText, aiRetryHelpful } from './ai.js';
 import { BUSINESS, BUSINESS_ROWS, LEGAL_DOCS } from './legal.js';
 
 const appEl = document.getElementById('app');
@@ -785,6 +785,7 @@ function startAiLoad(q, id, failKey, saju) {
 
 /** 실패 후 한 번만 저절로 다시 시도한다 (무한 재시도로 크레딧을 태우지 않게) */
 function scheduleAiAutoRetry(saju, id, failKey) {
+  if (!aiRetryHelpful(state.ai.error[failKey])) return; // 연결이 막힌 곳(미니앱 등)에서는 다시 시도해도 같다
   const done = state.ai.autoRetry[failKey] || 0;
   if (done >= 1) return;
   state.ai.autoRetry[failKey] = done + 1;
@@ -935,7 +936,7 @@ function reportView(q, report, saju, unlock, ai = {}) {
     ${
       ai.source === 'ai'
         ? `<div class="btn-row"><button class="btn btn-ghost btn-small" data-action="ai-refresh" data-q="${q.id}">AI 풀이 새로 받기</button></div>`
-        : ai.aiError && isAiEnabled()
+        : ai.aiError && aiRetryHelpful(ai.aiError) && isAiEnabled()
           ? `<div class="card" style="text-align:center;padding:14px">
               <p class="tiny" style="margin:0 0 10px">AI 풀이는 받지 못했지만, 위 글은 앱이 직접 계산한 만세력으로 쓴 기본 풀이예요.</p>
               <button class="btn btn-violet btn-small" data-action="ai-refresh" data-q="${q.id}">AI 풀이 다시 받기</button>
