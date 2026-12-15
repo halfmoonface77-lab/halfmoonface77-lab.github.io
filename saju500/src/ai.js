@@ -16,12 +16,12 @@ import { currentDaeun, STEMS, tenGodOf, TEN_GOD_GROUP } from './saju-engine.js';
 import { branchRelation, innerRelations, iljuInfo, flowOf, kstTodayString, QUESTION_BY_ID } from './report.js';
 
 export const AI_CONFIG = {
-  /** 예: 'https://saju500-ai.<계정>.workers.dev' — 비워두면 로컬 미리보기 모드 */
-  endpoint: '',
+  /** Cloudflare Worker 프록시 — Gemini 3.5 Flash-Lite 로 풀이를 만든다 */
+  endpoint: 'https://saju500-ai.halfmoonface77.workers.dev',
   /** 'auto' | 'off' */
   mode: 'auto',
-  /** 응답을 기다리는 최대 시간(ms) */
-  timeoutMs: 15000,
+  /** 응답을 기다리는 최대 시간(ms) — 실측 6초, 느린 날·대체 모델 대비 여유 */
+  timeoutMs: 25000,
   cacheKey: 'saju500.aiCache.v1',
   /** 캐시는 이번 달 기준으로만 쓴다 (월운이 바뀌면 새로 쓴다) */
   cacheMonths: 1,
