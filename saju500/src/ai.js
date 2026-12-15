@@ -21,7 +21,7 @@ export const AI_CONFIG = {
   /** 'auto' | 'off' */
   mode: 'auto',
   /** 응답을 기다리는 최대 시간(ms) */
-  timeoutMs: 28000,
+  timeoutMs: 15000,
   cacheKey: 'saju500.aiCache.v1',
   /** 캐시는 이번 달 기준으로만 쓴다 (월운이 바뀌면 새로 쓴다) */
   cacheMonths: 1,
