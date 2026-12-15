@@ -1126,7 +1126,7 @@ function handleAction(action, btn, event) {
       go('chart');
       break;
     case 'reset': {
-      // 미니앱 화면에서는 confirm() 창이 뜨지 않으므로 두 번 눌러 확인하는 방식으로 처리한다
+      // 미니앱 화면에서는 브라우저 확인창이 뜨지 않으므로 두 번 눌러 확인하는 방식으로 처리한다
       if (!state.resetArmed) {
         state.resetArmed = true;
         btn.textContent = '한 번 더 누르면 지워요';
