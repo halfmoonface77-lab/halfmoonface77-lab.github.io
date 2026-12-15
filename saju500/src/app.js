@@ -615,7 +615,7 @@ function chartView() {
 
     <div class="today-line">
       <div class="ganji">오늘의 핵심 한 줄 · ${kstTodayString().replace(/-/g, '.')} (${teaser.ganji}일 · ${teaser.tenGod})${
-        teaser.daeun ? ` · ${teaser.daeun.ganji} 대운` : ''
+        teaser.daeun && !teaser.daeun.beforeStart ? ` · ${teaser.daeun.ganji} 대운` : ''
       }</div>
       <p>“${mdLite(teaser.line)}”</p>
       <div class="note">${mdLite(teaser.elementNote)}${
@@ -1443,7 +1443,7 @@ function renderShareCard() {
   ctx.font = font(30, 500);
   const curD = currentDaeun(s, kstTodayString());
   ctx.fillText(
-    `${s.dayMaster.ko}${ELEMENT_HANJA[s.dayMaster.el]} 일간 · ${s.pillars.day.ko}일주 · ${s.seasonal.season}생 · ${s.strength.label}${curD ? ` · ${curD.ganji} 대운` : ''}`,
+    `${s.dayMaster.ko}${ELEMENT_HANJA[s.dayMaster.el]} 일간 · ${s.pillars.day.ko}일주 · ${s.seasonal.season}생 · ${s.strength.label}${curD && !curD.beforeStart ? ` · ${curD.ganji} 대운` : ''}`,
     80,
     272,
   );
