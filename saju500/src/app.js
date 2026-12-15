@@ -1125,8 +1125,20 @@ function handleAction(action, btn, event) {
     case 'open-chart':
       go('chart');
       break;
-    case 'reset':
-      if (!confirm('입력한 정보를 지우고 처음부터 할까요? (결제 기록은 남아 있어요)')) return;
+    case 'reset': {
+      // 미니앱 화면에서는 confirm() 창이 뜨지 않으므로 두 번 눌러 확인하는 방식으로 처리한다
+      if (!state.resetArmed) {
+        state.resetArmed = true;
+        btn.textContent = '한 번 더 누르면 지워요';
+        btn.dataset.armed = '1';
+        clearTimeout(state._resetTimer);
+        state._resetTimer = setTimeout(() => {
+          state.resetArmed = false;
+          if (state.route.path === 'chart') render();
+        }, 4000);
+        return;
+      }
+      state.resetArmed = false;
       state.saju = null;
       state.partner = null;
       state.input = null;
@@ -1134,6 +1146,7 @@ function handleAction(action, btn, event) {
       saveJSON(PARTNER_KEY, null);
       go('');
       break;
+    }
     case 'share':
       go('share');
       break;
