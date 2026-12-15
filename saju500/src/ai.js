@@ -23,8 +23,13 @@ export const AI_CONFIG = {
   endpoint: 'https://saju500-ai.halfmoonface77.workers.dev',
   /** 'auto' | 'off' */
   mode: 'auto',
-  /** 응답을 기다리는 최대 시간(ms) — 실측 6~13초, 느린 날·재시도 대비 여유 */
-  timeoutMs: 32000,
+  /**
+   * 응답을 기다리는 최대 시간(ms). Worker는 폴백을 통틀어 22초 안에 답하도록 맞춰져 있고,
+   * 여유를 3초 둔다. 예전 32초는 사용자를 오래 기다리게 하고 그만큼 실패를 키웠다.
+   */
+  timeoutMs: 25000,
+  /** 일시적 실패(타임아웃·5xx·네트워크) 때 저절로 한 번 더 시도한다 */
+  retryDelayMs: 900,
   cacheKey: 'saju500.aiCache.v1',
   /** 캐시는 이번 달 기준으로만 쓴다 (월운이 바뀌면 새로 쓴다) */
   cacheMonths: 1,
@@ -258,6 +263,8 @@ export function clearAiCache() {
 
 /**
  * AI 풀이를 가져온다. 캐시가 있으면 네트워크를 쓰지 않는다.
+ *  · 일시적 실패(타임아웃·네트워크·5xx·429)는 1초 안팎 기다렸다가 저절로 한 번 더 시도한다.
+ *  · 두 번째도 실패할 때만 실패를 돌려준다 → 화면은 바로 로컬 풀이를 보여주고 재시도 버튼을 준다.
  * @returns {{ok:true, report, cached?:boolean, provider?:string, model?:string} | {ok:false, error:string, status?:number}}
  */
 export async function fetchAiReport(saju, questionId, opts = {}) {
@@ -268,6 +275,30 @@ export async function fetchAiReport(saju, questionId, opts = {}) {
   const url = endpoint();
   if (!url) return { ok: false, error: 'no_endpoint' };
 
+  const first = await attemptAiReport(url, saju, questionId, opts, today);
+  if (first.ok || !retryableAiError(first)) return first;
+
+  await new Promise((r) => setTimeout(r, AI_CONFIG.retryDelayMs));
+  const second = await attemptAiReport(url, saju, questionId, opts, today);
+  return second.ok ? { ...second, retried: true } : { ...second, retried: true, firstError: first.error };
+}
+
+/** 저절로 한 번 더 해볼 만한 실패인가 (사용자가 잘못한 게 아닌 경우) */
+export function retryableAiError(res) {
+  if (!res || res.ok) return false;
+  if (res.status === 429 || res.status >= 500) return true;
+  return ['timeout', 'network', 'aborted', 'ai_output_invalid', 'provider_error'].includes(res.error) || res.status === undefined;
+}
+
+/** 실패 사유를 화면에 보여줄 한 줄로 */
+export function aiErrorText(error) {
+  if (error === 'daily_limit_reached') return '오늘 AI 풀이 사용량이 다 찼어요 · 내일 다시 되살아나요';
+  if (error === 'rate_limited') return '잠깐 사이에 너무 많이 불렀어요 · 1분 뒤에 다시 시도해 주세요';
+  if (error === 'timeout') return 'AI가 붐비네요 · 다시 시도';
+  return '지금 AI가 붐비네요 · 다시 시도';
+}
+
+async function attemptAiReport(url, saju, questionId, opts, today) {
   const payload = buildAiPayload(saju, questionId, { ...opts, today });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AI_CONFIG.timeoutMs);
@@ -287,11 +318,12 @@ export async function fetchAiReport(saju, questionId, opts = {}) {
       return { ok: false, error: (data && (data.error || data.message)) || `http_${res.status}`, status: res.status };
     }
     const report = normalizeClientReport(data.report);
-    if (!report) return { ok: false, error: 'ai_output_invalid' };
+    if (!report) return { ok: false, error: 'ai_output_invalid', status: res.status };
     setAiCache(saju, questionId, report, { provider: data.provider, model: data.model }, today);
-    return { ok: true, report, provider: data.provider, model: data.model };
+    return { ok: true, report, provider: data.provider, model: data.model, elapsedMs: data.elapsedMs };
   } catch (err) {
-    return { ok: false, error: err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err) };
+    const aborted = err && err.name === 'AbortError';
+    return { ok: false, error: aborted ? 'timeout' : String((err && err.message) || err) };
   } finally {
     clearTimeout(timer);
   }

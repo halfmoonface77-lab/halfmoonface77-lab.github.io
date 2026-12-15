@@ -22,7 +22,7 @@ import {
   shareText,
 } from './report.js';
 import { PAYMENT_CONFIG, requestPayment, hasUnlock, getUnlock, isTestMode, confirmRedirectPayment } from './payment.js';
-import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId } from './ai.js';
+import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText } from './ai.js';
 import { BUSINESS, BUSINESS_ROWS, LEGAL_DOCS } from './legal.js';
 
 const appEl = document.getElementById('app');
@@ -37,7 +37,7 @@ const state = {
   invite: null,
   input: loadJSON(LAST_INPUT_KEY),
   draft: { gender: '여', unknownTime: false, zi23: false, solarTimeAdj: false },
-  ai: { pending: {}, failed: {}, error: {} },
+  ai: { pending: {}, failed: {}, error: {}, autoRetry: {} },
   lastQuestion: null,
 };
 
@@ -207,11 +207,11 @@ function render() {
   bind();
 }
 
-function brandBar(showBack = false, label = '') {
+function brandBar(showBack = false, label = '', action = 'back') {
   return `
     <div class="brand">
       <div class="brand-logo"><span class="mark">🔮</span> 궁금하면 500원</div>
-      ${showBack ? `<button class="brand-link" data-action="back">${esc(label || '돌아가기')}</button>` : `<span class="brand-link">사주 한 잔</span>`}
+      ${showBack ? `<button class="brand-link" data-action="${esc(action)}">${esc(label || '돌아가기')}</button>` : `<span class="brand-link">사주 한 잔</span>`}
     </div>`;
 }
 
@@ -570,7 +570,7 @@ function chartView() {
   }).join('');
 
   return `
-    ${brandBar(true, '다시 입력')}
+    ${brandBar(true, '다시 입력', 'to-input')}
     <div class="topbar" style="margin-bottom:6px">
       <span class="title-small">${esc(birth.name || '나')}의 사주 · ${dateLabel}</span>
     </div>
@@ -764,19 +764,37 @@ function startAiLoad(q, id, failKey, saju) {
       if (!res.ok) {
         state.ai.failed[failKey] = true;
         state.ai.error[failKey] = res.error || 'unknown';
-        toast('AI 풀이를 받지 못해 로컬 결과로 보여드려요');
+        // 일시적 실패면 30초 뒤 저절로 한 번 더 시도한다 (사용자가 버튼을 누를 필요 없이 복구)
+        scheduleAiAutoRetry(saju, id, failKey);
         render();
         return;
       }
+      delete state.ai.autoRetry[failKey];
       const path = state.route.path;
       if (path === 'chart' || path.startsWith('q/') || path === 'match' || path === 'share') render();
+      else if (res.retried) render();
     })
     .catch(() => {
       delete state.ai.pending[failKey];
       state.ai.failed[failKey] = true;
       state.ai.error[failKey] = 'exception';
+      scheduleAiAutoRetry(saju, id, failKey);
       render();
     });
+}
+
+/** 실패 후 한 번만 저절로 다시 시도한다 (무한 재시도로 크레딧을 태우지 않게) */
+function scheduleAiAutoRetry(saju, id, failKey) {
+  const done = state.ai.autoRetry[failKey] || 0;
+  if (done >= 1) return;
+  state.ai.autoRetry[failKey] = done + 1;
+  toast('지금 AI가 붐비네요 · 잠시 뒤 다시 시도할게요');
+  clearTimeout(state._aiRetryTimer);
+  state._aiRetryTimer = setTimeout(() => {
+    delete state.ai.failed[failKey];
+    delete state.ai.error[failKey];
+    if (state.route.path.startsWith('q/') || state.route.path === 'match') render();
+  }, 30000);
 }
 
 /** AI 글이 오면 그 글을 쓰고, 비어 있는 항목은 로컬 계산값으로 채운다 */
@@ -886,7 +904,9 @@ function reportView(q, report, saju, unlock, ai = {}) {
       ${
         ai.source === 'ai'
           ? `<div class="ai-badge">✦ AI 풀이${ai.aiAt ? ` · ${new Date(ai.aiAt).toLocaleDateString('ko-KR')} 저장` : ''}</div>`
-          : `<div class="ai-badge local">지금은 기본 풀이로 보여드려요</div>`
+          : ai.aiError
+            ? `<div class="ai-badge local">${esc(aiErrorText(ai.aiError))}</div>`
+            : `<div class="ai-badge local">지금은 기본 풀이로 보여드려요</div>`
       }
     </div>
 
@@ -913,9 +933,14 @@ function reportView(q, report, saju, unlock, ai = {}) {
       <button class="btn btn-ghost btn-small" data-action="open-chart">내 사주로</button>
     </div>
     ${
-      ai.source === 'ai' && isAiEnabled()
+      ai.source === 'ai'
         ? `<div class="btn-row"><button class="btn btn-ghost btn-small" data-action="ai-refresh" data-q="${q.id}">AI 풀이 새로 받기</button></div>`
-        : ''
+        : ai.aiError && isAiEnabled()
+          ? `<div class="card" style="text-align:center;padding:14px">
+              <p class="tiny" style="margin:0 0 10px">AI 풀이는 받지 못했지만, 위 글은 앱이 직접 계산한 만세력으로 쓴 기본 풀이예요.</p>
+              <button class="btn btn-violet btn-small" data-action="ai-refresh" data-q="${q.id}">AI 풀이 다시 받기</button>
+            </div>`
+          : ''
     }
     ${
       q.id === 'match'
@@ -1170,6 +1195,10 @@ function handleAction(action, btn, event) {
       break;
     case 'back':
       history.length > 1 ? history.back() : go('');
+      break;
+    case 'to-input':
+      // 차트의 '다시 입력' — 리포트에서 들어왔더라도 리포트로 되돌아가지 않고 입력 화면으로 간다
+      go('');
       break;
     case 'open-chart':
       go('chart');

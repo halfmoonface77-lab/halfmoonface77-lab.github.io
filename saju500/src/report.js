@@ -1267,7 +1267,7 @@ export function buildReport(saju, questionId, opts = {}) {
       {
         heading: `두 사람 온도 : ${comp.score}점`,
         paragraphs: [
-          `${comp.headline} ${aName}의 일간은 ${saju.dayMaster.ko}${ELEMENT_HANJA[saju.dayMaster.el]}, ${bName}은 ${partner.dayMaster.ko}${ELEMENT_HANJA[partner.dayMaster.el]}.`,
+          `${comp.headline} ${aName}의 일간은 ${saju.dayMaster.ko}${ELEMENT_HANJA[saju.dayMaster.el]}, ${josa(bName, '은', '는')} ${partner.dayMaster.ko}${ELEMENT_HANJA[partner.dayMaster.el]}.`,
           `${josa(master.keyword, '과', '와')} ${josa(DAY_MASTER[partner.dayMaster.ko].keyword, '이', '가')} 만나면 ${comp.points[0] ? comp.points[0].note : '서로의 빈 곳을 채우는 관계가 돼.'}`,
         ],
       },
@@ -1281,15 +1281,15 @@ export function buildReport(saju, questionId, opts = {}) {
             const tail = down ? ` 반대로 조심할 건 ${down.label}(${down.delta}). ${down.note}` : ' 크게 부딪히는 자리는 없어서, 생활 리듬만 맞추면 오래 가.';
             return head + tail;
           })(),
-          `일지로 보면 ${aName}은 ${BRANCHES[saju.pillars.day.branchIdx].ko}, ${bName}은 ${BRANCHES[partner.pillars.day.branchIdx].ko}. 생활 리듬은 이 두 글자가 결정해.`,
+          `일지로 보면 ${josa(aName, '은', '는')} ${BRANCHES[saju.pillars.day.branchIdx].ko}, ${josa(bName, '은', '는')} ${BRANCHES[partner.pillars.day.branchIdx].ko}. 생활 리듬은 이 두 글자가 결정해.`,
         ],
       },
       {
         heading: '두 사람 일주와 지금 흐름',
         paragraphs: [
-          `${aName}은 ${saju.pillars.day.ko}일주(${aIlju[0]}), ${bName}은 ${partner.pillars.day.ko}일주(${bIlju[0]})야. ${bIlju[0]}인 사람은 ${bIlju[1].split('.')[0]}.`,
+          `${josa(aName, '은', '는')} ${saju.pillars.day.ko}일주(${aIlju[0]}), ${josa(bName, '은', '는')} ${partner.pillars.day.ko}일주(${bIlju[0]})야. ${bIlju[0]}인 사람은 ${bIlju[1].split('.')[0]}.`,
           aD && bD
-            ? `지금 ${aName}은 ${aD.ganji} 대운(${aD.group}), ${bName}은 ${bD.ganji} 대운(${bD.group})이야. ${
+            ? `지금 ${josa(aName, '은', '는')} ${aD.ganji} 대운(${aD.group}), ${josa(bName, '은', '는')} ${bD.ganji} 대운(${bD.group})이야. ${
                 aD.group === bD.group
                   ? '두 사람이 같은 기운의 시기를 지나고 있어서, 지금은 속도가 비슷해. 대신 같이 흔들리면 같이 흔들려서 규칙이 필요해.'
                   : '서로 다른 시기를 지나고 있어서, 한쪽이 여유로울 때 다른 쪽이 바쁠 수 있어. 그 차이를 마음의 변화로 읽지 마.'
@@ -1300,7 +1300,10 @@ export function buildReport(saju, questionId, opts = {}) {
       {
         heading: '오래 가는 법',
         paragraphs: [
-          `${master.romance} ${bName} 입장에서는 이게 매력이면서 부담이야.`,
+          `${master.romance} ${bName} 입장에서는 이게 매력이면서 부담이야.`.replace(
+            '상대는 네가',
+            `${josa(bName, '은', '는')} ${josa(aName, '이', '가')}`,
+          ),
           `${DAY_MASTER[partner.dayMaster.ko].shadow}`,
         ],
       },
@@ -1314,6 +1317,7 @@ export function buildReport(saju, questionId, opts = {}) {
       actions: [
         '둘 다 화가 났을 때의 규칙을 하나 정해. 예: "그날은 결론 내지 않기".',
         `${BRANCHES[saju.pillars.day.branchIdx].ko}와 ${BRANCHES[partner.pillars.day.branchIdx].ko} 사이의 긴장은 말투에서 풀려. 사실만 말하고 평가는 빼.`,
+        `${josa(bName, '은', '는')} ${DAY_MASTER[partner.dayMaster.ko].keyword} 기운이 강해서, 그 자리가 서운해지지 않게 ${master.keyword} 쪽에서 먼저 한 걸음 내줘.`,
       ],
       caution: '이 점수는 두 사람의 타고난 그릇만 본 값이야. 지금의 노력과 대화가 숫자보다 세.',
       closing: '궁합은 맞는지 틀린지가 아니라, 어떻게 맞춰갈지의 문제야.',
