@@ -1,0 +1,1184 @@
+/**
+ * app.js — '궁금하면 500원' 화면과 흐름
+ *
+ *  #/            입력
+ *  #/chart       무료 만세력 (8글자·오행·오늘의 한 줄)
+ *  #/q/love|money|career|match   500원 질문 리포트
+ *  #/share       공유 카드
+ */
+import { computeSaju, STEMS, BRANCHES, ELEMENTS, ELEMENT_HANJA } from './saju-engine.js';
+import {
+  buildReport,
+  QUESTIONS,
+  QUESTION_BY_ID,
+  freeTeaser,
+  kstTodayString,
+  compatibility,
+  shareText,
+} from './report.js';
+import { PAYMENT_CONFIG, requestPayment, hasUnlock, getUnlock, isTestMode } from './payment.js';
+
+const appEl = document.getElementById('app');
+const modalRoot = document.getElementById('modal-root');
+const LAST_INPUT_KEY = 'saju500.lastInput.v1';
+const PARTNER_KEY = 'saju500.partnerInput.v1';
+
+const state = {
+  route: parseHash(),
+  saju: null,
+  partner: null,
+  invite: null,
+  input: loadJSON(LAST_INPUT_KEY),
+  draft: { gender: '여', unknownTime: false, zi23: false, solarTimeAdj: false },
+};
+
+/* ───────────────────────── 유틸 ───────────────────────── */
+
+function parseHash() {
+  const raw = location.hash.replace(/^#\/?/, '');
+  const [path, query] = raw.split('?');
+  return { path: path || '', params: new URLSearchParams(query || '') };
+}
+
+function loadJSON(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function saveJSON(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* 저장 불가 환경 무시 */
+  }
+}
+
+const esc = (s) =>
+  String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const mdLite = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+function pad(n) {
+  return String(n).padStart(2, '0');
+}
+
+function toast(msg) {
+  let t = document.querySelector('.toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.className = 'toast';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  requestAnimationFrame(() => t.classList.add('show'));
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+function b64urlEncode(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = '';
+  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function b64urlDecode(str) {
+  const s = str.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(s + '==='.slice((s.length + 3) % 4));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+const elClass = { 목: 'mok', 화: 'hwa', 토: 'to', 금: 'geum', 수: 'su' };
+
+function sajuKeyOf(saju) {
+  const p = saju.pillars;
+  return `${p.year.ko}${p.month.ko}${p.day.ko}${p.hour ? p.hour.ko : 'X'}`;
+}
+
+function inputToSaju(input) {
+  if (!input) return null;
+  const s = computeSaju(input);
+  return s && s.ok ? s : null;
+}
+
+/** 초대 링크에 담긴 상대 정보 → computeSaju 입력 */
+function inviteToInput(inv) {
+  if (!inv) return null;
+  return {
+    name: inv.n || '',
+    year: inv.y,
+    month: inv.m,
+    day: inv.d,
+    hour: inv.u ? undefined : inv.h ?? 12,
+    minute: 0,
+    unknownTime: !!inv.u,
+    gender: inv.g || '여',
+  };
+}
+
+/* ───────────────────────── 시작 ───────────────────────── */
+
+function boot() {
+  if (state.input) state.saju = inputToSaju(state.input);
+  const partnerInput = loadJSON(PARTNER_KEY);
+  if (partnerInput) state.partner = inputToSaju(partnerInput);
+
+  const inv = state.route.params.get('inv');
+  if (inv) {
+    try {
+      state.invite = b64urlDecode(inv);
+      if (state.saju && state.invite) {
+        state.partner = inputToSaju(inviteToInput(state.invite));
+      }
+    } catch {
+      state.invite = null;
+   }
+  }
+
+  // 토스 결제 성공 리다이렉트 처리 훅 (live 모드에서만 동작)
+  const payState = state.route.params.get('payment');
+  if (payState === 'success') toast('결제가 완료됐어요. 리포트를 열어볼게요.');
+
+  window.addEventListener('hashchange', () => {
+    state.route = parseHash();
+    render();
+    window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+  });
+
+  render();
+}
+
+function go(path) {
+  location.hash = `#/${path}`;
+}
+
+/* ───────────────────────── 렌더 ───────────────────────── */
+
+function render() {
+  const { path } = state.route;
+  let html = '';
+
+  if (path === '' ) html = homeView();
+  else if (path === 'chart') html = state.saju ? chartView() : homeView();
+  else if (path.startsWith('q/')) html = questionView(path.slice(2));
+  else if (path === 'match') html = matchView();
+  else if (path === 'share') html = state.saju ? shareView() : homeView();
+  else html = homeView();
+
+  appEl.innerHTML = html;
+  bind();
+}
+
+function brandBar(showBack = false, label = '') {
+  return `
+    <div class="brand">
+      <div class="brand-logo"><span class="mark">🔮</span> 궁금하면 500원</div>
+      ${showBack ? `<button class="brand-link" data-action="back">${esc(label || '돌아가기')}</button>` : `<span class="brand-link">사주 한 잔</span>`}
+    </div>`;
+}
+
+/* ───────── 입력 폼 ───────── */
+
+function formHtml(prefix, input = {}) {
+  const now = new Date();
+  const maxYear = now.getFullYear();
+  const years = [];
+  for (let y = maxYear; y >= 1900; y--) years.push(y);
+  const months = Array.from({ length: 12 }, (_, i) => i + 1);
+  const selYear = input.year || 1997;
+  const selMonth = input.month || 1;
+  const daysInMonth = new Date(selYear, selMonth, 0).getDate();
+  const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+  const selDay = Math.min(input.day || 1, daysInMonth);
+  const hourVal = input.hour === null || input.hour === undefined ? 'unknown' : String(input.hour);
+  const unknown = input.unknownTime || hourVal === 'unknown';
+
+  return `
+  <div class="card" data-form="${prefix}" data-unknown="${unknown ? '1' : '0'}">
+    <div class="card-head">
+      <h2>${prefix === 'partner' ? '상대 사주' : '내 정보'}</h2>
+      <span class="hint">양력 기준</span>
+    </div>
+
+    <div class="form-block">
+      <div class="field">
+        <label for="${prefix}-name">이름 (선택)</label>
+        <input id="${prefix}-name" data-field="name" type="text" inputmode="text" maxlength="12"
+          placeholder="부르고 싶은 이름" value="${esc(input.name || '')}" style="text-align:left" />
+      </div>
+    </div>
+
+    <div class="form-block">
+      <div class="form-row">
+        <div class="field">
+          <label for="${prefix}-year">태어난 해</label>
+          <select id="${prefix}-year" data-field="year">${years
+            .map((y) => `<option value="${y}" ${y === selYear ? 'selected' : ''}>${y}</option>`)
+            .join('')}</select>
+        </div>
+        <div class="field">
+          <label for="${prefix}-month">월</label>
+          <select id="${prefix}-month" data-field="month">${months
+            .map((m) => `<option value="${m}" ${m === selMonth ? 'selected' : ''}>${m}</option>`)
+            .join('')}</select>
+        </div>
+        <div class="field">
+          <label for="${prefix}-day">일</label>
+          <select id="${prefix}-day" data-field="day">${days
+            .map((d) => `<option value="${d}" ${d === selDay ? 'selected' : ''}>${d}</option>`)
+            .join('')}</select>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-block">
+      <div class="form-row">
+        <div class="field">
+          <label for="${prefix}-hour">태어난 시</label>
+          <select id="${prefix}-hour" data-field="hour" ${unknown ? 'disabled' : ''}>
+            <option value="unknown" ${unknown ? 'selected' : ''}>모름</option>
+            ${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${String(h) === hourVal ? 'selected' : ''}>${pad(h)}시</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label for="${prefix}-minute">분</label>
+          <select id="${prefix}-minute" data-field="minute" ${unknown ? 'disabled' : ''}>
+            ${Array.from({ length: 12 }, (_, i) => i * 5)
+              .map((m) => `<option value="${m}" ${m === (input.minute || 0) ? 'selected' : ''}>${pad(m)}분</option>`)
+              .join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label>성별</label>
+          <div class="segmented" data-segment="gender">
+            <button type="button" data-gender="여" aria-pressed="${(input.gender || '여') === '여'}">여</button>
+            <button type="button" data-gender="남" aria-pressed="${input.gender === '남'}">남</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="switch-row">
+      <button type="button" data-action="toggle-unknown" aria-pressed="${unknown}">
+        <span class="switch" aria-checked="${unknown}"></span> 태어난 시간을 몰라요
+      </button>
+    </div>
+
+    <details class="advanced">
+      <summary>계산 기준 바꾸기 (기본값 그대로 두면 돼요)</summary>
+      <div class="switch-row">
+        <button type="button" data-action="toggle-zi23" aria-pressed="${state.draft.zi23}">
+          <span class="switch" aria-checked="${state.draft.zi23}"></span> 밤 11시부터 다음 날 일진
+        </button>
+      </div>
+      <div class="switch-row">
+        <button type="button" data-action="toggle-solar" aria-pressed="${state.draft.solarTimeAdj}">
+          <span class="switch" aria-checked="${state.draft.solarTimeAdj}"></span> 진태양시 보정 (−30분)
+        </button>
+      </div>
+      <p class="tiny" style="margin-top:10px">
+        한국 표준시(UTC+9) 기준으로 입춘·절입 시각을 계산해요. 태어난 시각이 절입 경계와 아주 가까우면 두 결과가
+        갈릴 수 있어요.
+      </p>
+    </details>
+  </div>`;
+}
+
+function readForm(prefix) {
+  const root = document.querySelector(`[data-form="${prefix}"]`);
+  if (!root) return null;
+  const get = (f) => root.querySelector(`[data-field="${f}"]`);
+  const unknown = root.dataset.unknown === '1';
+  const genderBtn = root.querySelector('[data-gender][aria-pressed="true"]');
+  return {
+    name: get('name').value.trim(),
+    year: Number(get('year').value),
+    month: Number(get('month').value),
+    day: Number(get('day').value),
+    hour: unknown ? undefined : Number(get('hour').value),
+    minute: unknown ? undefined : Number(get('minute').value),
+    unknownTime: unknown,
+    gender: genderBtn ? genderBtn.dataset.gender : '여',
+    dayBoundary: state.draft.zi23 ? 'zi23' : 'midnight',
+    solarTimeAdj: state.draft.solarTimeAdj,
+  };
+}
+
+function refreshDayOptions(prefix) {
+  const root = document.querySelector(`[data-form="${prefix}"]`);
+  if (!root) return;
+  const y = Number(root.querySelector('[data-field="year"]').value);
+  const m = Number(root.querySelector('[data-field="month"]').value);
+  const daySel = root.querySelector('[data-field="day"]');
+  const max = new Date(y, m, 0).getDate();
+  const cur = Number(daySel.value);
+  daySel.innerHTML = Array.from({ length: max }, (_, i) => i + 1)
+    .map((d) => `<option value="${d}" ${d === Math.min(cur, max) ? 'selected' : ''}>${d}</option>`)
+    .join('');
+}
+
+/* ───────── 홈 ───────── */
+
+function homeView() {
+  const inv = state.invite;
+  const invBanner = inv
+    ? `<div class="card" style="border-color:rgba(154,140,245,.45);background:rgba(154,140,245,.08)">
+        <h2 style="font-size:15px">💌 ${esc(inv.n || '누군가')}님이 궁합을 보자고 보냈어요</h2>
+        <p class="tiny" style="margin-top:8px">내 정보를 넣으면 두 사람 궁합을 바로 계산해 줄게요. 결제는 결과를 볼 때 500원.</p>
+      </div>`
+    : '';
+  return `
+    ${brandBar()}
+    <section class="hero stagger">
+      <span class="eyebrow">무료 만세력 · 500원 질문</span>
+      <h1>궁금하면,<br /><em>500원.</em></h1>
+      <p>사주 8글자는 무료로 보여줄게. 그 사람 속마음처럼 진짜 궁금한 건 500원에 딱 한 번만.</p>
+      <div class="hero-meta">
+        <span class="pill gold">커피 반 잔 값</span>
+        <span class="pill">정통 만세력 계산</span>
+        <span class="pill">시간 몰라도 OK</span>
+      </div>
+    </section>
+    ${invBanner}
+    ${formHtml('me', state.input || { hour: 12, minute: 0 })}
+    <div class="sticky-cta">
+      <button class="btn btn-primary" data-action="compute">내 사주 보기 · 무료</button>
+    </div>
+    <p class="footer">
+      입춘·절입 시각을 천문 계산으로 직접 구해 사주를 세워요.<br />
+      결과는 재미와 참고용이에요. 결정은 언제나 당신 몫.
+    </p>`;
+}
+
+/* ───────── 사주 풀이(무료) ───────── */
+
+function pillarsHtml(saju) {
+  const order = [
+    ['시', saju.pillars.hour],
+    ['일', saju.pillars.day],
+    ['월', saju.pillars.month],
+    ['년', saju.pillars.year],
+  ];
+  const cells = order
+    .map(([pos, p]) => {
+      if (!p) {
+        return `<div class="pillar empty bar-to">
+          <div class="pos">${pos}</div>
+          <div class="glyph"><span class="han">?</span><span class="ko">시간 모름</span></div>
+          <div class="divider"></div>
+          <div class="glyph"><span class="han">?</span><span class="ko">시주 없음</span></div>
+        </div>`;
+      }
+      const godStem = pos === '일' ? '일간' : saju.tenGodDetail.find((t) => t.label === `${pos}간`)?.tenGod || '';
+      const godBranch = saju.tenGodDetail.find((t) => t.label === `${pos}지`)?.tenGod || '';
+      return `<div class="pillar bar-${elClass[p.stem.el]}">
+        <div class="pos">${pos}주 · ${p.ko}</div>
+        <div class="glyph">
+          <span class="han el-${elClass[p.stem.el]}">${p.stem.han}</span>
+          <span class="ko">${p.stem.ko} · ${p.stem.el}</span>
+        </div>
+        <div class="divider"></div>
+        <div class="glyph">
+          <span class="han el-${elClass[p.branch.el]}">${p.branch.han}</span>
+          <span class="ko">${p.branch.ko} · ${p.branch.el}</span>
+        </div>
+        <div class="god">${godStem}${godBranch && godBranch !== godStem ? `<br />${godBranch}` : ''}</div>
+      </div>`;
+    })
+    .join('');
+  return cells;
+}
+
+function ohangHtml(saju) {
+  const maxCount = Math.max(4, ...Object.values(saju.counts));
+  return Object.entries(saju.counts)
+    .map(([el, count]) => {
+      const pct = saju.percents[el];
+      const width = Math.max(3, Math.round((count / maxCount) * 100));
+      return `<div class="ohang-row">
+        <span class="name"><b class="el-${elClass[el]}">${ELEMENT_HANJA[el]}</b>${el}</span>
+        <span class="bar bar-${elClass[el]}"><i style="width:${width}%"></i></span>
+        <span class="pct">${count}개</span>
+      </div>`;
+    })
+    .join('') + `<p class="tiny" style="margin-top:2px">막대는 글자 수. 지장간까지 반영한 비중은 ${Object.entries(saju.percents).map(([e, p]) => `${e} ${p}%`).join(' · ')}.</p>`;
+}
+
+function chartView() {
+  const s = state.saju;
+  const teaser = freeTeaser(s);
+  const p = s.pillars;
+  const birth = s.input;
+  const dateLabel = `${birth.year}년 ${birth.month}월 ${birth.day}일${birth.unknownTime ? ' · 시간 모름' : ` ${pad(birth.hour)}:${pad(birth.minute || 0)}`}`;
+  const qCards = QUESTIONS.map((q) => {
+    const unlocked = hasUnlock(sajuKeyOf(s), q.id);
+    return `<button class="q-card" data-action="open-question" data-q="${q.id}">
+      <span class="emoji">${q.emoji}</span>
+      <span>
+        <span class="t">${q.title}</span>
+        <span class="s">${q.sub}</span>
+      </span>
+      <span class="price ${unlocked ? 'open' : ''}">${unlocked ? '열림' : '500원'}</span>
+    </button>`;
+  }).join('');
+
+  return `
+    ${brandBar(true, '다시 입력')}
+    <div class="topbar" style="margin-bottom:6px">
+      <span class="title-small">${esc(birth.name || '나')}의 사주 · ${dateLabel}</span>
+    </div>
+
+    <div class="card stagger">
+      <div class="card-head">
+        <h2>사주 여덟 글자</h2>
+        <span class="hint">${p.hour ? '사주(四柱)' : '삼주(三柱) · 시간 모름'}</span>
+      </div>
+      <div class="pillars ${p.hour ? '' : 'three'}" style="${p.hour ? '' : 'grid-template-columns:repeat(3,1fr)'}">${pillarsHtml(s)}</div>
+      <div class="chip-row">
+        <span class="chip strong">일간 ${s.dayMaster.ko}${ELEMENT_HANJA[s.dayMaster.el]} · ${s.seasonal.season}생</span>
+        <span class="chip">${s.strength.label}</span>
+        <span class="chip">월령 ${s.seasonal.monthBranch}(${s.seasonal.monthBranchEl})</span>
+        ${[...new Set(s.sinsal.map((x) => x.name))].slice(0, 2).map((n) => `<span class="chip">${n}</span>`).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>오행 분포</h2>
+        <span class="hint">목·화·토·금·수</span>
+      </div>
+      <div class="ohang">${ohangHtml(s)}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>${s.dayMaster.ko}${ELEMENT_HANJA[s.dayMaster.el]}인 나</h2>
+        <span class="hint">${s.strength.supportPct}% 힘</span>
+      </div>
+      <p style="font-size:14.5px;line-height:1.78;color:#ded8e6">${mdLite(dayMasterBrief(s))}</p>
+      <div class="chip-row">
+        <span class="chip">비겁·인성 ${Math.round(s.strength.supportPct)}%</span>
+        <span class="chip">식상·재성·관성 ${Math.round(100 - s.strength.supportPct)}%</span>
+        <span class="chip strong">보완 오행 ${s.strength.yongsin.map((e) => ELEMENT_HANJA[e]).join('·')}</span>
+      </div>
+    </div>
+
+    <div class="today-line">
+      <div class="ganji">오늘의 핵심 한 줄 · ${kstTodayString().replace(/-/g, '.')} (${teaser.ganji}일 · ${teaser.tenGod})</div>
+      <p>“${mdLite(teaser.line)}”</p>
+      <div class="note">${mdLite(teaser.elementNote)}</div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="card-head">
+        <h2>더 궁금한 것 하나</h2>
+        <span class="hint">한 번 열면 계속 볼 수 있어요</span>
+      </div>
+      <div class="q-list">${qCards}</div>
+    </div>
+
+    <details class="advanced" style="margin-top:16px">
+      <summary>이 사주는 어떻게 계산됐나</summary>
+      <div class="fact-list" style="margin-top:12px">
+        <div class="fact"><span>년주 기준</span><b>입춘 ${formatKST(s.solarInfo.ipchunKST)} ${s.solarInfo.isBeforeIpchun ? '이전' : '이후'}</b></div>
+        <div class="fact"><span>월주 기준절</span><b>${s.solarInfo.monthJeol} ${formatKST(s.solarInfo.monthJeolKST)}</b></div>
+        <div class="fact"><span>일진</span><b>${p.day.han} ${p.day.ko} (60갑자)</b></div>
+        <div class="fact"><span>시주</span><b>${p.hour ? `${p.hour.han} ${p.hour.ko} · 오서둔법` : '시간 모름 → 시주 제외'}</b></div>
+        <div class="fact"><span>표준시</span><b>KST(UTC+9)${s.input.solarTimeAdj ? ' · 진태양시 −30분' : ''}</b></div>
+      </div>
+      <p class="tiny" style="margin-top:10px">태양 황경을 직접 계산해 절입 시각을 구하고, 입춘 이전 출생이면 전년도 간지를 씁니다(한국천문연구원 고시 시각과 분 단위 일치).</p>
+    </details>
+
+    <div class="btn-row">
+      <button class="btn btn-ghost btn-small" data-action="share">공유하기</button>
+      <button class="btn btn-ghost btn-small" data-action="reset">처음부터</button>
+    </div>
+
+    <p class="footer">무료로 보이는 건 여기까지. 궁금한 그 한 가지는 500원이야.</p>`;
+}
+
+function dayMasterBrief(saju) {
+  const dm = saju.dayMaster;
+  const missing = ELEMENTS.filter((e) => saju.counts[e] === 0);
+  const season = saju.seasonal;
+  const parts = [
+    `${dm.ko}${ELEMENT_HANJA[dm.el]} 일간은 ${dm.yang ? '양' : '음'}의 ${dm.el} 기운이야. ${season.조후}에 태어나 ${season.relText}라 ${season.tempHint}이 더 진하게 나와.`,
+    `지금 힘은 ${saju.strength.label} — 비겁·인성이 ${Math.round(saju.strength.supportPct)}%야.`,
+    missing.length
+      ? `${missing.map((e) => ELEMENT_HANJA[e]).join('·')} 기운이 비어 있어서 그쪽이 늘 아쉬워.`
+      : `오행이 다 갖춰져 있어서 어디서든 굴러가는 편이야.`,
+  ];
+  return parts.join(' ');
+}
+
+function formatKST(k) {
+  return `${k.y}.${pad(k.m)}.${pad(k.d)} ${pad(k.hour)}:${pad(k.minute)}`;
+}
+
+/* ───────── 질문 / 결제 ───────── */
+
+function questionView(id) {
+  const q = QUESTION_BY_ID[id];
+  if (!q) return homeView();
+  if (!state.saju) return homeView();
+  const saju = state.saju;
+  const key = sajuKeyOf(saju);
+  const unlocked = hasUnlock(key, id);
+
+  if (id === 'match' && !state.partner) {
+    return matchIntroView(unlocked);
+  }
+
+  const report = buildReport(saju, id, {
+    today: kstTodayString(),
+    partner: state.partner,
+    partnerName: state.partner && state.partner.input ? state.partner.input.name : '',
+  });
+
+  if (!unlocked) return gateView(q, report, saju);
+
+  const unlock = getUnlock(key, id);
+  return reportView(q, report, saju, unlock);
+}
+
+function gateView(q, report, saju) {
+  const preview = report.oneLiner;
+  return `
+    ${brandBar(true, '뒤로')}
+    <div class="report-hero stagger">
+      <span class="kicker">${q.emoji} ${q.title}</span>
+      <h1>${esc(report.kicker || '')}</h1>
+      <p class="one">${mdLite(preview || q.teaser)}</p>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="card-head">
+        <h2>이 리포트에 담기는 것</h2>
+        <span class="hint">${saju.pillars.day.ko}일 · ${saju.dayMaster.ko}${ELEMENT_HANJA[saju.dayMaster.el]}</span>
+      </div>
+      <ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.85;color:#ded8e6">
+        <li>${esc(q.sub)}</li>
+        <li>${esc(q.teaser)}</li>
+        <li>지금 할 일 3가지 + 이번 달 타이밍</li>
+      </ul>
+      <div class="mode-note">${isTestMode() ? '지금은 <b>500원 테스트 결제(체험)</b> 모드예요. 실제 돈은 나가지 않고 바로 열람돼요.' : '토스페이먼츠로 결제돼요.'}</div>
+    </div>
+
+    <div class="sticky-cta">
+      <button class="btn btn-primary" data-action="pay" data-q="${q.id}">500원으로 열기</button>
+    </div>
+    <p class="footer">한 번 열면 이 사주에서는 다시 결제하지 않아도 돼요.</p>`;
+}
+
+function reportView(q, report, saju, unlock) {
+  const sections = report.sections
+    .map(
+      (s) => `<section>
+        <h3>${esc(s.heading)}</h3>
+        ${s.paragraphs.map((p) => `<p>${mdLite(p)}</p>`).join('')}
+      </section>`,
+    )
+    .join('');
+
+  const scoreBlock = report.score
+    ? `<div class="card" style="margin-bottom:6px">
+        <div class="score-wrap">
+          ${scoreRing(report.score)}
+          <div class="score-meta">
+            <div class="grade">${esc(report.grade)}</div>
+            <p>${esc(report.oneLiner)}</p>
+          </div>
+        </div>
+        <div class="delta-list">
+          ${(report.meta.comp ? report.meta.comp.points : [])
+            .map(
+              (p) => `<div class="delta ${p.delta > 0 ? 'up' : 'down'}">
+                <span class="mark">${p.delta > 0 ? '+' : ''}${p.delta}</span>
+                <span><b style="color:#f7f2e8">${esc(p.label)}</b> — ${esc(p.note)}</span>
+              </div>`,
+            )
+            .join('')}
+        </div>
+      </div>`
+    : '';
+
+  return `
+    ${brandBar(true, '뒤로')}
+    <div class="report-hero stagger">
+      <span class="kicker">${q.emoji} ${q.title}</span>
+      <h1>${esc(report.kicker || '')}</h1>
+      <p class="one">${mdLite(report.oneLiner)}</p>
+      ${unlock ? `<div class="paid-badge" style="margin:12px 0 0">${unlock.mode === 'test' ? '테스트 결제(체험) · ' : '결제 완료 · '}${new Date(unlock.paidAt).toLocaleDateString('ko-KR')}</div>` : ''}
+    </div>
+
+    ${scoreBlock}
+
+    <div class="report">
+      ${sections}
+    </div>
+
+    ${
+      report.actions && report.actions.length
+        ? `<div class="action-list">
+            <h4>지금 할 일</h4>
+            <ul>${report.actions.map((a) => `<li>${mdLite(a)}</li>`).join('')}</ul>
+          </div>`
+        : ''
+    }
+
+    ${report.caution ? `<div class="caution-box"><h4>조심할 것</h4>${mdLite(report.caution)}</div>` : ''}
+    ${report.closing ? `<div class="closing">${mdLite(report.closing)}</div>` : ''}
+
+    <div class="btn-row">
+      <button class="btn btn-violet btn-small" data-action="share-report" data-q="${q.id}">결과 공유</button>
+      <button class="btn btn-ghost btn-small" data-action="open-chart">내 사주로</button>
+    </div>
+    ${
+      q.id === 'match'
+        ? `<div class="btn-row">
+            <button class="btn btn-ghost btn-small" data-action="copy-invite">초대 링크 복사</button>
+            <button class="btn btn-ghost btn-small" data-action="change-partner">상대 바꾸기</button>
+          </div>`
+        : ''
+    }
+    <p class="footer">결제 기록은 이 기기에 저장돼요. 다시 열면 바로 보여요.</p>`;
+}
+
+function scoreRing(score) {
+  const r = 44;
+  const c = 2 * Math.PI * r;
+  const dash = (score / 100) * c;
+  return `<div class="score-ring">
+    <svg width="104" height="104" viewBox="0 0 104 104">
+      <circle cx="52" cy="52" r="${r}" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="9" />
+      <circle cx="52" cy="52" r="${r}" fill="none" stroke="url(#g)" stroke-width="9" stroke-linecap="round"
+        stroke-dasharray="${dash} ${c}" />
+      <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#f4c76a" /><stop offset="100%" stop-color="#9a8cf5" />
+        </linearGradient>
+      </defs>
+    </svg>
+    <div class="val">${score}<small>점</small></div>
+  </div>`;
+}
+
+/* ───────── 궁합 ───────── */
+
+function matchIntroView(unlocked) {
+  const inviteLink = state.saju ? buildInviteLink() : '';
+  return `
+    ${brandBar(true, '뒤로')}
+    <div class="report-hero stagger">
+      <span class="kicker">🤝 친구·연인 궁합</span>
+      <h1>두 사람 사이, 온도부터</h1>
+      <p class="one">상대 생일을 넣거나, 아래 링크를 보내면 상대가 자기 정보를 넣고 결과를 볼 수 있어.</p>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="card-head">
+        <h2>상대 정보 넣기</h2>
+        <span class="hint">생일만 알아도 돼요</span>
+      </div>
+      ${formHtml('partner', state.partner ? state.partner.input : { hour: 12, minute: 0 })}
+    </div>
+
+    <div class="sticky-cta">
+      <button class="btn btn-primary" data-action="match-compute">궁합 보기</button>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <div class="card-head">
+        <h2>링크로 보내기</h2>
+        <span class="hint">상대가 자기 정보를 넣어요</span>
+      </div>
+      <p class="tiny">아래 링크를 보내면 상대가 열어서 자기 생일을 넣고 두 사람 궁합을 볼 수 있어. 링크에는 네 생일 정보만 담겨.</p>
+      <div class="btn-row">
+        <button class="btn btn-ghost btn-small" data-action="copy-invite">링크 복사</button>
+        <button class="btn btn-ghost btn-small" data-action="share-invite">카톡으로 보내기</button>
+      </div>
+      <p class="tiny" style="margin-top:10px;word-break:break-all;color:#7d778d">${esc(inviteLink)}</p>
+    </div>
+    <p class="footer">궁합 결과는 500원. 상대가 보낸 링크로 들어와도 같아요.</p>`;
+}
+
+function buildInviteLink() {
+  const i = state.input || {};
+  const payload = { n: i.name || '', y: i.year, m: i.month, d: i.day, h: i.unknownTime ? undefined : i.hour, u: !!i.unknownTime, g: i.gender };
+  const base = location.href.split('#')[0];
+  return `${base}#/match?inv=${b64urlEncode(payload)}`;
+}
+
+function matchView() {
+  if (!state.saju) return homeView();
+  const id = 'match';
+  const key = sajuKeyOf(state.saju);
+  const unlocked = hasUnlock(key, id);
+  if (!state.partner) return matchIntroView(unlocked);
+
+  const q = QUESTION_BY_ID[id];
+  const report = buildReport(state.saju, id, {
+    today: kstTodayString(),
+    partner: state.partner,
+    partnerName: state.partner.input && state.partner.input.name,
+  });
+  if (!unlocked) return gateView(q, report, state.saju);
+
+  const unlock = getUnlock(key, id);
+  return reportView(q, report, state.saju, unlock);
+}
+
+/* ───────── 공유 ───────── */
+
+function shareView() {
+  const s = state.saju;
+  const text = shareText(s, 'love', null);
+  return `
+    ${brandBar(true, '뒤로')}
+    <div class="report-hero">
+      <span class="kicker">공유 카드</span>
+      <h1>${esc(s.input.name || '나')}의 사주, 한 장으로</h1>
+      <p class="one">카톡·인스타에 올리기 좋게 이미지로 저장할 수 있어.</p>
+    </div>
+    <div class="card" style="margin-top:14px;padding:14px">
+      <img id="share-preview" alt="공유 카드 미리보기" style="width:100%;border-radius:14px;display:block" />
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-small" data-action="download-card">이미지 저장</button>
+      <button class="btn btn-ghost btn-small" data-action="share-native">공유하기</button>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="card-head"><h2>텍스트로 복사</h2></div>
+      <pre style="white-space:pre-wrap;font:inherit;font-size:13px;color:#b9b3c6;margin:0">${esc(text)}</pre>
+      <div class="btn-row"><button class="btn btn-ghost btn-small" data-action="copy-text">문구 복사</button></div>
+    </div>`;
+}
+
+/* ───────── 이벤트 바인딩 ───────── */
+
+function bind() {
+  // 폼 변경
+  document.querySelectorAll('[data-form] [data-field]').forEach((f) => {
+    f.addEventListener('change', () => {
+      const root = f.closest('[data-form]');
+      const prefix = root.dataset.form;
+      if (f.dataset.field === 'year' || f.dataset.field === 'month') refreshDayOptions(prefix);
+    });
+  });
+
+  document.querySelectorAll('[data-gender]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const group = btn.closest('[data-segment="gender"]');
+      group.querySelectorAll('[data-gender]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      btn.setAttribute('aria-pressed', 'true');
+    });
+  });
+
+  appEl.querySelectorAll('[data-action]').forEach((btn) => {
+    btn.addEventListener('click', (e) => handleAction(btn.dataset.action, btn, e));
+  });
+
+  if (state.route.path === 'share' && state.saju) renderShareCard();
+}
+
+function handleAction(action, btn, event) {
+  switch (action) {
+    case 'compute': {
+      const input = readForm('me');
+      const s = computeSaju(input);
+      if (!s.ok) return toast(s.error);
+      state.input = input;
+      state.saju = s;
+      saveJSON(LAST_INPUT_KEY, input);
+      if (state.invite && !state.partner) {
+        const partnerInput = inviteToInput(state.invite);
+        state.partner = inputToSaju(partnerInput);
+        saveJSON(PARTNER_KEY, partnerInput);
+        go('q/match');
+      } else {
+        go('chart');
+      }
+      break;
+    }
+    case 'match-compute': {
+      const input = readForm('partner');
+      const s = computeSaju(input);
+      if (!s.ok) return toast(s.error);
+      state.partner = s;
+      saveJSON(PARTNER_KEY, input);
+      go('q/match');
+      break;
+    }
+    case 'toggle-unknown': {
+      const root = btn.closest('[data-form]');
+      const next = root.dataset.unknown !== '1';
+      root.dataset.unknown = next ? '1' : '0';
+      btn.setAttribute('aria-pressed', String(next));
+      btn.querySelector('.switch').setAttribute('aria-checked', String(next));
+      root.querySelector('[data-field="hour"]').disabled = next;
+      root.querySelector('[data-field="minute"]').disabled = next;
+      break;
+    }
+    case 'toggle-zi23':
+    case 'toggle-solar': {
+      const key = action === 'toggle-zi23' ? 'zi23' : 'solarTimeAdj';
+      state.draft[key] = !state.draft[key];
+      btn.setAttribute('aria-pressed', String(state.draft[key]));
+      btn.querySelector('.switch').setAttribute('aria-checked', String(state.draft[key]));
+      break;
+    }
+    case 'open-question':
+      go(`q/${btn.dataset.q}`);
+      break;
+    case 'pay':
+      openPaymentSheet(btn.dataset.q);
+      break;
+    case 'back':
+      history.length > 1 ? history.back() : go('');
+      break;
+    case 'open-chart':
+      go('chart');
+      break;
+    case 'reset':
+      if (!confirm('입력한 정보를 지우고 처음부터 할까요? (결제 기록은 남아 있어요)')) return;
+      state.saju = null;
+      state.partner = null;
+      state.input = null;
+      saveJSON(LAST_INPUT_KEY, null);
+      saveJSON(PARTNER_KEY, null);
+      go('');
+      break;
+    case 'share':
+      go('share');
+      break;
+    case 'share-report': {
+      const q = QUESTION_BY_ID[btn.dataset.q];
+      const report = buildReport(state.saju, btn.dataset.q, {
+        today: kstTodayString(),
+        partner: state.partner,
+        partnerName: state.partner && state.partner.input && state.partner.input.name,
+      });
+      shareNative(`${q.title} · ${report.oneLiner}`, shareText(state.saju, btn.dataset.q, report));
+      break;
+    }
+    case 'change-partner':
+      state.partner = null;
+      saveJSON(PARTNER_KEY, null);
+      go('match');
+      render();
+      break;
+    case 'copy-invite':
+      copyText(buildInviteLink(), '궁합 링크를 복사했어요');
+      break;
+    case 'share-invite':
+      shareNative('내 사주 궁합 보러 오기', `궁금하면 500원 — ${buildInviteLink()}`);
+      break;
+    case 'copy-text':
+      copyText(shareText(state.saju, 'love', null), '문구를 복사했어요');
+      break;
+    case 'download-card': {
+      const canvas = document.getElementById('share-canvas-hidden');
+      if (!canvas) return;
+      const a = document.createElement('a');
+      a.download = 'saju500-card.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      toast('이미지를 저장했어요');
+      break;
+    }
+    case 'share-native': {
+      const canvas = document.getElementById('share-canvas-hidden');
+      if (canvas && canvas.toBlob && navigator.canShare) {
+        canvas.toBlob(async (blob) => {
+          const file = new File([blob], 'saju500-card.png', { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({ files: [file], text: shareText(state.saju, 'love', null) });
+              return;
+            } catch {
+              /* 사용자가 취소 */
+            }
+          }
+          shareNative('궁금하면 500원', shareText(state.saju, 'love', null));
+        });
+      } else {
+        shareNative('궁금하면 500원', shareText(state.saju, 'love', null));
+      }
+      break;
+    }
+    default:
+      break;
+  }
+  void event;
+}
+
+/* ───────── 결제 시트 ───────── */
+
+function openPaymentSheet(productId) {
+  const q = QUESTION_BY_ID[productId];
+  const isMatch = productId === 'match';
+  const name = isMatch ? '궁합 보기' : q.title;
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" data-modal="backdrop">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="결제">
+        <h3>${q.emoji} ${esc(name)}</h3>
+        <p class="sub">한 번 열면 이 사주에서는 계속 볼 수 있어요.</p>
+        <div class="amount">
+          <span>결제 금액</span>
+          <b>${PAYMENT_CONFIG.price.toLocaleString('ko-KR')}원</b>
+        </div>
+        <p class="mode-note">${
+          isTestMode()
+            ? '<b>테스트 결제(체험)</b> — 지금은 PG 가맹점 키가 없어 실제 결제가 이뤄지지 않아요. 아래 버튼을 누르면 결제 없이 바로 리포트가 열립니다. 실결제 전환은 <code>src/payment.js</code>의 <code>PAYMENT_CONFIG</code>만 채우면 돼요.'
+            : `${PAYMENT_CONFIG.provider === 'toss' ? '토스페이먼츠' : '포트원'} 결제창으로 이동합니다.`
+        }</p>
+        <div class="btn-row">
+          <button class="btn btn-ghost" data-modal-close>취소</button>
+          <button class="btn btn-primary" data-modal-pay="${productId}">
+            ${isTestMode() ? '500원 테스트 결제하고 열기' : '500원 결제하기'}
+          </button>
+        </div>
+      </div>
+    </div>`;
+
+  modalRoot.querySelector('[data-modal-close]').addEventListener('click', closeModal);
+  modalRoot.querySelector('[data-modal="backdrop"]').addEventListener('click', (e) => {
+    if (e.target.dataset.modal === 'backdrop') closeModal();
+  });
+  const payBtn = modalRoot.querySelector('[data-modal-pay]');
+  payBtn.addEventListener('click', async () => {
+    payBtn.disabled = true;
+    payBtn.innerHTML = `<span class="spinner"></span>결제 중…`;
+    const res = await requestPayment({
+      productId,
+      productName: `궁금하면 500원 · ${name}`,
+      sajuKey: sajuKeyOf(state.saju),
+    });
+    if (!res.ok) {
+      payBtn.disabled = false;
+      payBtn.textContent = '다시 시도';
+      toast(res.error || '결제를 완료하지 못했어요');
+      return;
+    }
+    closeModal();
+    toast(res.mode === 'test' ? '테스트 결제 완료 — 리포트를 열었어요' : '결제 완료 — 리포트를 열었어요');
+    render();
+  });
+}
+
+function closeModal() {
+  modalRoot.innerHTML = '';
+}
+
+/* ───────── 공유 카드 캔버스 ───────── */
+
+function renderShareCard() {
+  const s = state.saju;
+  if (!s) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1350;
+  canvas.id = 'share-canvas-hidden';
+  canvas.style.display = 'none';
+  document.body.appendChild(canvas);
+
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 1080, 1350);
+  g.addColorStop(0, '#1a1630');
+  g.addColorStop(0.55, '#12101c');
+  g.addColorStop(1, '#0c0a14');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1080, 1350);
+
+  const glow = ctx.createRadialGradient(880, 120, 40, 880, 120, 560);
+  glow.addColorStop(0, 'rgba(154,140,245,0.35)');
+  glow.addColorStop(1, 'rgba(154,140,245,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 1080, 1350);
+
+  const glow2 = ctx.createRadialGradient(160, 1180, 30, 160, 1180, 480);
+  glow2.addColorStop(0, 'rgba(244,199,106,0.26)');
+  glow2.addColorStop(1, 'rgba(244,199,106,0)');
+  ctx.fillStyle = glow2;
+  ctx.fillRect(0, 0, 1080, 1350);
+
+  const font = (size, weight = 600) => `${weight} ${size}px -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
+
+  ctx.fillStyle = 'rgba(247,242,232,0.62)';
+  ctx.font = font(30, 600);
+  ctx.fillText('🔮 궁금하면 500원', 80, 120);
+
+  ctx.fillStyle = '#f7f2e8';
+  ctx.font = font(64, 800);
+  ctx.fillText(`${s.input.name || '나'}의 사주`, 80, 220);
+
+  ctx.fillStyle = 'rgba(244,199,106,0.92)';
+  ctx.font = font(30, 500);
+  ctx.fillText(`${s.dayMaster.ko}${ELEMENT_HANJA[s.dayMaster.el]} 일간 · ${s.seasonal.season}생 · ${s.strength.label}`, 80, 272);
+
+  // 사주 4주 카드 (년/월/일/시)
+  const cols = [
+    ['년주', s.pillars.year],
+    ['월주', s.pillars.month],
+    ['일주', s.pillars.day],
+    ['시주', s.pillars.hour],
+  ];
+  const cardW = 190;
+  const cardH = 300;
+  const gap = 30;
+  const startX = 80;
+  const y = 318;
+  cols.forEach(([pos, p], i) => {
+    const x = startX + i * (cardW + gap);
+    ctx.fillStyle = 'rgba(255,255,255,0.055)';
+    roundRect(ctx, x, y, cardW, cardH, 30);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    roundRect(ctx, x, y, cardW, 9, 5);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(247,242,232,0.55)';
+    ctx.font = font(22, 600);
+    ctx.fillText(pos, x + cardW / 2, y + 44);
+
+    if (p) {
+      ctx.fillStyle = '#f7f2e8';
+      ctx.font = font(70, 700);
+      ctx.fillText(p.stem.han, x + cardW / 2, y + 132);
+      ctx.fillStyle = 'rgba(247,242,232,0.45)';
+      ctx.font = font(18, 500);
+      ctx.fillText(`${p.stem.ko}·${p.stem.el}`, x + cardW / 2, y + 160);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x + 60, y + 176);
+      ctx.lineTo(x + cardW - 60, y + 176);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f7f2e8';
+      ctx.font = font(70, 700);
+      ctx.fillText(p.branch.han, x + cardW / 2, y + 256);
+      ctx.fillStyle = 'rgba(247,242,232,0.45)';
+      ctx.font = font(18, 500);
+      ctx.fillText(`${p.branch.ko}·${p.branch.el}`, x + cardW / 2, y + 284);
+    } else {
+      ctx.fillStyle = 'rgba(247,242,232,0.28)';
+      ctx.font = font(64, 700);
+      ctx.fillText('?', x + cardW / 2, y + 140);
+      ctx.fillStyle = 'rgba(247,242,232,0.4)';
+      ctx.font = font(20, 500);
+      ctx.fillText('시간 모름', x + cardW / 2, y + 230);
+    }
+    ctx.textAlign = 'left';
+  });
+
+  // 오행 막대
+  const colors = { 목: '#4ec38a', 화: '#ef6b62', 토: '#d6a85c', 금: '#c3c8d8', 수: '#5b9be8' };
+  const bars = Object.entries(s.percents);
+  ctx.fillStyle = 'rgba(247,242,232,0.5)';
+  ctx.font = font(24, 600);
+  ctx.fillText('오행 분포', 80, 672);
+  bars.forEach(([el, pct], i) => {
+    const rowY = 694 + i * 52;
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.font = font(24, 500);
+    ctx.fillText(el, 80, rowY + 24);
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    roundRect(ctx, 128, rowY + 6, 700, 18, 9);
+    ctx.fill();
+    ctx.fillStyle = colors[el];
+    roundRect(ctx, 128, rowY + 6, Math.max(20, (700 * Math.max(4, pct)) / 100), 18, 9);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(247,242,232,0.5)';
+    ctx.font = font(22, 500);
+    ctx.fillText(`${pct}%`, 850, rowY + 24);
+  });
+
+  // 오늘의 핵심 한 줄
+  const teaser = freeTeaser(s);
+  ctx.fillStyle = 'rgba(244,199,106,0.14)';
+  roundRect(ctx, 80, 972, 920, 226, 32);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(244,199,106,0.38)';
+  ctx.lineWidth = 2;
+  roundRect(ctx, 80, 972, 920, 226, 32);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(244,199,106,0.9)';
+  ctx.font = font(22, 600);
+  ctx.fillText('오늘의 핵심 한 줄', 116, 1018);
+  ctx.fillStyle = '#fdf7ea';
+  ctx.font = font(36, 700);
+  wrapText(ctx, teaser.line, 116, 1074, 848, 50);
+
+  ctx.fillStyle = 'rgba(247,242,232,0.4)';
+  ctx.font = font(24, 500);
+  ctx.fillText('궁금하면 500원 · 사주 한 잔', 80, 1290);
+
+  const img = document.getElementById('share-preview');
+  if (img) img.src = canvas.toDataURL('image/png');
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+  const chars = [...text];
+  let line = '';
+  let curY = y;
+  for (const ch of chars) {
+    const test = line + ch;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      ctx.fillText(line, x, curY);
+      line = ch;
+      curY += lineHeight;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, x, curY);
+}
+
+/* ───────── 공유 헬퍼 ───────── */
+
+async function shareNative(title, text) {
+  const url = location.href.split('#')[0];
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, text, url });
+      return;
+    } catch {
+      /* 취소 */
+    }
+  }
+  copyText(`${text}\n${url}`, '공유 문구를 복사했어요');
+}
+
+async function copyText(text, message) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(message || '복사했어요');
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    toast(message || '복사했어요');
+  }
+}
+
+boot();
