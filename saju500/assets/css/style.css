@@ -1221,3 +1221,104 @@ details.advanced summary::before {
     transition: none !important;
   }
 }
+
+/* ── 음력/윤달 입력 + 대운 띠 ── */
+.calendar-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+.calendar-row .segmented {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.leap-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink-dim);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.leap-toggle[aria-pressed='true'] {
+  border-color: rgba(244, 199, 106, 0.55);
+  background: rgba(244, 199, 106, 0.16);
+  color: #f4c76a;
+}
+.leap-toggle:disabled {
+  opacity: 0.38;
+}
+.leap-toggle .switch {
+  width: 32px;
+  height: 19px;
+}
+.daeun-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  min-width: 0;
+  scrollbar-width: none;
+}
+.daeun-scroll::-webkit-scrollbar {
+  display: none;
+}
+.daeun-item {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  min-width: 76px;
+}
+.daeun-item .gz {
+  font-size: 16px;
+  font-weight: 700;
+  color: #f7f2e8;
+}
+.daeun-item .age {
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+.daeun-item .god {
+  font-size: 11px;
+  color: rgba(244, 199, 106, 0.85);
+}
+.daeun-item.current {
+  border-color: rgba(244, 199, 106, 0.6);
+  background: rgba(244, 199, 106, 0.14);
+  box-shadow: 0 0 0 1px rgba(244, 199, 106, 0.22) inset;
+}
+
+/* ── AI 풀이 배지 · 로딩 ── */
+.ai-badge {
+  display: inline-block;
+  margin: 10px 0 0;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: #241a05;
+  background: linear-gradient(100deg, #f4c76a, #e9a94c);
+}
+.ai-badge.local {
+  color: var(--ink-dim);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+.ai-loading-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f7f2e8;
+}

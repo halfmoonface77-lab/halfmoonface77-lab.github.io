@@ -18,6 +18,7 @@ import {
   JEOL_TO_MONTH,
   gregorianToJDN,
 } from './astro.js';
+import { lunarToSolar, solarToLunar } from './lunar.js';
 
 export { solarTermsOfYear, jdToKST, kstToJD };
 
@@ -212,22 +213,39 @@ function detectSinsal(pillars, dayStemKo) {
  * @param {boolean} [input.unknownTime] 태어난 시간 모름
  * @param {'남'|'여'} [input.gender]
  * @param {string} [input.name]
+ * @param {'solar'|'lunar'} [input.calendar] 생년월일이 양력인지 음력인지
+ * @param {boolean} [input.isLeapMonth] 음력 윤달 여부 (calendar === 'lunar' 일 때만)
  * @param {'midnight'|'zi23'} [input.dayBoundary] 일주가 바뀌는 시각(자정 / 밤 11시)
  * @param {boolean} [input.solarTimeAdj] 진태양시 보정(서울 기준 약 -32분) 사용 여부
  */
 export function computeSaju(input) {
-  const { year, month, day } = input;
+  const calendar = input.calendar === 'lunar' ? 'lunar' : 'solar';
+  const isLeapMonth = calendar === 'lunar' && !!input.isLeapMonth;
+  let solarInput = { year: Number(input.year), month: Number(input.month), day: Number(input.day) };
+
+  if (!Number.isFinite(solarInput.year) || !Number.isFinite(solarInput.month) || !Number.isFinite(solarInput.day)) {
+    return { ok: false, error: '생년월일을 확인해 주세요.' };
+  }
+  if (calendar === 'lunar') {
+    const conv = lunarToSolar(solarInput.year, solarInput.month, solarInput.day, isLeapMonth);
+    if (!conv.ok) return { ok: false, error: conv.error };
+    solarInput = { year: conv.year, month: conv.month, day: conv.day };
+  }
+
+  const { year, month, day } = solarInput;
   const unknownTime = !!input.unknownTime || input.hour === null || input.hour === undefined;
   let hour = unknownTime ? 0 : Number(input.hour);
   let minute = unknownTime ? 0 : Number(input.minute || 0);
   const dayBoundary = input.dayBoundary === 'zi23' ? 'zi23' : 'midnight';
   const solarTimeAdj = !!input.solarTimeAdj;
 
-  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
-    return { ok: false, error: '생년월일을 확인해 주세요.' };
-  }
   if (year < 1900 || year > 2100) {
-    return { ok: false, error: '1900년~2100년 사이 생년월일만 계산할 수 있어요.' };
+    return {
+      ok: false,
+      error: calendar === 'lunar'
+        ? '음력 날짜가 1900년~2100년 양력 범위를 벗어났어요. 다른 날짜를 골라 주세요.'
+        : '1900년~2100년 사이 생년월일만 계산할 수 있어요.',
+    };
   }
 
   // 진태양시(경도) 보정: 표준자오선 135°E 대비 서울 127.5°E → 1°당 4분, 약 -30분
@@ -373,9 +391,41 @@ export function computeSaju(input) {
     label: `${STEMS[dayStemIdx].ko}${ELEMENT_HANJA[dayEl]}(${dayEl} ${STEMS[dayStemIdx].yang ? '양' : '음'})`,
   };
 
+  /* ── 대운(大運): 년간 음양 × 성별로 순행/역행, 절입까지 일수 3일=1년 ── */
+  const gender = input.gender === '남' ? '남' : '여';
+  const monthGzIndex = ganzhiIndexOf(monthStemIdx, monthBranchIdx);
+  const daeun = computeDaeun({
+    jdUT,
+    yearStemYang: STEMS[yearStemIdx].yang,
+    monthGzIndex,
+    gender,
+    birthYear: t.year,
+    dayStemIdx,
+  });
+
+  /* ── 음력 생일 정보 (양력으로 들어와도 같이 보여준다) ── */
+  const lunarBirth = solarToLunar(solarInput.year, solarInput.month, solarInput.day);
+  const lunarInfo = lunarBirth.ok
+    ? {
+        ok: true,
+        year: lunarBirth.year,
+        month: lunarBirth.month,
+        day: lunarBirth.day,
+        isLeapMonth: lunarBirth.isLeapMonth,
+        leapMonth: lunarBirth.leapMonth,
+        text: `음력 ${lunarBirth.year}년 ${lunarBirth.isLeapMonth ? '윤' : ''}${lunarBirth.month}월 ${lunarBirth.day}일`,
+      }
+    : { ok: false };
+
   return {
     ok: true,
-    input: { ...input, unknownTime },
+    input: { ...input, unknownTime, calendar, isLeapMonth },
+    calendar,
+    isLeapMonth,
+    solarInput,
+    lunarInfo,
+    gender,
+    daeun,
     jdUT,
     birthKST: { ...t },
     pillars,
@@ -398,6 +448,100 @@ export function computeSaju(input) {
     },
     baekja: makeBaekja(chars),
   };
+}
+
+/* ───────────────────────── 대운(大運) ───────────────────────── */
+
+/** (천간, 지지) 쌍의 60갑자 인덱스 */
+export function ganzhiIndexOf(stemIdx, branchIdx) {
+  let i = ((stemIdx % 10) + 10) % 10;
+  for (let k = 0; k < 6; k++) {
+    if (i % 12 === ((branchIdx % 12) + 12) % 12) return i;
+    i += 10;
+  }
+  return i % 60;
+}
+
+/**
+ * 대운 계산
+ *  · 순행: 양년생 남자 · 음년생 여자 → 생일에서 다음 절입까지
+ *  · 역행: 음년생 남자 · 양년생 여자 → 생일에서 지난 절입까지
+ *  · 3일 = 1년, 1일 = 4개월로 대운 시작 나이를 낸다.
+ *  · 첫 대운 간지는 월주에서 순행/역행으로 한 칸씩 옮긴 60갑자.
+ */
+export function computeDaeun({ jdUT, yearStemYang, monthGzIndex, gender, birthYear, dayStemIdx = 0 }) {
+  const male = gender !== '여';
+  const forward = yearStemYang === male; // 양남음녀 순행
+  const bounds = monthBoundaries(birthYear);
+  const target = forward
+    ? bounds.find((b) => b.jd > jdUT) || bounds[bounds.length - 1]
+    : [...bounds].reverse().find((b) => b.jd < jdUT) || bounds[0];
+  const days = Math.abs(target.jd - jdUT);
+  const yearsF = days / 3;
+  let startAge = Math.floor(yearsF);
+  let startMonths = Math.round((yearsF - startAge) * 12);
+  if (startMonths >= 12) {
+    startAge += 1;
+    startMonths -= 12;
+  }
+
+  const list = [];
+  for (let i = 0; i < 10; i++) {
+    const gz = ganzhiAt(monthGzIndex + (forward ? i + 1 : -(i + 1)));
+    const stemGod = tenGodOf(dayStemIdx, gz.stemIdx);
+    const mainHidden = BRANCHES[gz.branchIdx].hidden[0];
+    const branchGod = tenGodOf(dayStemIdx, STEMS.findIndex((s) => s.ko === mainHidden));
+    list.push({
+      index: i,
+      ganji: gz.ko,
+      han: gz.han,
+      stemIdx: gz.stemIdx,
+      branchIdx: gz.branchIdx,
+      stemGod,
+      branchGod,
+      group: TEN_GOD_GROUP[stemGod],
+      branchGroup: TEN_GOD_GROUP[branchGod],
+      startAge: startAge + i * 10,
+      endAge: startAge + i * 10 + 9,
+      startYear: birthYear + startAge + i * 10,
+      endYear: birthYear + startAge + i * 10 + 9,
+    });
+  }
+
+  return {
+    forward,
+    direction: forward ? '순행' : '역행',
+    startAge,
+    startMonths,
+    startAgeText: startMonths ? `만 ${startAge}세 ${startMonths}개월` : `만 ${startAge}세`,
+    basisJeol: target.name,
+    basisJeolKST: target.kst,
+    daysToJeol: Number(days.toFixed(3)),
+    list,
+  };
+}
+
+/** 오늘(연도)에 해당하는 대운 · 대운 안에서의 나이 */
+export function currentDaeun(saju, dateStr) {
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  const birth = saju.solarInput || saju.input || {};
+  if (!saju.daeun || !saju.daeun.list || !saju.daeun.list.length) return null;
+  const birthJdn = gregorianToJDN(birth.year, birth.month, birth.day);
+  const todayJdn = gregorianToJDN(y, m, d);
+  const ageDays = todayJdn - birthJdn;
+  const age = ageDays / 365.2425;
+  const list = saju.daeun.list;
+  for (const item of list) {
+    if (age >= item.startAge && age < item.startAge + 10) {
+      return { ...item, age: Number(age.toFixed(1)), elapsed: Number((age - item.startAge).toFixed(1)) };
+    }
+  }
+  const first = list[0];
+  const last = list[list.length - 1];
+  if (age < first.startAge) {
+    return { ...first, age: Number(age.toFixed(1)), elapsed: Number((age - first.startAge).toFixed(1)), beforeStart: true };
+  }
+  return { ...last, age: Number(age.toFixed(1)), elapsed: Number((age - last.startAge).toFixed(1)), afterEnd: true };
 }
 
 function normalizeClock({ year, month, day, hour, minute }) {

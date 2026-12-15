@@ -6,7 +6,12 @@
  *  #/q/love|money|career|match   500원 질문 리포트
  *  #/share       공유 카드
  */
-import { computeSaju, STEMS, BRANCHES, ELEMENTS, ELEMENT_HANJA } from './saju-engine.js';
+import { computeSaju, STEMS, BRANCHES, ELEMENTS, ELEMENT_HANJA, currentDaeun } from './saju-engine.js';
+import {
+  leapMonthOf,
+  daysInLunarMonth,
+  hasLeapMonth,
+} from './lunar.js';
 import {
   buildReport,
   QUESTIONS,
@@ -17,6 +22,7 @@ import {
   shareText,
 } from './report.js';
 import { PAYMENT_CONFIG, requestPayment, hasUnlock, getUnlock, isTestMode } from './payment.js';
+import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiEndpoint } from './ai.js';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modal-root');
@@ -30,6 +36,7 @@ const state = {
   invite: null,
   input: loadJSON(LAST_INPUT_KEY),
   draft: { gender: '여', unknownTime: false, zi23: false, solarTimeAdj: false },
+  ai: { pending: {}, failed: {}, error: {} },
 };
 
 /* ───────────────────────── 유틸 ───────────────────────── */
@@ -117,6 +124,8 @@ function inviteToInput(inv) {
     minute: 0,
     unknownTime: !!inv.u,
     gender: inv.g || '여',
+    calendar: inv.c === 'lunar' ? 'lunar' : 'solar',
+    isLeapMonth: !!inv.lp,
   };
 }
 
@@ -183,25 +192,47 @@ function brandBar(showBack = false, label = '') {
 
 /* ───────── 입력 폼 ───────── */
 
+/** 달력 종류에 맞는 그 달의 날짜 목록 */
+function dayOptionsFor(calendar, year, month, isLeap) {
+  if (calendar === 'lunar') {
+    const len = daysInLunarMonth(year, month, isLeap) || 29;
+    return Array.from({ length: len }, (_, i) => i + 1);
+  }
+  const max = new Date(year, month, 0).getDate();
+  return Array.from({ length: max }, (_, i) => i + 1);
+}
+
+/** 음력 안내 문구 */
+function calendarNote(calendar, year, month, leapMonth, isLeap) {
+  if (calendar === 'solar') return '양력 생일이면 그대로 두세요. 음력으로 넣으면 양력으로 바꿔서 사주를 세워요.';
+  if (!leapMonth) return `${year}년 음력에는 윤달이 없어요.`;
+  if (month !== leapMonth) return `${year}년 윤달은 윤${leapMonth}월이에요. ${month}월에는 윤달이 없어요.`;
+  return `${year}년 윤달은 윤${leapMonth}월이에요. ${isLeap ? '윤달에 태어났으면 지금 켜져 있어요.' : '윤달에 태어났다면 윤달을 켜세요.'}`;
+}
+
 function formHtml(prefix, input = {}) {
   const now = new Date();
   const maxYear = now.getFullYear();
   const years = [];
   for (let y = maxYear; y >= 1900; y--) years.push(y);
   const months = Array.from({ length: 12 }, (_, i) => i + 1);
+  const calendar = input.calendar === 'lunar' ? 'lunar' : 'solar';
   const selYear = input.year || 1997;
   const selMonth = input.month || 1;
-  const daysInMonth = new Date(selYear, selMonth, 0).getDate();
-  const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
-  const selDay = Math.min(input.day || 1, daysInMonth);
+  const leapMonth = calendar === 'lunar' ? leapMonthOf(selYear) : 0;
+  const isLeap = calendar === 'lunar' && !!input.isLeapMonth && leapMonth === selMonth;
+  const days = dayOptionsFor(calendar, selYear, selMonth, isLeap);
+  const selDay = Math.min(input.day || 1, days.length);
   const hourVal = input.hour === null || input.hour === undefined ? 'unknown' : String(input.hour);
   const unknown = input.unknownTime || hourVal === 'unknown';
+  const leapEnabled = calendar === 'lunar' && leapMonth > 0 && selMonth === leapMonth;
 
   return `
-  <div class="card" data-form="${prefix}" data-unknown="${unknown ? '1' : '0'}">
+  <div class="card" data-form="${prefix}" data-unknown="${unknown ? '1' : '0'}"
+       data-calendar="${calendar}" data-leap="${isLeap ? '1' : '0'}" data-leapmonth="${leapMonth}">
     <div class="card-head">
       <h2>${prefix === 'partner' ? '상대 사주' : '내 정보'}</h2>
-      <span class="hint">양력 기준</span>
+      <span class="hint" data-role="calendar-hint">${calendar === 'lunar' ? '음력으로 입력' : '양력으로 입력'}</span>
     </div>
 
     <div class="form-block">
@@ -210,6 +241,20 @@ function formHtml(prefix, input = {}) {
         <input id="${prefix}-name" data-field="name" type="text" inputmode="text" maxlength="12"
           placeholder="부르고 싶은 이름" value="${esc(input.name || '')}" style="text-align:left" />
       </div>
+    </div>
+
+    <div class="form-block">
+      <div class="calendar-row">
+        <div class="segmented" data-segment="calendar">
+          <button type="button" data-calendar="solar" aria-pressed="${calendar === 'solar'}">양력</button>
+          <button type="button" data-calendar="lunar" aria-pressed="${calendar === 'lunar'}">음력</button>
+        </div>
+        <button type="button" class="leap-toggle" data-action="toggle-leap"
+          aria-pressed="${isLeap}" ${leapEnabled ? '' : 'disabled'}>
+          <span class="switch" aria-checked="${isLeap}"></span> ${leapMonth ? `윤${leapMonth}월` : '윤달'}
+        </button>
+      </div>
+      <p class="tiny" data-role="calendar-note">${calendarNote(calendar, selYear, selMonth, leapMonth, isLeap)}</p>
     </div>
 
     <div class="form-block">
@@ -288,37 +333,83 @@ function formHtml(prefix, input = {}) {
   </div>`;
 }
 
+/** 달력·연·월이 바뀔 때 날짜 선택지와 윤달 토글을 맞춘다 */
+function syncCalendarUi(prefix) {
+  const root = document.querySelector(`[data-form="${prefix}"]`);
+  if (!root) return;
+  const calendar = root.dataset.calendar === 'lunar' ? 'lunar' : 'solar';
+  const year = Number(root.querySelector('[data-field="year"]').value);
+  const month = Number(root.querySelector('[data-field="month"]').value);
+  const leapMonth = calendar === 'lunar' ? leapMonthOf(year) : 0;
+  const leapEnabled = calendar === 'lunar' && leapMonth > 0 && month === leapMonth;
+  let isLeap = root.dataset.leap === '1';
+  if (!leapEnabled && isLeap) isLeap = false;
+  root.dataset.leap = isLeap ? '1' : '0';
+  root.dataset.leapmonth = String(leapMonth);
+
+  root.querySelectorAll('[data-calendar]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.calendar === calendar));
+  });
+  const leapBtn = root.querySelector('[data-action="toggle-leap"]');
+  if (leapBtn) {
+    leapBtn.disabled = !leapEnabled;
+    leapBtn.setAttribute('aria-pressed', String(isLeap));
+    leapBtn.querySelector('.switch').setAttribute('aria-checked', String(isLeap));
+    leapBtn.innerHTML = `<span class="switch" aria-checked="${isLeap}"></span> ${leapMonth ? `윤${leapMonth}월` : '윤달'}`;
+  }
+  const hint = root.querySelector('[data-role="calendar-hint"]');
+  if (hint) hint.textContent = calendar === 'lunar' ? '음력으로 입력' : '양력으로 입력';
+  const note = root.querySelector('[data-role="calendar-note"]');
+  if (note) note.textContent = calendarNote(calendar, year, month, leapMonth, isLeap);
+
+  const daySel = root.querySelector('[data-field="day"]');
+  const days = dayOptionsFor(calendar, year, month, isLeap);
+  const cur = Number(daySel.value);
+  daySel.innerHTML = days
+    .map((d) => `<option value="${d}" ${d === Math.min(cur, days.length) ? 'selected' : ''}>${d}</option>`)
+    .join('');
+}
+
 function readForm(prefix) {
   const root = document.querySelector(`[data-form="${prefix}"]`);
   if (!root) return null;
   const get = (f) => root.querySelector(`[data-field="${f}"]`);
   const unknown = root.dataset.unknown === '1';
   const genderBtn = root.querySelector('[data-gender][aria-pressed="true"]');
+  const calendar = root.dataset.calendar === 'lunar' ? 'lunar' : 'solar';
+  const leapMonth = Number(root.dataset.leapmonth || 0);
+  const month = Number(get('month').value);
   return {
     name: get('name').value.trim(),
     year: Number(get('year').value),
-    month: Number(get('month').value),
+    month,
     day: Number(get('day').value),
     hour: unknown ? undefined : Number(get('hour').value),
     minute: unknown ? undefined : Number(get('minute').value),
     unknownTime: unknown,
     gender: genderBtn ? genderBtn.dataset.gender : '여',
+    calendar,
+    isLeapMonth: calendar === 'lunar' && root.dataset.leap === '1' && leapMonth === month,
     dayBoundary: state.draft.zi23 ? 'zi23' : 'midnight',
     solarTimeAdj: state.draft.solarTimeAdj,
   };
 }
 
 function refreshDayOptions(prefix) {
-  const root = document.querySelector(`[data-form="${prefix}"]`);
-  if (!root) return;
-  const y = Number(root.querySelector('[data-field="year"]').value);
-  const m = Number(root.querySelector('[data-field="month"]').value);
-  const daySel = root.querySelector('[data-field="day"]');
-  const max = new Date(y, m, 0).getDate();
-  const cur = Number(daySel.value);
-  daySel.innerHTML = Array.from({ length: max }, (_, i) => i + 1)
-    .map((d) => `<option value="${d}" ${d === Math.min(cur, max) ? 'selected' : ''}>${d}</option>`)
-    .join('');
+  syncCalendarUi(prefix);
+}
+
+/** 생년월일 표기 — 양력/음력을 같이 보여준다 */
+function birthLabel(saju) {
+  const s = saju.solarInput || saju.input;
+  const lunarText = saju.lunarInfo && saju.lunarInfo.ok
+    ? `음력 ${saju.lunarInfo.year}년 ${saju.lunarInfo.isLeapMonth ? '윤' : ''}${saju.lunarInfo.month}월 ${saju.lunarInfo.day}일`
+    : '';
+  const solarText = `양력 ${s.year}.${pad(s.month)}.${pad(s.day)}`;
+  const main = saju.calendar === 'lunar' && lunarText ? lunarText : solarText;
+  const sub = saju.calendar === 'lunar' ? solarText : lunarText;
+  const time = saju.input.unknownTime ? ' · 시간 모름' : ` ${pad(saju.input.hour)}:${pad(saju.input.minute || 0)}`;
+  return sub ? `${main} (${sub})${time}` : `${main}${time}`;
 }
 
 /* ───────── 홈 ───────── */
@@ -408,12 +499,42 @@ function ohangHtml(saju) {
     .join('') + `<p class="tiny" style="margin-top:2px">막대는 글자 수. 지장간까지 반영한 비중은 ${Object.entries(saju.percents).map(([e, p]) => `${e} ${p}%`).join(' · ')}.</p>`;
 }
 
+/** 10년 대운 띠 — 지금 대운을 표시 */
+function daeunHtml(saju) {
+  const d = saju.daeun;
+  if (!d || !d.list || !d.list.length) return '';
+  const cur = currentDaeun(saju, kstTodayString());
+  const items = d.list
+    .map((x) => {
+      const isCur = cur && cur.index === x.index;
+      return `<div class="daeun-item${isCur ? ' current' : ''}">
+        <span class="gz">${x.ganji}</span>
+        <span class="age">${x.startAge}~${x.endAge}세</span>
+        <span class="god">${x.stemGod}</span>
+      </div>`;
+    })
+    .join('');
+  return `
+    <div class="card">
+      <div class="card-head">
+        <h2>10년 대운</h2>
+        <span class="hint">${d.direction} · ${d.startAgeText} 시작</span>
+      </div>
+      <div class="daeun-scroll">${items}</div>
+      <p class="tiny" style="margin-top:10px">${
+        cur
+          ? `지금은 <b style="color:#f4c76a">${cur.ganji} 대운</b>(${cur.startAge}~${cur.endAge}세 · ${cur.startYear}~${cur.endYear}년 · ${cur.stemGod}).`
+          : ''
+      } 대운은 년간 음양과 성별로 순행·역행이 갈리고, 생일에서 절입(節入)까지 일수를 3일=1년으로 환산해 시작 나이를 정해요. 성별을 바꾸면 대운 흐름이 달라지는 이유예요.</p>
+    </div>`;
+}
+
 function chartView() {
   const s = state.saju;
   const teaser = freeTeaser(s);
   const p = s.pillars;
   const birth = s.input;
-  const dateLabel = `${birth.year}년 ${birth.month}월 ${birth.day}일${birth.unknownTime ? ' · 시간 모름' : ` ${pad(birth.hour)}:${pad(birth.minute || 0)}`}`;
+  const dateLabel = birthLabel(s);
   const qCards = QUESTIONS.map((q) => {
     const unlocked = hasUnlock(sajuKeyOf(s), q.id);
     return `<button class="q-card" data-action="open-question" data-q="${q.id}">
@@ -440,11 +561,14 @@ function chartView() {
       <div class="pillars ${p.hour ? '' : 'three'}" style="${p.hour ? '' : 'grid-template-columns:repeat(3,1fr)'}">${pillarsHtml(s)}</div>
       <div class="chip-row">
         <span class="chip strong">일간 ${s.dayMaster.ko}${ELEMENT_HANJA[s.dayMaster.el]} · ${s.seasonal.season}생</span>
+        <span class="chip">${s.gender}</span>
         <span class="chip">${s.strength.label}</span>
         <span class="chip">월령 ${s.seasonal.monthBranch}(${s.seasonal.monthBranchEl})</span>
         ${[...new Set(s.sinsal.map((x) => x.name))].slice(0, 2).map((n) => `<span class="chip">${n}</span>`).join('')}
       </div>
     </div>
+
+    ${daeunHtml(s)}
 
     <div class="card">
       <div class="card-head">
@@ -468,9 +592,11 @@ function chartView() {
     </div>
 
     <div class="today-line">
-      <div class="ganji">오늘의 핵심 한 줄 · ${kstTodayString().replace(/-/g, '.')} (${teaser.ganji}일 · ${teaser.tenGod})</div>
+      <div class="ganji">오늘의 핵심 한 줄 · ${kstTodayString().replace(/-/g, '.')} (${teaser.ganji}일 · ${teaser.tenGod})${
+        teaser.daeun ? ` · ${teaser.daeun.ganji} 대운` : ''
+      }</div>
       <p>“${mdLite(teaser.line)}”</p>
-      <div class="note">${mdLite(teaser.elementNote)}</div>
+      <div class="note">${mdLite(teaser.elementNote)}${teaser.daeun ? ` 지금은 ${teaser.daeun.ganji} 대운(${teaser.daeun.startAge}~${teaser.daeun.endAge}세)이야.` : ''}</div>
     </div>
 
     <div class="card" style="margin-top:14px">
@@ -489,6 +615,8 @@ function chartView() {
         <div class="fact"><span>일진</span><b>${p.day.han} ${p.day.ko} (60갑자)</b></div>
         <div class="fact"><span>시주</span><b>${p.hour ? `${p.hour.han} ${p.hour.ko} · 오서둔법` : '시간 모름 → 시주 제외'}</b></div>
         <div class="fact"><span>표준시</span><b>KST(UTC+9)${s.input.solarTimeAdj ? ' · 진태양시 −30분' : ''}</b></div>
+        <div class="fact"><span>생일</span><b>${birthLabel(s)}</b></div>
+        <div class="fact"><span>대운</span><b>${s.daeun.direction} · ${s.daeun.startAgeText} 시작 (${s.daeun.basisJeol} 기준 ${s.daeun.daysToJeol}일)</b></div>
       </div>
       <p class="tiny" style="margin-top:10px">태양 황경을 직접 계산해 절입 시각을 구하고, 입춘 이전 출생이면 전년도 간지를 씁니다(한국천문연구원 고시 시각과 분 단위 일치).</p>
     </details>
@@ -505,14 +633,29 @@ function dayMasterBrief(saju) {
   const dm = saju.dayMaster;
   const missing = ELEMENTS.filter((e) => saju.counts[e] === 0);
   const season = saju.seasonal;
+  const male = saju.gender !== '여';
+  const jeong = saju.tenGodCounts['정재'] || 0;
+  const pyeon = saju.tenGodCounts['편재'] || 0;
+  const jeongGwan = saju.tenGodCounts['정관'] || 0;
+  const pyeonGwan = saju.tenGodCounts['편관'] || 0;
+  const cur = currentDaeun(saju, kstTodayString());
+  const spouse = male
+    ? `남자 사주라 배우자는 재성으로 봐 — 정재 ${jeong}개·편재 ${pyeon}개${
+        jeong + pyeon === 0 ? '로 재성이 없어, 인연이 일과 이름을 타고 들어오는 구조야.' : jeong >= pyeon ? '로 안정 쪽이 세.' : '로 바깥쪽 기운이 세.'
+      }`
+    : `여자 사주라 배우자는 관성으로 봐 — 정관 ${jeongGwan}개·편관 ${pyeonGwan}개${
+        jeongGwan + pyeonGwan === 0 ? '로 관성이 없어, 결혼은 내가 고를 때 열리는 구조야.' : jeongGwan >= pyeonGwan ? '로 반듯한 쪽이 세.' : '로 강한 쪽이 세.'
+      }`;
   const parts = [
     `${dm.ko}${ELEMENT_HANJA[dm.el]} 일간은 ${dm.yang ? '양' : '음'}의 ${dm.el} 기운이야. ${season.조후}에 태어나 ${season.relText}라 ${season.tempHint}이 더 진하게 나와.`,
     `지금 힘은 ${saju.strength.label} — 비겁·인성이 ${Math.round(saju.strength.supportPct)}%야.`,
     missing.length
       ? `${missing.map((e) => ELEMENT_HANJA[e]).join('·')} 기운이 비어 있어서 그쪽이 늘 아쉬워.`
       : `오행이 다 갖춰져 있어서 어디서든 굴러가는 편이야.`,
+    spouse,
+    cur ? `지금은 ${cur.ganji} 대운(${cur.startAge}~${cur.endAge}세 · ${cur.stemGod})이야.` : '',
   ];
-  return parts.join(' ');
+  return parts.filter(Boolean).join(' ');
 }
 
 function formatKST(k) {
@@ -542,7 +685,99 @@ function questionView(id) {
   if (!unlocked) return gateView(q, report, saju);
 
   const unlock = getUnlock(key, id);
-  return reportView(q, report, saju, unlock);
+  return paidReportView(q, id, report, saju, unlock);
+}
+
+/* ───────── AI 풀이 / 로컬 미리보기 ───────── */
+
+function aiFailKey(saju, id) {
+  return aiCacheId(saju, id);
+}
+
+/**
+ * 결제가 끝난 리포트 화면.
+ *  · AI 캐시가 있으면 → 그대로 렌더
+ *  · AI 엔드포인트가 없으면 → 로컬 조합 엔진 결과 + "로컬 미리보기 모드" 표시
+ *  · 있으면 → 로딩 화면을 먼저 보여주고, 응답이 오면 다시 그린다(실패하면 로컬로 폴백)
+ */
+function paidReportView(q, id, localReport, saju, unlock) {
+  const failKey = aiFailKey(saju, id);
+  const cached = getAiCache(saju, id);
+  if (cached) {
+    return reportView(q, mergeAi(localReport, cached.report), saju, unlock, { source: 'ai', aiModel: cached.model, aiAt: cached.createdAt });
+  }
+  if (!isAiEnabled()) {
+    return reportView(q, localReport, saju, unlock, { source: 'local' });
+  }
+  if (state.ai.failed[failKey]) {
+    return reportView(q, localReport, saju, unlock, { source: 'local', aiError: state.ai.error[failKey] });
+  }
+  if (!state.ai.pending[failKey]) startAiLoad(q, id, failKey, saju);
+  return aiLoadingView(q, localReport, saju);
+}
+
+function startAiLoad(q, id, failKey, saju) {
+  state.ai.pending[failKey] = true;
+  const today = kstTodayString();
+  const opts = {
+    today,
+    partner: state.partner,
+    partnerName: state.partner && state.partner.input ? state.partner.input.name : '',
+  };
+  fetchAiReport(saju, id, opts)
+    .then((res) => {
+      delete state.ai.pending[failKey];
+      if (!res.ok) {
+        state.ai.failed[failKey] = true;
+        state.ai.error[failKey] = res.error || 'unknown';
+        toast('AI 풀이를 받지 못해 로컬 결과로 보여드려요');
+        render();
+        return;
+      }
+      const path = state.route.path;
+      if (path === 'chart' || path.startsWith('q/') || path === 'match' || path === 'share') render();
+    })
+    .catch(() => {
+      delete state.ai.pending[failKey];
+      state.ai.failed[failKey] = true;
+      state.ai.error[failKey] = 'exception';
+      render();
+    });
+}
+
+/** AI 글이 오면 그 글을 쓰고, 비어 있는 항목은 로컬 계산값으로 채운다 */
+function mergeAi(localReport, aiReport) {
+  if (!aiReport) return localReport;
+  return {
+    ...localReport,
+    kicker: aiReport.kicker || localReport.kicker,
+    oneLiner: aiReport.oneLiner || localReport.oneLiner,
+    sections: aiReport.sections && aiReport.sections.length ? aiReport.sections : localReport.sections,
+    actions: aiReport.actions && aiReport.actions.length ? aiReport.actions : localReport.actions,
+    caution: aiReport.caution || localReport.caution,
+    closing: aiReport.closing || localReport.closing,
+    aiGenerated: true,
+  };
+}
+
+function aiLoadingView(q, report, saju) {
+  const d = currentDaeun(saju, kstTodayString());
+  return `
+    ${brandBar(true, '뒤로')}
+    <div class="report-hero stagger">
+      <span class="kicker">${q.emoji} ${q.title}</span>
+      <h1>${esc(report.kicker || '')}</h1>
+      <p class="one">${mdLite(report.oneLiner || q.teaser)}</p>
+    </div>
+    <div class="card ai-loading" style="margin-top:14px;text-align:center">
+      <div class="spinner" style="margin:22px auto"></div>
+      <p class="ai-loading-title">만세력을 바탕으로 사주를 읽고 있어요…</p>
+      <p class="tiny" style="margin-top:8px">
+        ${saju.pillars.day.ko}일주 · ${d ? `${d.ganji} 대운` : '대운'} · 이번 달 ${kstTodayString().slice(5, 7)}월 운까지 넣어서 읽는 중이에요.<br />
+        보통 5~15초 걸려요. 잠시만 기다려 주세요.
+      </p>
+    </div>
+    <p class="footer">글은 AI가 쓰고, 만세력 계산은 앱이 직접 한 값이에요.</p>`;
 }
 
 function gateView(q, report, saju) {
@@ -574,7 +809,7 @@ function gateView(q, report, saju) {
     <p class="footer">한 번 열면 이 사주에서는 다시 결제하지 않아도 돼요.</p>`;
 }
 
-function reportView(q, report, saju, unlock) {
+function reportView(q, report, saju, unlock, ai = {}) {
   const sections = report.sections
     .map(
       (s) => `<section>
@@ -613,6 +848,11 @@ function reportView(q, report, saju, unlock) {
       <h1>${esc(report.kicker || '')}</h1>
       <p class="one">${mdLite(report.oneLiner)}</p>
       ${unlock ? `<div class="paid-badge" style="margin:12px 0 0">${unlock.mode === 'test' ? '테스트 결제(체험) · ' : '결제 완료 · '}${new Date(unlock.paidAt).toLocaleDateString('ko-KR')}</div>` : ''}
+      ${
+        ai.source === 'ai'
+          ? `<div class="ai-badge">✦ AI 풀이${ai.aiModel ? ` · ${esc(ai.aiModel)}` : ''}${ai.aiAt ? ` · ${new Date(ai.aiAt).toLocaleDateString('ko-KR')} 저장` : ''}</div>`
+          : `<div class="ai-badge local">로컬 미리보기 모드 · AI API 연결 전</div>`
+      }
     </div>
 
     ${scoreBlock}
@@ -637,6 +877,11 @@ function reportView(q, report, saju, unlock) {
       <button class="btn btn-violet btn-small" data-action="share-report" data-q="${q.id}">결과 공유</button>
       <button class="btn btn-ghost btn-small" data-action="open-chart">내 사주로</button>
     </div>
+    ${
+      ai.source === 'ai' && isAiEnabled()
+        ? `<div class="btn-row"><button class="btn btn-ghost btn-small" data-action="ai-refresh" data-q="${q.id}">AI 풀이 새로 받기</button></div>`
+        : ''
+    }
     ${
       q.id === 'match'
         ? `<div class="btn-row">
@@ -708,7 +953,17 @@ function matchIntroView(unlocked) {
 
 function buildInviteLink() {
   const i = state.input || {};
-  const payload = { n: i.name || '', y: i.year, m: i.month, d: i.day, h: i.unknownTime ? undefined : i.hour, u: !!i.unknownTime, g: i.gender };
+  const payload = {
+    n: i.name || '',
+    y: i.year,
+    m: i.month,
+    d: i.day,
+    h: i.unknownTime ? undefined : i.hour,
+    u: !!i.unknownTime,
+    g: i.gender,
+    c: i.calendar === 'lunar' ? 'lunar' : 'solar',
+    lp: !!i.isLeapMonth,
+  };
   const base = location.href.split('#')[0];
   return `${base}#/match?inv=${b64urlEncode(payload)}`;
 }
@@ -729,7 +984,7 @@ function matchView() {
   if (!unlocked) return gateView(q, report, state.saju);
 
   const unlock = getUnlock(key, id);
-  return reportView(q, report, state.saju, unlock);
+  return paidReportView(q, id, report, state.saju, unlock);
 }
 
 /* ───────── 공유 ───────── */
@@ -778,11 +1033,30 @@ function bind() {
     });
   });
 
+  document.querySelectorAll('[data-calendar]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const root = btn.closest('[data-form]');
+      if (!root) return;
+      root.dataset.calendar = btn.dataset.calendar === 'lunar' ? 'lunar' : 'solar';
+      if (root.dataset.calendar === 'solar') root.dataset.leap = '0';
+      syncCalendarUi(root.dataset.form);
+    });
+  });
+
   appEl.querySelectorAll('[data-action]').forEach((btn) => {
     btn.addEventListener('click', (e) => handleAction(btn.dataset.action, btn, e));
   });
 
   if (state.route.path === 'share' && state.saju) renderShareCard();
+
+  // 대운 띠에서 지금 대운이 가운데 오게 맞춘다
+  const strip = document.querySelector('.daeun-scroll');
+  const curItem = strip && strip.querySelector('.daeun-item.current');
+  if (strip && curItem) {
+    const r = curItem.getBoundingClientRect();
+    const sr = strip.getBoundingClientRect();
+    strip.scrollLeft += r.left - sr.left - (sr.width - r.width) / 2;
+  }
 }
 
 function handleAction(action, btn, event) {
@@ -821,6 +1095,14 @@ function handleAction(action, btn, event) {
       btn.querySelector('.switch').setAttribute('aria-checked', String(next));
       root.querySelector('[data-field="hour"]').disabled = next;
       root.querySelector('[data-field="minute"]').disabled = next;
+      break;
+    }
+    case 'toggle-leap': {
+      const root = btn.closest('[data-form]');
+      if (!root || btn.disabled) break;
+      const next = root.dataset.leap !== '1';
+      root.dataset.leap = next ? '1' : '0';
+      syncCalendarUi(root.dataset.form);
       break;
     }
     case 'toggle-zi23':
@@ -863,6 +1145,15 @@ function handleAction(action, btn, event) {
         partnerName: state.partner && state.partner.input && state.partner.input.name,
       });
       shareNative(`${q.title} · ${report.oneLiner}`, shareText(state.saju, btn.dataset.q, report));
+      break;
+    }
+    case 'ai-refresh': {
+      const id = btn.dataset.q || 'love';
+      clearAiEntry(state.saju, id);
+      const fk = aiFailKey(state.saju, id);
+      delete state.ai.failed[fk];
+      delete state.ai.error[fk];
+      render();
       break;
     }
     case 'change-partner':
@@ -1018,7 +1309,12 @@ function renderShareCard() {
 
   ctx.fillStyle = 'rgba(244,199,106,0.92)';
   ctx.font = font(30, 500);
-  ctx.fillText(`${s.dayMaster.ko}${ELEMENT_HANJA[s.dayMaster.el]} 일간 · ${s.seasonal.season}생 · ${s.strength.label}`, 80, 272);
+  const curD = currentDaeun(s, kstTodayString());
+  ctx.fillText(
+    `${s.dayMaster.ko}${ELEMENT_HANJA[s.dayMaster.el]} 일간 · ${s.pillars.day.ko}일주 · ${s.seasonal.season}생 · ${s.strength.label}${curD ? ` · ${curD.ganji} 대운` : ''}`,
+    80,
+    272,
+  );
 
   // 사주 4주 카드 (년/월/일/시)
   const cols = [
