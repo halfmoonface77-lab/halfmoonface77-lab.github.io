@@ -734,9 +734,11 @@ function bundleView() {
         <h2>${BUNDLE.size}개를 골라 주세요</h2>
         <span class="hint">${n} / ${BUNDLE.size} 선택</span>
       </div>
-      ${lockedIds.length < BUNDLE.size
-        ? `<p class="tiny" style="margin-bottom:10px">아직 안 열린 질문이 ${lockedIds.length}개라 묶음을 쓸 수 없어. 남은 질문은 단건 ${PRICE.toLocaleString('ko-KR')}원으로 열 수 있어.</p>`
-        : ''}
+      ${lockedIds.length === 0
+        ? '<p class="tiny" style="margin-bottom:10px">이 사주는 8개 리포트를 모두 열었어요. 다른 사주를 보려면 차트의 <b>다시 입력</b>을 누르면 돼.</p>'
+        : lockedIds.length < BUNDLE.size
+          ? `<p class="tiny" style="margin-bottom:10px">아직 안 열린 질문이 ${lockedIds.length}개라 묶음을 쓸 수 없어. 남은 ${lockedIds.length}개는 단건 ${PRICE.toLocaleString('ko-KR')}원으로 열 수 있어.</p>`
+          : ''}
       <div class="pick-list">${rows}</div>
     </div>
 
