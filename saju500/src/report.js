@@ -1671,7 +1671,7 @@ function buildReportRaw(saju, questionId, opts = {}) {
       title: QUESTION_BY_ID[questionId].title,
       kicker: `${saju.gender || '여'} · '${d.ganji}' 흐름 · 이번 달 ${flow.monthGanji} · 돈 기운 ${jaeCount}개`,
       oneLiner: pick([
-        `${d.ganji} 대운 ${daeunTxt.title} · 이번 달은 ${flow.monthTenGod}의 달 — 버는 것보다 새는 걸 막는 쪽이 남는 달이야.`,
+        `'${d.ganji}' 흐름 — ${daeunTxt.title} · 이번 달은 버는 것보다 새는 걸 막는 쪽이 남는 달이야.`,
         `재성 ${jaeCount}개 · ${daeunTxt.title} — 이번 달 돈은 ${d.group === '식상' ? '네가 만든 것을 통해' : '생활 가까이에서'} 들어와.`,
         `이번 달(${flow.monthGanji}) 재물은 ${flow.monthTenGod} 기운을 타. 지출 한 줄만 정리해도 체감이 커.`,
       ]),
