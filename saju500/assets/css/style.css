@@ -2057,13 +2057,13 @@ details.expert > summary .sub {
 }
 
 .site-footer .biz div {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 0 8px;
+  align-items: baseline;
 }
 
 .site-footer .biz span {
-  min-width: 96px;
   color: var(--ink-dim);
 }
 
