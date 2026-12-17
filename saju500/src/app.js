@@ -45,12 +45,14 @@ import {
   flowPlain,
   keywordsFor,
   birthPlain,
+  splitParagraph,
 } from './plain.js';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modal-root');
 const LAST_INPUT_KEY = 'saju500.lastInput.v1';
 const PARTNER_KEY = 'saju500.partnerInput.v1';
+const FONT_KEY = 'saju500_large_font';
 
 const state = {
   route: parseHash(),
@@ -233,11 +235,35 @@ function render() {
 }
 
 function brandBar(showBack = false, label = '', action = 'back') {
+  const large = isLargeFont();
   return `
     <div class="brand">
       <div class="brand-logo"><span class="mark">🔮</span> 궁금하면 500원</div>
-      ${showBack ? `<button class="brand-link" data-action="${esc(action)}">${esc(label || '돌아가기')}</button>` : `<span class="brand-link">사주 한 잔</span>`}
+      <div class="brand-tools">
+        <button type="button" class="font-toggle" data-action="toggle-large-font" data-role="font-toggle"
+          aria-pressed="${large}" aria-label="${large ? '글씨 크기를 보통으로 줄이기' : '글씨 크기를 크게 키우기'}"
+          title="글씨를 크게/보통으로 바꿔요"><span class="ga">가+</span>${large ? '보통' : '크게'}</button>
+        ${showBack ? `<button class="brand-link" data-action="${esc(action)}">${esc(label || '돌아가기')}</button>` : `<span class="brand-link brand-tag">사주 500원</span>`}
+      </div>
     </div>`;
+}
+
+/* ───────── 글씨 크게 토글 (localStorage 유지) ───────── */
+
+function isLargeFont() {
+  return document.documentElement.classList.contains('large-text');
+}
+
+function applyLargeFont(on) {
+  document.documentElement.classList.toggle('large-text', on);
+  try {
+    localStorage.setItem(FONT_KEY, on ? '1' : '0');
+  } catch {}
+  document.querySelectorAll('[data-role="font-toggle"]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', on ? '글씨 크기를 보통으로 줄이기' : '글씨 크기를 크게 키우기');
+    b.innerHTML = `<span class="ga">가+</span>${on ? '보통' : '크게'}`;
+  });
 }
 
 /* ───────── 입력 폼 ───────── */
@@ -468,8 +494,8 @@ function homeView() {
   const inv = state.invite;
   const invBanner = inv
     ? `<div class="card" style="border-color:#ddd8fa;background:#f7f5fe">
-        <h2 style="font-size:19px">💌 궁합을 보자고 부탁이 왔어요</h2>
-        <p class="tiny" style="margin-top:8px;font-size:15.5px">내 생일을 넣으면 두 사람 궁합을 바로 계산해 줄게요. 결제는 결과를 볼 때 500원.</p>
+        <h2 style="font-size:calc(19px * var(--fs))">💌 궁합을 보자고 부탁이 왔어요</h2>
+        <p class="tiny" style="margin-top:8px;font-size:calc(15.5px * var(--fs))">내 생일을 넣으면 두 사람 궁합을 바로 계산해 줄게요. 결제는 결과를 볼 때 500원.</p>
       </div>`
     : '';
   return `
@@ -953,13 +979,13 @@ function gateView(q, report, saju) {
         <h2>이 리포트에 담기는 것</h2>
         <span class="hint">${esc(dm.keyword)}</span>
       </div>
-      <ul style="margin:0;padding-left:20px;font-size:16px;line-height:1.9;color:#334155">
+      <ul style="margin:0;padding-left:20px;font-size:calc(16px * var(--fs));line-height:1.9;color:#334155">
         <li>${esc(q.sub)}</li>
         <li>${esc(q.teaser)}</li>
         <li>바로 해볼 수 있는 행동 3가지</li>
         <li>이번 달·올해 흐름과 조심할 시기</li>
       </ul>
-      <div class="mode-note" style="font-size:14.5px;margin-top:16px;border-left:3px solid #ddd8fa;padding-left:12px;color:#64748b">${isTestMode() ? '지금은 <b>500원 테스트 결제(체험)</b> 모드예요. 실제 돈은 나가지 않고 바로 열람돼요.' : '토스페이먼츠로 결제돼요.'}</div>
+      <div class="mode-note" style="font-size:calc(14.5px * var(--fs));margin-top:16px;border-left:3px solid #ddd8fa;padding-left:12px;color:#64748b">${isTestMode() ? '지금은 <b>500원 테스트 결제(체험)</b> 모드예요. 실제 돈은 나가지 않고 바로 열람돼요.' : '토스페이먼츠로 결제돼요.'}</div>
     </div>
 
     <div class="sticky-cta">
@@ -981,7 +1007,10 @@ function reportView(q, report, saju, unlock, ai = {}) {
     .map(
       (s) => `<section>
         <h3>${esc(s.heading)}</h3>
-        ${s.paragraphs.map((p) => `<p>${mdLite(p)}</p>`).join('')}
+        ${s.paragraphs
+          .flatMap((p) => splitParagraph(p))
+          .map((p) => `<p>${mdLite(p)}</p>`)
+          .join('')}
       </section>`,
     )
     .join('');
@@ -1220,7 +1249,7 @@ function shareView() {
     </div>
     <div class="card" style="margin-top:14px">
       <div class="card-head"><h2>텍스트로 복사</h2></div>
-      <pre style="white-space:pre-wrap;font:inherit;font-size:13px;color:#b9b3c6;margin:0">${esc(text)}</pre>
+      <pre style="white-space:pre-wrap;font:inherit;font-size:calc(13px * var(--fs));color:#b9b3c6;margin:0">${esc(text)}</pre>
       <div class="btn-row"><button class="btn btn-ghost btn-small" data-action="copy-text">문구 복사</button></div>
     </div>
     ${legalFooter()}`;
@@ -1289,6 +1318,10 @@ function handleAction(action, btn, event) {
       } else {
         go('chart');
       }
+      break;
+    }
+    case 'toggle-large-font': {
+      applyLargeFont(!isLargeFont());
       break;
     }
     case 'match-compute': {
@@ -1543,7 +1576,7 @@ function openBundleSheet() {
         <p class="sub">고른 ${BUNDLE.size}개를 한 번에 열어요.</p>
         <ul class="bundle-pick-list">${names}</ul>
         <div class="amount">
-          <span>결제 금액 <em style="font-style:normal;color:#8f88a3;font-size:12px">(단건 ${(PRICE * BUNDLE.size).toLocaleString('ko-KR')}원 → ${BUNDLE.save.toLocaleString('ko-KR')}원 할인)</em></span>
+          <span>결제 금액 <em style="font-style:normal;color:#8f88a3;font-size:calc(12px * var(--fs))">(단건 ${(PRICE * BUNDLE.size).toLocaleString('ko-KR')}원 → ${BUNDLE.save.toLocaleString('ko-KR')}원 할인)</em></span>
           <b>${BUNDLE.price.toLocaleString('ko-KR')}원</b>
         </div>
         <p class="mode-note">${
@@ -1812,7 +1845,7 @@ function renderShareCard() {
 
   ctx.fillStyle = 'rgba(30,41,59,0.4)';
   ctx.font = font(24, 500);
-  ctx.fillText('궁금하면 500원 · 사주 한 잔', 80, 1290);
+  ctx.fillText('궁금하면 500원 · 사주 500원', 80, 1290);
 
   const img = document.getElementById('share-preview');
   if (img) img.src = canvas.toDataURL('image/png');
@@ -1897,7 +1930,7 @@ function openCopySheet(text) {
       <div class="sheet" role="dialog" aria-modal="true" aria-label="복사할 글">
         <h3>이 글을 길게 눌러 복사해 주세요</h3>
         <p class="sub">이 화면에서는 복사 버튼이 막혀 있어요. 아래 글을 길게 눌러 전체 선택한 뒤 복사하면 돼요.</p>
-        <textarea readonly rows="6" style="width:100%;margin-top:14px;padding:14px;border-radius:14px;border:1.5px solid #ece7de;background:#fdfbf7;font:inherit;font-size:15px;line-height:1.7;color:#1e293b">${esc(text)}</textarea>
+        <textarea readonly rows="6" style="width:100%;margin-top:14px;padding:14px;border-radius:14px;border:1.5px solid #ece7de;background:#fdfbf7;font:inherit;font-size:calc(15px * var(--fs));line-height:1.7;color:#1e293b">${esc(text)}</textarea>
         <div class="btn-row">
           <button class="btn btn-primary" data-modal-close>닫기</button>
         </div>

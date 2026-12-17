@@ -35,7 +35,7 @@ const PENDING_MAIL_ORDER = '신고 진행 중 (발급 후 반영 예정)';
 
 export const BUSINESS_ROWS = () => [
   ['상호', BUSINESS.businessName],
-  ['서비스명', `${BUSINESS.name} · 사주 한 잔`],
+  ['서비스명', `${BUSINESS.name} · 사주 500원`],
   ['대표자', BUSINESS.owner],
   ['사업자등록번호', BUSINESS.regNo || TODO],
   ['통신판매업신고번호', BUSINESS.mailOrderNo || PENDING_MAIL_ORDER],

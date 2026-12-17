@@ -166,3 +166,38 @@ export function birthPlain(saju) {
 export function hanjaOf(el) {
   return ELEMENT_HANJA[el] || el;
 }
+
+/**
+ * 긴 해설 문단을 모바일에서 읽기 좋게 끊는다.
+ * 390px 화면에서 17px 글씨면 한 줄에 17~18자가 들어가므로,
+ * 한 문단은 2~3줄(≈68자)·2문장 안팎으로 잘라야 글자의 벽이 생기지 않는다.
+ */
+export function splitParagraph(text, { maxChars = 68, maxSentences = 2 } = {}) {
+  const src = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+  if (!src) return [];
+  if (src.length <= maxChars) return [src];
+
+  // 문장 단위로 자른다 (마침표·물음표·느낌표 뒤에서)
+  // 문장 단위로만 끊는다. 쉼표에서 끊으면 "…타고났지만," 처럼 문장이 잘려 읽기 나빠진다.
+  // 한 문장이 길면 그대로 한 문단으로 둔다(문장을 쪼개면 뜻이 끊긴다).
+  const units = (src.match(/[^.!?…]+[.!?…]+[”’"')\]]*\s*|[^.!?…]+$/g) || [src])
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const out = [];
+  let cur = '';
+  let count = 0;
+  for (const u of units) {
+    const joined = cur ? `${cur} ${u}` : u;
+    if (cur && (count >= maxSentences || joined.length > maxChars)) {
+      out.push(cur);
+      cur = u;
+      count = 1;
+    } else {
+      cur = joined;
+      count += 1;
+    }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
