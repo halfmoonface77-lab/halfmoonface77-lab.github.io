@@ -6,7 +6,7 @@
  *  #/q/health|money|career|match   500원 질문 리포트
  *  #/share       공유 카드
  */
-import { computeSaju, STEMS, BRANCHES, ELEMENTS, ELEMENT_HANJA, currentDaeun } from './saju-engine.js';
+import { computeSaju, ELEMENT_HANJA, currentDaeun } from './saju-engine.js';
 import {
   leapMonthOf,
   daysInLunarMonth,
@@ -36,6 +36,16 @@ import {
 } from './payment.js';
 import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText, aiRetryHelpful } from './ai.js';
 import { BUSINESS, BUSINESS_ROWS, LEGAL_DOCS } from './legal.js';
+import {
+  ELEMENT_INFO,
+  elementLong,
+  strengthPlain,
+  dayMasterPlain,
+  elementBalance,
+  flowPlain,
+  keywordsFor,
+  birthPlain,
+} from './plain.js';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modal-root');
@@ -457,20 +467,20 @@ function birthLabel(saju) {
 function homeView() {
   const inv = state.invite;
   const invBanner = inv
-    ? `<div class="card" style="border-color:rgba(154,140,245,.45);background:rgba(154,140,245,.08)">
-        <h2 style="font-size:15px">💌 궁합을 보자고 부탁이 왔어요</h2>
-        <p class="tiny" style="margin-top:8px">내 정보를 넣으면 두 사람 궁합을 바로 계산해 줄게요. 결제는 결과를 볼 때 500원.</p>
+    ? `<div class="card" style="border-color:#ddd8fa;background:#f7f5fe">
+        <h2 style="font-size:19px">💌 궁합을 보자고 부탁이 왔어요</h2>
+        <p class="tiny" style="margin-top:8px;font-size:15.5px">내 생일을 넣으면 두 사람 궁합을 바로 계산해 줄게요. 결제는 결과를 볼 때 500원.</p>
       </div>`
     : '';
   return `
     ${brandBar()}
     <section class="hero stagger">
-      <span class="eyebrow">무료 만세력 · 500원 질문</span>
+      <span class="eyebrow">사주 8글자 무료 · 궁금한 한 가지 500원</span>
       <h1>궁금하면,<br /><em>500원.</em></h1>
-      <p>사주 8글자는 무료로 보여줄게. 건강운이든 재물운이든 진짜 궁금한 그 한 가지는 500원.</p>
+      <p>내 사주 8글자는 무료로 보여줄게. 건강이든 돈이든 진짜 궁금한 그 한 가지만 500원.</p>
       <div class="hero-meta">
         <span class="pill gold">커피 반 잔 값</span>
-        <span class="pill">만세력 계산 + 자체 해석</span>
+        <span class="pill">어려운 말 없이</span>
         <span class="pill">시간 몰라도 OK</span>
       </div>
     </section>
@@ -519,21 +529,33 @@ function pillarsHtml(saju) {
 }
 
 function ohangHtml(saju) {
-  const maxCount = Math.max(4, ...Object.values(saju.counts));
+  const maxPct = Math.max(1, ...Object.values(saju.percents));
   return Object.entries(saju.counts)
     .map(([el, count]) => {
-      const pct = saju.percents[el];
-      const width = count > 0 ? Math.max(3, Math.round((count / maxCount) * 100)) : 0;
+      const info = ELEMENT_INFO[el] || { emoji: '', name: el, meaning: '', color: 'to' };
+      const pct = saju.percents[el] || 0;
+      const width = pct > 0 ? Math.max(4, Math.round((pct / maxPct) * 100)) : 0;
       return `<div class="ohang-row${count === 0 ? ' zero' : ''}">
-        <span class="name"><b class="el-${elClass[el]}">${ELEMENT_HANJA[el]}</b>${el}</span>
-        <span class="bar bar-${elClass[el]}"><i style="width:${width}%"></i></span>
-        <span class="pct">${count}개</span>
+        <span class="name"><span class="em">${info.emoji}</span><b class="el-${info.color}">${info.name}</b><small>${info.meaning}</small></span>
+        <span class="bar bar-${info.color}"><i style="width:${width}%"></i></span>
+        <span class="pct">${pct}%</span>
       </div>`;
     })
-    .join('') + `<p class="tiny" style="margin-top:2px">막대는 글자 수. 지장간까지 반영한 비중은 ${Object.entries(saju.percents).map(([e, p]) => `${e} ${p}%`).join(' · ')}.</p>`;
+    .join('');
 }
 
-/** 10년 대운 띠 — 지금 대운을 표시 */
+/** 오행 아래에 붙는 한 줄 요약 — 가장 센 기운 / 채워 주면 좋은 기운 */
+function elementSummaryHtml(saju) {
+  const { most, missing, fill } = elementBalance(saju);
+  return `<div class="el-summary">
+    <div class="line accent"><span class="k">가장 센 기운</span><span><b>${elementLong(most)}</b>이 제일 세요. 이 기운을 밖으로 쓸 때 일이 잘 풀려요.</span></div>
+    <div class="line"><span class="k">채워 주면 좋은 기운</span><span><b>${elementLong(fill)}</b>${
+      missing.length ? ' — 아예 비어 있는 기운이라 일부러 채우면 마음이 편해져요' : ' — 모자란 쪽이라 일부러 채우면 마음이 편해져요'
+    }</span></div>
+  </div>`;
+}
+
+/** 10년 흐름 띠 — 전문가용 접기 안에서 쓴다 */
 function daeunHtml(saju) {
   const d = saju.daeun;
   if (!d || !d.list || !d.list.length) return '';
@@ -549,29 +571,73 @@ function daeunHtml(saju) {
       </div>`;
     })
     .join('');
-  return `
-    <div class="card">
-      <div class="card-head">
-        <h2>10년 대운</h2>
-        <span class="hint">${d.direction} · ${d.startAgeText} 시작</span>
+  return `<div class="block">
+    <h4>10년 대운 (전문가용)</h4>
+    <div class="daeun-scroll">${items}</div>
+    <p style="margin-top:10px">${
+      cur && cur.beforeStart
+        ? `아직 대운 시작 전입니다. 첫 대운 <b>${cur.ganji}</b>는 ${cur.startAge}세(${cur.startYear}년)부터입니다.`
+        : cur
+          ? `지금은 <b>${cur.ganji} 대운</b>(${cur.startAge}~${cur.endAge}세 · ${cur.startYear}~${cur.endYear}년 · ${cur.stemGod})입니다.`
+          : ''
+    } 대운은 년간 음양과 성별로 순행·역행이 갈리고, 생일에서 절입까지 일수를 3일=1년으로 환산해 시작 나이를 정합니다.</p>
+  </div>`;
+}
+
+/** 만세력 원국 전문가용 접기 */
+function expertDetailsHtml(saju) {
+  const p = saju.pillars;
+  const birth = saju.input;
+  const godRows = Object.entries(saju.tenGodCounts)
+    .filter(([, v]) => v > 0)
+    .map(([k, v]) => `${k} ${v}`)
+    .join(' · ');
+  return `<details class="expert">
+    <summary>
+      <span>만세력 원국 자세히 보기<span class="sub">8글자 · 십성 · 10년 대운 · 계산 기준</span></span>
+      <span class="chev">▼</span>
+    </summary>
+    <div class="expert-body">
+      <div class="block">
+        <h4>사주 ${p.hour ? '8글자(4주)' : '6글자(3주)'}${p.hour ? '' : ' · 태어난 시간 모름'}</h4>
+        <div class="pillars ${p.hour ? '' : 'three'}">${pillarsHtml(saju)}</div>
+        <div class="chip-row">
+          <span class="chip strong">일간 ${saju.dayMaster.ko}${ELEMENT_HANJA[saju.dayMaster.el]}</span>
+          <span class="chip">${saju.gender}</span>
+          <span class="chip">${saju.strength.label}</span>
+          <span class="chip">월령 ${saju.seasonal.monthBranch}(${saju.seasonal.monthBranchEl})</span>
+          ${[...new Set(saju.sinsal.map((x) => x.name))].slice(0, 3).map((n) => `<span class="chip">${n}</span>`).join('')}
+        </div>
       </div>
-      <div class="daeun-scroll">${items}</div>
-      <p class="tiny" style="margin-top:10px">${
-        cur && cur.beforeStart
-          ? `아직 대운 시작 전이야. 첫 대운 <b style="color:#f4c76a">${cur.ganji}</b>가 ${cur.startAge}세(${cur.startYear}년)부터 시작돼.`
-          : cur
-            ? `지금은 <b style="color:#f4c76a">${cur.ganji} 대운</b>(${cur.startAge}~${cur.endAge}세 · ${cur.startYear}~${cur.endYear}년 · ${cur.stemGod}).`
-            : ''
-      } 대운은 년간 음양과 성별로 순행·역행이 갈리고, 생일에서 절입(節入)까지 일수를 3일=1년으로 환산해 시작 나이를 정해요. 성별을 바꾸면 대운 흐름이 달라지는 이유예요.</p>
-    </div>`;
+      <div class="block">
+        <h4>십성 개수</h4>
+        <p>${godRows || '없음'}</p>
+        <p style="margin-top:8px">보완 오행 ${saju.strength.yongsin.map((e) => ELEMENT_HANJA[e]).join('·')} · 신강약 ${saju.strength.label} ${Math.round(saju.strength.supportPct)}%</p>
+      </div>
+      ${daeunHtml(saju)}
+      <div class="block">
+        <h4>계산 기준</h4>
+        <div class="fact-list">
+          <div class="fact"><span>년주 기준</span><b>입춘 ${formatKST(saju.solarInfo.ipchunKST)} ${saju.solarInfo.isBeforeIpchun ? '이전' : '이후'}</b></div>
+          <div class="fact"><span>월주 기준절</span><b>${saju.solarInfo.monthJeol} ${formatKST(saju.solarInfo.monthJeolKST)}</b></div>
+          <div class="fact"><span>일진</span><b>${p.day.han} ${p.day.ko} (60갑자)</b></div>
+          <div class="fact"><span>시주</span><b>${p.hour ? `${p.hour.han} ${p.hour.ko} · 오서둔법` : '시간 모름 → 시주 제외'}</b></div>
+          <div class="fact"><span>표준시</span><b>KST(UTC+9)${birth.solarTimeAdj ? ' · 진태양시 −30분' : ''}</b></div>
+          <div class="fact"><span>생일</span><b>${birthPlain(saju)}</b></div>
+          <div class="fact"><span>대운</span><b>${saju.daeun.direction} · ${saju.daeun.startAgeText} 시작 (${saju.daeun.basisJeol} 기준 ${saju.daeun.daysToJeol}일)</b></div>
+        </div>
+        <p style="margin-top:12px">태양 황경을 직접 계산해 절입 시각을 구하고, 입춘 이전 출생이면 전년도 간지를 씁니다(한국천문연구원 고시 시각과 분 단위 일치).</p>
+      </div>
+    </div>
+  </details>`;
 }
 
 function chartView() {
   const s = state.saju;
   const teaser = freeTeaser(s);
-  const p = s.pillars;
-  const birth = s.input;
-  const dateLabel = birthLabel(s);
+  const dm = dayMasterPlain(s);
+  const flow = flowPlain(s);
+  const st = strengthPlain(s);
   const key = sajuKeyOf(s);
   const lockedCount = QUESTIONS.filter((q) => !hasUnlock(key, q.id)).length;
 
@@ -581,7 +647,7 @@ function chartView() {
       <span class="emoji">${q.emoji}</span>
       <span class="t">${q.title}</span>
       <span class="s">${q.sub}</span>
-      <span class="price ${unlocked ? 'open' : ''}">${unlocked ? '열림' : `${PRICE.toLocaleString('ko-KR')}원`}</span>
+      <span class="price ${unlocked ? 'open' : ''}">${unlocked ? '열려 있어요' : `${PRICE.toLocaleString('ko-KR')}원`}</span>
     </button>`;
   };
   const catBlock = (cat) => {
@@ -593,66 +659,52 @@ function chartView() {
 
   return `
     ${brandBar(true, '다시 입력', 'to-input')}
-    <div class="topbar" style="margin-bottom:6px">
-      <span class="title-small">${esc(birth.name || '나')}의 사주 · ${dateLabel}</span>
+    <div class="topbar" style="margin-bottom:14px">
+      <span class="title-small">${esc(s.input.name || '나')}의 사주 · ${birthPlain(s)}</span>
     </div>
 
-    <div class="card stagger">
-      <div class="card-head">
-        <h2>사주 여덟 글자</h2>
-        <span class="hint">${p.hour ? '사주(四柱)' : '삼주(三柱) · 시간 모름'}</span>
-      </div>
-      <div class="pillars ${p.hour ? '' : 'three'}" style="${p.hour ? '' : 'grid-template-columns:repeat(3,1fr)'}">${pillarsHtml(s)}</div>
-      <div class="chip-row">
-        <span class="chip strong">일간 ${s.dayMaster.ko}${ELEMENT_HANJA[s.dayMaster.el]} · ${s.seasonal.season}생</span>
-        <span class="chip">${s.gender}</span>
-        <span class="chip">${s.strength.label}</span>
-        <span class="chip">월령 ${s.seasonal.monthBranch}(${s.seasonal.monthBranchEl})</span>
-        ${[...new Set(s.sinsal.map((x) => x.name))].slice(0, 2).map((n) => `<span class="chip">${n}</span>`).join('')}
-      </div>
+    <div class="sum-card stagger">
+      <span class="kicker">타고난 내 기질</span>
+      <h1 class="headline" style="margin-top:8px">${esc(dm.keyword)}</h1>
+      <p class="trait-text">${mdLite(dm.text)} ${mdLite(st.text)}</p>
+      <div class="kw-tags">${keywordsFor(s).map((t) => `<span class="kw-tag">${esc(t)}</span>`).join('')}</div>
     </div>
 
-    ${daeunHtml(s)}
-
-    <div class="card">
+    <div class="card" style="margin-top:16px">
       <div class="card-head">
-        <h2>오행 분포</h2>
-        <span class="hint">목·화·토·금·수</span>
+        <h2>내 안의 5가지 기운</h2>
+        <span class="hint">막대가 길수록 셈</span>
       </div>
       <div class="ohang">${ohangHtml(s)}</div>
+      ${elementSummaryHtml(s)}
     </div>
 
-    <div class="card">
-      <div class="card-head">
-        <h2>${s.dayMaster.ko}${ELEMENT_HANJA[s.dayMaster.el]}인 나</h2>
-        <span class="hint">${s.strength.supportPct}% 힘</span>
+    <div class="flow-card" style="margin-top:16px">
+      <div class="card-head" style="margin-bottom:10px">
+        <h2>지금 흐르는 운</h2>
+        <span class="hint">10년 단위</span>
       </div>
-      <p style="font-size:14.5px;line-height:1.78;color:#ded8e6">${mdLite(dayMasterBrief(s))}</p>
-      <div class="chip-row">
-        <span class="chip">비겁·인성 ${Math.round(s.strength.supportPct)}%</span>
-        <span class="chip">식상·재성·관성 ${Math.round(100 - s.strength.supportPct)}%</span>
-        <span class="chip strong">보완 오행 ${s.strength.yongsin.map((e) => ELEMENT_HANJA[e]).join('·')}</span>
-      </div>
+      ${
+        flow
+          ? `<div class="flow-top">
+              <span class="flow-big">${esc(flow.ganji)}</span>
+              <span class="flow-age">${flow.before ? '아직 시작 전' : `${esc(flow.title.replace(`${flow.ganji} 흐름 · `, ''))}`}</span>
+            </div>
+            <p>${mdLite(flow.text)}</p>`
+          : '<p>흐름을 계산하지 못했어요.</p>'
+      }
     </div>
 
-    <div class="today-line">
-      <div class="ganji">오늘의 핵심 한 줄 · ${kstTodayString().replace(/-/g, '.')} (${teaser.ganji}일 · ${teaser.tenGod})${
-        teaser.daeun && !teaser.daeun.beforeStart ? ` · ${teaser.daeun.ganji} 대운` : ''
-      }</div>
+    <div class="today-line" style="margin-top:16px">
+      <div class="ganji">오늘의 핵심 한 줄 · ${kstTodayString().replace(/-/g, '.')}</div>
       <p>\u201c${mdLite(teaser.line)}\u201d</p>
-      <div class="note">${mdLite(teaser.elementNote)}${
-        teaser.daeun && teaser.daeun.beforeStart
-          ? ` 아직 대운 시작 전이고, 첫 대운 ${teaser.daeun.ganji}는 ${teaser.daeun.startAge}세(${teaser.daeun.startYear}년)부터야.`
-          : teaser.daeun
-            ? ` 지금은 ${teaser.daeun.ganji} 대운(${teaser.daeun.startAge}~${teaser.daeun.endAge}세)이야.`
-            : ''
-      }</div>
+      <div class="note">${mdLite(teaser.elementNote)}</div>
     </div>
 
-    <div class="card" style="margin-top:14px">
+    <div class="card" style="margin-top:16px">
       <div class="card-head">
         <h2>더 궁금한 것 하나</h2>
-        <span class="hint">한 번 열면 계속 볼 수 있어요</span>
+        <span class="hint">한 번 열면 계속</span>
       </div>
       ${
         lockedCount >= BUNDLE.size
@@ -669,19 +721,7 @@ function chartView() {
       ${QUESTION_CATS.map(catBlock).join('')}
     </div>
 
-    <details class="advanced" style="margin-top:16px">
-      <summary>이 사주는 어떻게 계산됐나</summary>
-      <div class="fact-list" style="margin-top:12px">
-        <div class="fact"><span>년주 기준</span><b>입춘 ${formatKST(s.solarInfo.ipchunKST)} ${s.solarInfo.isBeforeIpchun ? '이전' : '이후'}</b></div>
-        <div class="fact"><span>월주 기준절</span><b>${s.solarInfo.monthJeol} ${formatKST(s.solarInfo.monthJeolKST)}</b></div>
-        <div class="fact"><span>일진</span><b>${p.day.han} ${p.day.ko} (60갑자)</b></div>
-        <div class="fact"><span>시주</span><b>${p.hour ? `${p.hour.han} ${p.hour.ko} · 오서둔법` : '시간 모름 → 시주 제외'}</b></div>
-        <div class="fact"><span>표준시</span><b>KST(UTC+9)${s.input.solarTimeAdj ? ' · 진태양시 −30분' : ''}</b></div>
-        <div class="fact"><span>생일</span><b>${birthLabel(s)}</b></div>
-        <div class="fact"><span>대운</span><b>${s.daeun.direction} · ${s.daeun.startAgeText} 시작 (${s.daeun.basisJeol} 기준 ${s.daeun.daysToJeol}일)</b></div>
-      </div>
-      <p class="tiny" style="margin-top:10px">태양 황경을 직접 계산해 절입 시각을 구하고, 입춘 이전 출생이면 전년도 간지를 씁니다(한국천문연구원 고시 시각과 분 단위 일치).</p>
-    </details>
+    ${expertDetailsHtml(s)}
 
     <div class="btn-row">
       <button class="btn btn-ghost btn-small" data-action="share">공유하기</button>
@@ -753,39 +793,6 @@ function bundleView() {
     </div>
     <p class="footer">한 번 열면 이 사주에서는 다시 결제하지 않아도 돼요. 결제는 한 번만 됩니다.</p>
     ${legalFooter()}`;
-}
-
-function dayMasterBrief(saju) {
-  const dm = saju.dayMaster;
-  const missing = ELEMENTS.filter((e) => saju.counts[e] === 0);
-  const season = saju.seasonal;
-  const male = saju.gender !== '여';
-  const jeong = saju.tenGodCounts['정재'] || 0;
-  const pyeon = saju.tenGodCounts['편재'] || 0;
-  const jeongGwan = saju.tenGodCounts['정관'] || 0;
-  const pyeonGwan = saju.tenGodCounts['편관'] || 0;
-  const cur = currentDaeun(saju, kstTodayString());
-  const spouse = male
-    ? `남자 사주라 배우자는 재성으로 봐 — 정재 ${jeong}개·편재 ${pyeon}개${
-        jeong + pyeon === 0 ? '로 재성이 없어, 인연이 일과 이름을 타고 들어오는 구조야.' : jeong >= pyeon ? '로 안정 쪽이 세.' : '로 바깥쪽 기운이 세.'
-      }`
-    : `여자 사주라 배우자는 관성으로 봐 — 정관 ${jeongGwan}개·편관 ${pyeonGwan}개${
-        jeongGwan + pyeonGwan === 0 ? '로 관성이 없어, 결혼은 내가 고를 때 열리는 구조야.' : jeongGwan >= pyeonGwan ? '로 반듯한 쪽이 세.' : '로 강한 쪽이 세.'
-      }`;
-  const parts = [
-    `${dm.ko}${ELEMENT_HANJA[dm.el]} 일간은 ${dm.yang ? '양' : '음'}의 ${dm.el} 기운이야. ${season.조후}에 태어나 ${season.relText}라 ${season.tempHint}이 더 진하게 나와.`,
-    `지금 힘은 ${saju.strength.label} — 비겁·인성이 ${Math.round(saju.strength.supportPct)}%야.`,
-    missing.length
-      ? `${missing.map((e) => ELEMENT_HANJA[e]).join('·')} 기운이 비어 있어서 그쪽이 늘 아쉬워.`
-      : `오행이 다 갖춰져 있어서 어디서든 굴러가는 편이야.`,
-    spouse,
-    cur && cur.beforeStart
-      ? `아직 대운 시작 전이야. 첫 대운 ${cur.ganji}가 ${cur.startAge}세(${cur.startYear}년)부터 와.`
-      : cur
-        ? `지금은 ${cur.ganji} 대운(${cur.startAge}~${cur.endAge}세 · ${cur.stemGod})이야.`
-        : '',
-  ];
-  return parts.filter(Boolean).join(' ');
 }
 
 function formatKST(k) {
@@ -902,6 +909,7 @@ function mergeAi(localReport, aiReport) {
     ...localReport,
     kicker: aiReport.kicker || localReport.kicker,
     oneLiner: aiReport.oneLiner || localReport.oneLiner,
+    keywords: aiReport.keywords && aiReport.keywords.length ? aiReport.keywords : localReport.keywords,
     sections: aiReport.sections && aiReport.sections.length ? aiReport.sections : localReport.sections,
     actions: aiReport.actions && aiReport.actions.length ? aiReport.actions : localReport.actions,
     caution: aiReport.caution || localReport.caution,
@@ -911,46 +919,47 @@ function mergeAi(localReport, aiReport) {
 }
 
 function aiLoadingView(q, report, saju) {
-  const d = currentDaeun(saju, kstTodayString());
+  const dm = dayMasterPlain(saju);
   return `
     ${brandBar(true, '뒤로')}
-    <div class="report-hero stagger">
-      <span class="kicker">${q.emoji} ${q.title}</span>
-      <h1>${esc(report.kicker || '')}</h1>
-      <p class="one">${mdLite(report.oneLiner || q.teaser)}</p>
+    <div class="sum-card stagger">
+      <span class="kicker">${q.emoji} ${esc(q.title)}</span>
+      <h1 class="headline">${mdLite(report.oneLiner || q.teaser)}</h1>
+      <div class="kw-tags">${reportTags(saju, report).map((t) => `<span class="kw-tag">${esc(t)}</span>`).join('')}</div>
     </div>
-    <div class="card ai-loading" style="margin-top:14px;text-align:center">
-      <div class="spinner" style="margin:22px auto"></div>
-      <p class="ai-loading-title">만세력을 바탕으로 사주를 읽고 있어요…</p>
-      <p class="tiny" style="margin-top:8px">
-        ${saju.pillars.day.ko}일주 · ${d ? `${d.ganji} 대운` : '대운'} · 이번 달 ${kstTodayString().slice(5, 7)}월 운까지 넣어서 읽는 중이에요.<br />
+    <div class="card" style="margin-top:16px;text-align:center">
+      <div class="spinner" style="margin:26px auto;width:26px;height:26px;border-width:3px;border-color:#eadcc0;border-top-color:#b8862f"></div>
+      <p class="ai-loading-title">사주를 읽고 있어요…</p>
+      <p class="tiny" style="margin-top:10px">
+        '${esc(dm.keyword)}' 기질과 지금 흐르는 운, 이번 달 흐름까지 넣어서 읽는 중이에요.<br />
         보통 5~20초 걸려요. 잠시만 기다려 주세요.
       </p>
     </div>
-    <p class="footer">글은 AI가 쓰고, 만세력 계산은 앱이 직접 한 값이에요.</p>`;
+    <p class="footer">계산은 앱이 직접 하고, 글은 AI가 씁니다.</p>`;
 }
 
 function gateView(q, report, saju) {
-  const preview = report.oneLiner;
+  const dm = dayMasterPlain(saju);
   return `
     ${brandBar(true, '뒤로')}
-    <div class="report-hero stagger">
-      <span class="kicker">${q.emoji} ${q.title}</span>
-      <h1>${esc(report.kicker || '')}</h1>
-      <p class="one">${mdLite(preview || q.teaser)}</p>
+    <div class="sum-card stagger">
+      <span class="kicker">${q.emoji} ${esc(q.title)}</span>
+      <h1 class="headline">${mdLite(report.oneLiner || q.teaser)}</h1>
+      <div class="kw-tags">${reportTags(saju, report).map((t) => `<span class="kw-tag">${esc(t)}</span>`).join('')}</div>
     </div>
 
-    <div class="card" style="margin-top:14px">
+    <div class="card" style="margin-top:16px">
       <div class="card-head">
         <h2>이 리포트에 담기는 것</h2>
-        <span class="hint">${saju.pillars.day.ko}일 · ${saju.dayMaster.ko}${ELEMENT_HANJA[saju.dayMaster.el]}</span>
+        <span class="hint">${esc(dm.keyword)}</span>
       </div>
-      <ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.85;color:#ded8e6">
+      <ul style="margin:0;padding-left:20px;font-size:16px;line-height:1.9;color:#334155">
         <li>${esc(q.sub)}</li>
         <li>${esc(q.teaser)}</li>
-        <li>지금 할 일 3가지 + 이번 달 타이밍</li>
+        <li>바로 해볼 수 있는 행동 3가지</li>
+        <li>이번 달·올해 흐름과 조심할 시기</li>
       </ul>
-      <div class="mode-note">${isTestMode() ? '지금은 <b>500원 테스트 결제(체험)</b> 모드예요. 실제 돈은 나가지 않고 바로 열람돼요.' : '토스페이먼츠로 결제돼요.'}</div>
+      <div class="mode-note" style="font-size:14.5px;margin-top:16px;border-left:3px solid #ddd8fa;padding-left:12px;color:#64748b">${isTestMode() ? '지금은 <b>500원 테스트 결제(체험)</b> 모드예요. 실제 돈은 나가지 않고 바로 열람돼요.' : '토스페이먼츠로 결제돼요.'}</div>
     </div>
 
     <div class="sticky-cta">
@@ -958,6 +967,12 @@ function gateView(q, report, saju) {
     </div>
     <p class="footer">한 번 열면 이 사주에서는 다시 결제하지 않아도 돼요.</p>
     ${legalFooter()}`;
+}
+
+/** 리포트 위 키워드 태그 — AI가 준 것이 있으면 그걸, 없으면 앱이 계산한 사주로 */
+function reportTags(saju, report) {
+  const ai = report && Array.isArray(report.keywords) ? report.keywords.filter(Boolean).slice(0, 3) : [];
+  return ai.length >= 2 ? ai : keywordsFor(saju);
 }
 
 function reportView(q, report, saju, unlock, ai = {}) {
@@ -972,7 +987,7 @@ function reportView(q, report, saju, unlock, ai = {}) {
     .join('');
 
   const scoreBlock = report.score
-    ? `<div class="card" style="margin-bottom:6px">
+    ? `<div class="card" style="margin-top:16px">
         <div class="score-wrap">
           ${scoreRing(report.score)}
           <div class="score-meta">
@@ -985,7 +1000,7 @@ function reportView(q, report, saju, unlock, ai = {}) {
             .map(
               (p) => `<div class="delta ${p.delta > 0 ? 'up' : 'down'}">
                 <span class="mark">${p.delta > 0 ? '+' : ''}${p.delta}</span>
-                <span><b style="color:#f7f2e8">${esc(p.label)}</b> — ${esc(p.note)}</span>
+                <span><b style="color:#1e293b">${esc(p.label)}</b> — ${esc(p.note)}</span>
               </div>`,
             )
             .join('')}
@@ -995,32 +1010,40 @@ function reportView(q, report, saju, unlock, ai = {}) {
 
   return `
     ${brandBar(true, '뒤로')}
-    <div class="report-hero stagger">
-      <span class="kicker">${q.emoji} ${q.title}</span>
-      <h1>${esc(report.kicker || '')}</h1>
-      <p class="one">${mdLite(report.oneLiner)}</p>
-      ${unlock ? `<div class="paid-badge" style="margin:12px 0 0">${unlock.mode === 'test' ? '테스트 결제(체험) · ' : '결제 완료 · '}${new Date(unlock.paidAt).toLocaleDateString('ko-KR')}</div>` : ''}
-      ${
-        ai.source === 'ai'
-          ? `<div class="ai-badge">✦ AI 풀이${ai.aiAt ? ` · ${new Date(ai.aiAt).toLocaleDateString('ko-KR')} 저장` : ''}</div>`
-          : ai.aiError
-            ? `<div class="ai-badge local">${esc(aiErrorText(ai.aiError))}</div>`
-            : `<div class="ai-badge local">지금은 기본 풀이로 보여드려요</div>`
-      }
+    <div class="sum-card stagger">
+      <span class="kicker">${q.emoji} ${esc(q.title)}</span>
+      <h1 class="headline">${mdLite(report.oneLiner)}</h1>
+      <div class="kw-tags">${reportTags(saju, report).map((t) => `<span class="kw-tag">${esc(t)}</span>`).join('')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px">
+        ${unlock ? `<div class="paid-badge" style="margin:0">${unlock.mode === 'test' ? '테스트 결제(체험) · ' : '결제 완료 · '}${new Date(unlock.paidAt).toLocaleDateString('ko-KR')}</div>` : ''}
+        ${
+          ai.source === 'ai'
+            ? `<div class="ai-badge" style="margin:0">✦ AI 풀이${ai.aiAt ? ` · ${new Date(ai.aiAt).toLocaleDateString('ko-KR')} 저장` : ''}</div>`
+            : ai.aiError
+              ? `<div class="ai-badge local" style="margin:0">${esc(aiErrorText(ai.aiError))}</div>`
+              : `<div class="ai-badge local" style="margin:0">지금은 기본 풀이로 보여드려요</div>`
+        }
+      </div>
     </div>
 
     ${scoreBlock}
 
     ${auspiciousBlock}
 
-    <div class="report">
-      ${sections}
+    <div class="card" style="margin-top:16px">
+      <div class="card-head">
+        <h2>자세히 읽기</h2>
+        <span class="hint">${report.sections.length}개 이야기</span>
+      </div>
+      <div class="report">
+        ${sections}
+      </div>
     </div>
 
     ${
       report.actions && report.actions.length
         ? `<div class="action-list">
-            <h4>지금 할 일</h4>
+            <h4>지금 바로 해볼 3가지</h4>
             <ul>${report.actions.map((a) => `<li>${mdLite(a)}</li>`).join('')}</ul>
           </div>`
         : ''
@@ -1037,8 +1060,8 @@ function reportView(q, report, saju, unlock, ai = {}) {
       ai.source === 'ai'
         ? `<div class="btn-row"><button class="btn btn-ghost btn-small" data-action="ai-refresh" data-q="${q.id}">AI 풀이 새로 받기</button></div>`
         : ai.aiError && aiRetryHelpful(ai.aiError) && isAiEnabled()
-          ? `<div class="card" style="text-align:center;padding:14px">
-              <p class="tiny" style="margin:0 0 10px">AI 풀이는 받지 못했지만, 위 글은 앱이 직접 계산한 만세력으로 쓴 기본 풀이예요.</p>
+          ? `<div class="card" style="text-align:center;padding:18px;margin-top:16px">
+              <p class="tiny" style="margin:0 0 12px">AI 풀이는 받지 못했지만, 위 글은 앱이 직접 계산한 사주로 쓴 기본 풀이예요.</p>
               <button class="btn btn-violet btn-small" data-action="ai-refresh" data-q="${q.id}">AI 풀이 다시 받기</button>
             </div>`
           : ''
@@ -1051,6 +1074,9 @@ function reportView(q, report, saju, unlock, ai = {}) {
           </div>`
         : ''
     }
+
+    ${expertDetailsHtml(saju)}
+
     <p class="footer">결제 기록은 이 기기에 저장돼요. 다시 열면 바로 보여요.</p>
     ${legalFooter()}`;
 }
@@ -1645,39 +1671,40 @@ function renderShareCard() {
 
   const ctx = canvas.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 1080, 1350);
-  g.addColorStop(0, '#1a1630');
-  g.addColorStop(0.55, '#12101c');
-  g.addColorStop(1, '#0c0a14');
+  g.addColorStop(0, '#fffdf7');
+  g.addColorStop(0.55, '#faf8f5');
+  g.addColorStop(1, '#f3eee5');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 1080, 1350);
 
   const glow = ctx.createRadialGradient(880, 120, 40, 880, 120, 560);
-  glow.addColorStop(0, 'rgba(154,140,245,0.35)');
-  glow.addColorStop(1, 'rgba(154,140,245,0)');
+  glow.addColorStop(0, 'rgba(79,70,184,0.10)');
+  glow.addColorStop(1, 'rgba(79,70,184,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 1080, 1350);
 
   const glow2 = ctx.createRadialGradient(160, 1180, 30, 160, 1180, 480);
-  glow2.addColorStop(0, 'rgba(244,199,106,0.26)');
-  glow2.addColorStop(1, 'rgba(244,199,106,0)');
+  glow2.addColorStop(0, 'rgba(184,134,47,0.16)');
+  glow2.addColorStop(1, 'rgba(184,134,47,0)');
   ctx.fillStyle = glow2;
   ctx.fillRect(0, 0, 1080, 1350);
 
   const font = (size, weight = 600) => `${weight} ${size}px -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
 
-  ctx.fillStyle = 'rgba(247,242,232,0.62)';
+  ctx.fillStyle = 'rgba(30,41,59,0.55)';
   ctx.font = font(30, 600);
   ctx.fillText('🔮 궁금하면 500원', 80, 120);
 
-  ctx.fillStyle = '#f7f2e8';
+  ctx.fillStyle = '#1e293b';
   ctx.font = font(64, 800);
   ctx.fillText(`${s.input.name || '나'}의 사주`, 80, 220);
 
-  ctx.fillStyle = 'rgba(244,199,106,0.92)';
+  ctx.fillStyle = '#b8862f';
   ctx.font = font(30, 500);
   const curD = currentDaeun(s, kstTodayString());
+  const dmShare = dayMasterPlain(s);
   ctx.fillText(
-    `${s.dayMaster.ko}${ELEMENT_HANJA[s.dayMaster.el]} 일간 · ${s.pillars.day.ko}일주 · ${s.seasonal.season}생 · ${s.strength.label}${curD && !curD.beforeStart ? ` · ${curD.ganji} 대운` : ''}`,
+    `'${dmShare.keyword}' 기질 · ${s.seasonal.season}생 · ${strengthPlain(s).label}${curD && !curD.beforeStart ? ` · 지금 '${curD.ganji}' 흐름` : ''}`,
     80,
     272,
   );
@@ -1696,44 +1723,48 @@ function renderShareCard() {
   const y = 318;
   cols.forEach(([pos, p], i) => {
     const x = startX + i * (cardW + gap);
-    ctx.fillStyle = 'rgba(255,255,255,0.055)';
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
     roundRect(ctx, x, y, cardW, cardH, 30);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.strokeStyle = 'rgba(30,41,59,0.10)';
+    ctx.lineWidth = 2;
+    roundRect(ctx, x, y, cardW, cardH, 30);
+    ctx.stroke();
+    ctx.fillStyle = '#ecd9b0';
     roundRect(ctx, x, y, cardW, 9, 5);
     ctx.fill();
 
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(247,242,232,0.55)';
+    ctx.fillStyle = 'rgba(30,41,59,0.5)';
     ctx.font = font(22, 600);
     ctx.fillText(pos, x + cardW / 2, y + 44);
 
     if (p) {
-      ctx.fillStyle = '#f7f2e8';
+      ctx.fillStyle = '#1e293b';
       ctx.font = font(70, 700);
       ctx.fillText(p.stem.han, x + cardW / 2, y + 132);
-      ctx.fillStyle = 'rgba(247,242,232,0.45)';
+      ctx.fillStyle = 'rgba(30,41,59,0.45)';
       ctx.font = font(18, 500);
       ctx.fillText(`${p.stem.ko}·${p.stem.el}`, x + cardW / 2, y + 160);
 
-      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.strokeStyle = 'rgba(30,41,59,0.12)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(x + 60, y + 176);
       ctx.lineTo(x + cardW - 60, y + 176);
       ctx.stroke();
 
-      ctx.fillStyle = '#f7f2e8';
+      ctx.fillStyle = '#1e293b';
       ctx.font = font(70, 700);
       ctx.fillText(p.branch.han, x + cardW / 2, y + 256);
-      ctx.fillStyle = 'rgba(247,242,232,0.45)';
+      ctx.fillStyle = 'rgba(30,41,59,0.45)';
       ctx.font = font(18, 500);
       ctx.fillText(`${p.branch.ko}·${p.branch.el}`, x + cardW / 2, y + 284);
     } else {
-      ctx.fillStyle = 'rgba(247,242,232,0.28)';
+      ctx.fillStyle = 'rgba(30,41,59,0.25)';
       ctx.font = font(64, 700);
       ctx.fillText('?', x + cardW / 2, y + 140);
-      ctx.fillStyle = 'rgba(247,242,232,0.4)';
+      ctx.fillStyle = 'rgba(30,41,59,0.4)';
       ctx.font = font(20, 500);
       ctx.fillText('시간 모름', x + cardW / 2, y + 230);
     }
@@ -1741,44 +1772,44 @@ function renderShareCard() {
   });
 
   // 오행 막대
-  const colors = { 목: '#4ec38a', 화: '#ef6b62', 토: '#d6a85c', 금: '#c3c8d8', 수: '#5b9be8' };
+  const colors = { 목: '#2f9e68', 화: '#e0574c', 토: '#c08a2e', 금: '#7c8798', 수: '#3b7dd8' };
   const bars = Object.entries(s.percents);
-  ctx.fillStyle = 'rgba(247,242,232,0.5)';
+  ctx.fillStyle = 'rgba(30,41,59,0.5)';
   ctx.font = font(24, 600);
   ctx.fillText('오행 분포', 80, 672);
   bars.forEach(([el, pct], i) => {
     const rowY = 694 + i * 52;
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillStyle = '#334155';
     ctx.font = font(24, 500);
-    ctx.fillText(el, 80, rowY + 24);
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillText(`${ELEMENT_INFO[el] ? ELEMENT_INFO[el].emoji + ' ' + ELEMENT_INFO[el].name : el}`, 80, rowY + 24);
+    ctx.fillStyle = 'rgba(30,41,59,0.08)';
     roundRect(ctx, 128, rowY + 6, 700, 18, 9);
     ctx.fill();
     ctx.fillStyle = colors[el];
     roundRect(ctx, 128, rowY + 6, Math.max(20, (700 * Math.max(4, pct)) / 100), 18, 9);
     ctx.fill();
-    ctx.fillStyle = 'rgba(247,242,232,0.5)';
+    ctx.fillStyle = 'rgba(30,41,59,0.5)';
     ctx.font = font(22, 500);
     ctx.fillText(`${pct}%`, 850, rowY + 24);
   });
 
   // 오늘의 핵심 한 줄
   const teaser = freeTeaser(s);
-  ctx.fillStyle = 'rgba(244,199,106,0.14)';
+  ctx.fillStyle = 'rgba(251,241,220,0.95)';
   roundRect(ctx, 80, 972, 920, 226, 32);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(244,199,106,0.38)';
+  ctx.strokeStyle = '#ecd9b0';
   ctx.lineWidth = 2;
   roundRect(ctx, 80, 972, 920, 226, 32);
   ctx.stroke();
-  ctx.fillStyle = 'rgba(244,199,106,0.9)';
+  ctx.fillStyle = '#8f6620';
   ctx.font = font(22, 600);
   ctx.fillText('오늘의 핵심 한 줄', 116, 1018);
-  ctx.fillStyle = '#fdf7ea';
+  ctx.fillStyle = '#1e293b';
   ctx.font = font(36, 700);
   wrapText(ctx, teaser.line, 116, 1074, 848, 50);
 
-  ctx.fillStyle = 'rgba(247,242,232,0.4)';
+  ctx.fillStyle = 'rgba(30,41,59,0.4)';
   ctx.font = font(24, 500);
   ctx.fillText('궁금하면 500원 · 사주 한 잔', 80, 1290);
 

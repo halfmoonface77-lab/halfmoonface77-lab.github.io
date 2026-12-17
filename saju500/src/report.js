@@ -19,6 +19,7 @@ import {
   ganzhiAt,
   currentDaeun,
 } from './saju-engine.js';
+import { TEN_GOD_PLAIN, dayMasterPlain, elementLong } from './plain.js';
 
 export const PRICE = 500;
 
@@ -99,6 +100,115 @@ export const QUESTIONS = [
 ];
 
 export const QUESTION_BY_ID = Object.fromEntries(QUESTIONS.map((q) => [q.id, q]));
+
+/* ───────────────────────── 쉬운 말로 바꾸기 ───────────────────────── */
+
+/**
+ * 화면에 나가는 글은 마지막에 이 함수를 한 번 거친다.
+ * 명리 용어(일간·일주·십성·대운·세운·재성…)를 그대로 두면 앱을 처음 쓰는 사람이
+ * 3초 안에 뜻을 못 잡는다. 계산·판단은 그대로 두고 '보이는 말'만 일상어로 바꾼다.
+ */
+const ELEMENT_WORD = { 목: '나무', 화: '불', 토: '흙', 금: '쇠', 수: '물' };
+const ELEMENT_HANJA_REV = { '木': '목', '火': '화', '土': '토', '金': '금', '水': '수' };
+
+/** 십성 묶음 이름 — 화면 문장에 쓸 쉬운 말 */
+const GROUP_WORD = {
+  비겁: '내 힘 쓰기',
+  인성: '배우고 채우기',
+  식상: '만들어 내놓기',
+  재성: '돈과 현실',
+  관성: '책임과 평가',
+};
+
+const tenGodPlain = (g) => TEN_GOD_PLAIN[g] || g;
+
+const TERM_FIXES = [
+  // 한자 + 한글 괄호 → 쉬운 이름  (예: 火(화) → 불)
+  [/[木火土金水]\s*\(\s*([목화토금수])\s*\)/g, (m, ko) => ELEMENT_WORD[ko]],
+  // '계水' 처럼 붙어 있는 한자
+  [/([가-힣])[木火土金水]/g, (m, head) => `${head}(${ELEMENT_WORD[ELEMENT_HANJA_REV[m[1]]] || ''})`],
+  [/[木火土金水]/g, (m) => ELEMENT_WORD[ELEMENT_HANJA_REV[m]] || m],
+  // 십성 이름 → 일상어 (긴 것부터)
+  [/재성\s*\(\s*財星\s*\)/g, '돈 기운'],
+  [/관성\s*\(\s*官星\s*\)/g, '책임 기운'],
+  [/비견/g, '내 힘'],
+  [/겁재/g, '경쟁심'],
+  [/식신/g, '편안한 재주'],
+  [/상관/g, '톡톡 튀는 재주'],
+  [/편재/g, '크게 도는 돈'],
+  [/정재/g, '차곡차곡 모으는 돈'],
+  [/편관/g, '강한 책임'],
+  [/정관/g, '반듯한 책임'],
+  [/편인/g, '낯선 배움'],
+  [/정인/g, '든든한 배움'],
+  // 십성 묶음 이름
+  [/비겁/g, '내 힘'],
+  [/인성/g, '배움'],
+  [/식상/g, '재주'],
+  [/재성/g, '돈 기운'],
+  [/관성/g, '책임 기운'],
+  // 구조·자리 이름
+  [/배우자궁\s*\(\s*일지\s*\)/g, '인연 자리'],
+  [/배우자궁/g, '인연 자리'],
+  [/일지/g, '아래 글자'],
+  [/천간/g, '위 글자'],
+  [/지지/g, '아래 글자'],
+  [/십성/g, '기운'],
+  [/용신/g, '채워야 할 기운'],
+  [/보완 오행/g, '채우면 좋은 기운'],
+  [/오행/g, '기운'],
+  [/일간/g, '타고난 기운'],
+  [/([가-힣]{2})\s*일주/g, '$1 기질'],
+  [/일주/g, '기질'],
+  [/월운/g, '이달 흐름'],
+  [/세운/g, '올해 운'],
+  [/대운/g, '10년 흐름'],
+  [/순행/g, '앞으로 가는 방향'],
+  [/역행/g, '뒤로 짚는 방향'],
+  [/월령/g, '태어난 달의 기운'],
+  [/조후/g, '계절의 온도'],
+  [/도화살/g, '사람을 끄는 힘'],
+  [/역마살/g, '움직이는 기운'],
+  [/화개살/g, '혼자 깊어지는 기운'],
+  [/천을귀인/g, '도와주는 사람 복'],
+  [/육합/g, '찰떡궁합'],
+  [/삼합/g, '세 기운이 모이는 짝'],
+  [/원진/g, '서운해지는 자리'],
+  [/(와|과)\s*충(?=[이라이야,.\s]|$)/g, '$1 부딪힘'],
+  [/([가-힣])\s*충(?=[이라이야,.\s]|$)/g, '$1 부딪힘'],
+  // 괄호 안 전문 표기 지우기
+  [/\s*\(\s*(?:반합|半合|육합|합|충|원진)\s*\)/g, ''],
+  [/\s*\(\s*(?:신강|신약|중화|태강|태약)\s*\)/g, ''],
+  [/\s*\(\s*節入\s*\)/g, ''],
+  [/10년 흐름 흐름/g, '10년 흐름'],
+  [/돈 기운 기운/g, '돈 기운'],
+  [/타고난 기운 기운/g, '타고난 기운'],
+];
+
+/** 문장 하나를 쉬운 말로 */
+export function plainify(text) {
+  let out = String(text == null ? '' : text);
+  for (const [re, to] of TERM_FIXES) out = out.replace(re, to);
+  return out.replace(/\s{2,}/g, ' ').trim();
+}
+
+/** 리포트의 보이는 글만 쉬운 말로 바꾼다 (계산값·메타는 그대로) */
+function plainReport(r) {
+  if (!r || typeof r !== 'object') return r;
+  return {
+    ...r,
+    kicker: plainify(r.kicker),
+    oneLiner: plainify(r.oneLiner),
+    sections: (r.sections || []).map((s) => ({
+      ...s,
+      heading: plainify(s.heading),
+      paragraphs: (s.paragraphs || []).filter(Boolean).map(plainify),
+    })),
+    actions: (r.actions || []).map(plainify),
+    caution: plainify(r.caution),
+    closing: plainify(r.closing),
+  };
+}
 
 /* ───────────────────────── 결정적 난수 ───────────────────────── */
 
@@ -681,11 +791,11 @@ function factorSet(saju) {
   const rels = innerRelations(saju);
 
   const paragraphs = [];
-  paragraphs.push(`네 일주는 ${saju.pillars.day.ko}(${ilju[0]})야. ${ilju[1]}`);
+  paragraphs.push(`네 타고난 기질은 '${ilju[0]}'이야. ${ilju[1]}`);
   paragraphs.push(
     `${SEASON_TEXT[saju.seasonal.season]} ${saju.seasonal.relText}라, ${master.keyword}인 네 성질이 ${elementTone(dm.el)} 드러나.`,
   );
-  paragraphs.push(`${dm.ko}${ELEMENT_HANJA[dm.el]} 일간에 ${STRENGTH_TEXT[saju.strength.level]}`);
+  paragraphs.push(`${dm.ko}(${ELEMENT_WORD[dm.el]}) 기운을 타고났어. ${STRENGTH_TEXT[saju.strength.level]}`);
   if (loud && loud[1] > 0) paragraphs.push(TEN_GOD_LOUD[loud[0]]);
   if (missing.length) paragraphs.push(missing.map((e) => ELEMENT_MISSING[e].text).join(' '));
   else if (weak.length) paragraphs.push(ELEMENT_MISSING[weak[0]].text);
@@ -733,7 +843,7 @@ function currentDaeunOf(saju, flow) {
 
 function daeunSummary(d) {
   const t = DAEUN_TEXT[d.group] || DAEUN_TEXT.비겁;
-  return `지금은 ${d.ganji} 대운(${d.startAge}~${d.endAge}세 · ${d.startYear}~${d.endYear}년)이야. ${t.title}.`;
+  return `지금은 '${d.ganji}' 흐름의 10년(${d.startAge}~${d.endAge}세 · ${d.startYear}~${d.endYear}년)이야. ${t.title}.`;
 }
 
 function daeunArea(d, area) {
@@ -750,13 +860,13 @@ function daeunRelation(saju, d) {
   if (rel === '충') return `이 대운의 지지 ${josa(dKo, '이', '가')} 네 배우자궁 ${josa(dayKo, '과', '와')} 충이야. 관계에서 결정이 자주 흔들리니, 감정이 올라온 날엔 결론을 미뤄.`;
   if (rel === '원진') return `이 대운의 지지 ${josa(dKo, '이', '가')} 배우자궁 ${josa(dayKo, '과', '와')} 원진이라, 이유 없이 서운해지는 순간이 생겨. 그 감정을 쌓아두면 안 돼.`;
   if (d.group === '재성' || d.group === '관성') {
-    return `이 대운이 ${d.group} 운이라 배우자 자리가 직접 움직이는 10년이야. 인연이 생활 가까이에서 들어와.`;
+    return `이 10년은 '${GROUP_WORD[d.group]}' 흐름이라 인연 자리가 직접 움직이는 시기야. 인연이 생활 가까이에서 들어와.`;
   }
   return `이 대운의 지지 ${josa(dKo, '은', '는')} 배우자궁 ${josa(dayKo, '과', '와')} 크게 부딪히지 않아. 관계는 급하게 만들기보다 생활 리듬을 맞추는 쪽이 이겨.`;
 }
 
 function seunSummary(saju, flow) {
-  return `올해(${flow.yearGanji}년)는 네 일간 ${saju.dayMaster.ko} 기준 ${flow.yearTenGod}의 해야.`;
+  return `올해(${flow.yearGanji}년)는 '${GROUP_WORD[flow.yearGroup]}' 흐름이 오는 해야.`;
 }
 
 const FLOW_AREA = {
@@ -1418,6 +1528,10 @@ function dominantGroup(list) {
 }
 
 export function buildReport(saju, questionId, opts = {}) {
+  return plainReport(buildReportRaw(saju, questionId, opts));
+}
+
+function buildReportRaw(saju, questionId, opts = {}) {
   if (!saju || !saju.ok) throw new Error('사주 데이터가 필요해요.');
   const today = opts.today || kstTodayString();
   const key = sajuKeyOf(saju);
@@ -1431,7 +1545,7 @@ export function buildReport(saju, questionId, opts = {}) {
   const daeunTxt = DAEUN_TEXT[d.group] || DAEUN_TEXT.비겁;
   const isMale = saju.gender !== '여';
   const dayBranchKo = BRANCHES[saju.pillars.day.branchIdx].ko;
-  const monthLine = `이번 달(${flow.monthGanji})은 네 일간 기준 ${flow.monthTenGod}의 달이야. ${FLOW_LINE[flow.monthGroup][pick([0, 1])]}`;
+  const monthLine = `이번 달은 '${GROUP_WORD[flow.monthGroup]}' 흐름이 도는 달이야. ${FLOW_LINE[flow.monthGroup][pick([0, 1])]}`;
 
   if (questionId === 'health') {
     const { most, missing, weak } = ohangSummary(saju);
@@ -1449,7 +1563,7 @@ export function buildReport(saju, questionId, opts = {}) {
 
     const sections = [
       {
-        heading: `네 몸의 그릇 : ${dm.ko}${ELEMENT_HANJA[dm.el]} · ${saju.pillars.day.ko}일주`,
+        heading: '타고난 몸의 결',
         paragraphs: [f.paragraphs[0], master.health],
       },
       {
@@ -1464,7 +1578,7 @@ export function buildReport(saju, questionId, opts = {}) {
         paragraphs: [bodyLine, excessLine, yongsin.length ? `보완 오행은 ${yongsin.map((e) => ELEMENT_HANJA[e]).join('·')}이야. ${yongsin.map((e) => ELEMENT_HABIT[e]).slice(0, 1).join(' ')}` : ''],
       },
       {
-        heading: `지금 ${d.ganji} 대운이 몸에 하는 말`,
+        heading: `지금 '${d.ganji}' 흐름이 몸에 하는 말`,
         paragraphs: [daeunSummary(d), daeunTxt.health, DAEUN_DIRECTION[saju.daeun ? saju.daeun.direction : '순행']],
       },
       {
@@ -1493,7 +1607,7 @@ export function buildReport(saju, questionId, opts = {}) {
     return {
       id: questionId,
       title: QUESTION_BY_ID[questionId].title,
-      kicker: `${saju.gender || '여'} · 일간 ${dm.ko}${ELEMENT_HANJA[dm.el]} · ${saju.pillars.day.ko}일주 · ${saju.strength.label} · ${d.ganji} 대운`,
+      kicker: `${saju.gender || '여'} · '${f.ilju[0]}' 기질 · ${saju.strength.label} · '${d.ganji}' 흐름`,
       oneLiner: pick(oneLinerPick),
       sections,
       actions: [
@@ -1516,21 +1630,21 @@ export function buildReport(saju, questionId, opts = {}) {
     const moneyDays = flowingDays(saju, today, ['재성'], 4);
     const daeunMoney =
       d.group === '재성'
-        ? `이 대운은 재성이 직접 들어온 10년이야(${d.startAge}~${d.endAge}세). 벌이가 살아나는 대신 관리가 느슨하면 새는 돈도 커져.`
+        ? `이 10년은 돈이 직접 들어오는 시기야(${d.startAge}~${d.endAge}세). 벌이가 살아나는 대신 관리가 느슨하면 새는 돈도 커져.`
         : d.group === '식상'
-          ? `이 대운은 식상이 흐르는 10년이야(${d.startAge}~${d.endAge}세). 돈은 네가 만든 것을 통해 들어와. 만들어서 내놓는 만큼 통장이 바뀌어.`
+          ? `이 10년은 '만들어 내놓는' 흐름이야(${d.startAge}~${d.endAge}세). 돈은 네가 만든 것을 통해 들어와. 만들어서 내놓는 만큼 통장이 바뀌어.`
           : d.group === '관성'
-            ? `이 대운은 관성이 흐르는 10년이야(${d.startAge}~${d.endAge}세). 돈이 책임·직책을 통해서 들어오고, 그만큼 고정지출도 붙어.`
+            ? `이 10년은 '책임과 평가'가 흐르는 시기야(${d.startAge}~${d.endAge}세). 돈이 책임·직책을 통해서 들어오고, 그만큼 고정지출도 붙어.`
             : d.group === '인성'
-              ? `이 대운은 인성이 흐르는 10년이야(${d.startAge}~${d.endAge}세). 큰 수입보다 자산을 만드는 시기라, 공부·장비·건강에 쓴 돈이 남아.`
-              : `이 대운은 비겁이 흐르는 10년이야(${d.startAge}~${d.endAge}세). 돈이 사람을 통해 오가니, 같이 벌고 같이 쓰는 셈이 분명해야 해.`;
+              ? `이 10년은 '배우고 채우는' 흐름이야(${d.startAge}~${d.endAge}세). 큰 수입보다 자산을 만드는 시기라, 공부·장비·건강에 쓴 돈이 남아.`
+              : `이 10년은 '내 힘을 쓰는' 흐름이야(${d.startAge}~${d.endAge}세). 돈이 사람을 통해 오가니, 같이 벌고 같이 쓰는 셈이 분명해야 해.`;
 
     const sections = [
       { heading: '네 사주의 돈 그릇', paragraphs: [pattern, jaePositionLine(saju), master.money] },
       { heading: '사주에서 눈에 띄는 것', paragraphs: f.paragraphs.slice(1, 5) },
       {
-        heading: `지금 ${d.ganji} 대운의 돈`,
-        paragraphs: [daeunSummary(d), daeunMoney, `대운 천간 ${josa(d.ganji[0], '은', '는')} 네 일간 기준 ${d.stemGod}, 지지는 ${josa(d.ganji[1], '은', '는')} ${d.branchGod} 자리야. 이번 10년은 ${d.group} 기운이 바탕에 깔린 셈이야.`],
+        heading: `지금 '${d.ganji}' 흐름의 돈`,
+        paragraphs: [daeunSummary(d), daeunMoney, `이 10년의 위 글자 '${d.ganji[0]}'은 ${tenGodPlain(d.stemGod)}, 아래 글자 '${d.ganji[1]}'은 ${tenGodPlain(d.branchGod)} 결이야. 그래서 이번 10년은 '${GROUP_WORD[d.group]}' 흐름이 바탕에 깔린 셈이야.`],
       },
       {
         heading: '이번 달 돈의 흐름',
@@ -1546,8 +1660,8 @@ export function buildReport(saju, questionId, opts = {}) {
       {
         heading: '돈이 붙는 날',
         paragraphs: [
-          `이번 달 남은 날 중 재성(돈) 기운이 오는 날은 ${daysPhrase(moneyDays)}이야. 큰 결정·청구·협상은 이 날들로 몰아.`,
-          `들어오는 돈은 ${elementTone(dm.el)} 들어와 쌓여. 지금 대운이 ${d.group}이니 ${d.group === '재성' ? '벌이의 문이 열린 시기' : '버는 것보다 관리가 남는 시기'}로 봐.`,
+          `이번 달 남은 날 중 돈 기운이 오는 날은 ${daysPhrase(moneyDays)}이야. 큰 결정·청구·협상은 이 날들로 몰아.`,
+          `들어오는 돈은 ${elementTone(dm.el)} 들어와 쌓여. 지금 10년 흐름이 '${GROUP_WORD[d.group]}'이니 ${d.group === '재성' ? '벌이의 문이 열린 시기' : '버는 것보다 관리가 남는 시기'}로 봐.`,
         ],
       },
     ];
@@ -1555,7 +1669,7 @@ export function buildReport(saju, questionId, opts = {}) {
     return {
       id: questionId,
       title: QUESTION_BY_ID[questionId].title,
-      kicker: `${saju.gender || '여'} · ${d.ganji} 대운 · 이번 달 ${flow.monthGanji}(${flow.monthTenGod}) · 재성 ${jaeCount}개`,
+      kicker: `${saju.gender || '여'} · '${d.ganji}' 흐름 · 이번 달 ${flow.monthGanji} · 돈 기운 ${jaeCount}개`,
       oneLiner: pick([
         `${d.ganji} 대운 ${daeunTxt.title} · 이번 달은 ${flow.monthTenGod}의 달 — 버는 것보다 새는 걸 막는 쪽이 남는 달이야.`,
         `재성 ${jaeCount}개 · ${daeunTxt.title} — 이번 달 돈은 ${d.group === '식상' ? '네가 만든 것을 통해' : '생활 가까이에서'} 들어와.`,
@@ -1590,14 +1704,14 @@ export function buildReport(saju, questionId, opts = {}) {
     const hasYeokma = saju.sinsal.some((s) => s.name === '역마살');
     const daeunCareer =
       d.group === '관성'
-        ? `이 10년은 관성 대운(${d.startAge}~${d.endAge}세)이라 평가·시험·승진의 문이 열려 있어. 지금 버티는 게 다음 자리를 만들어.`
+        ? `이 10년은 '책임과 평가'의 흐름(${d.startAge}~${d.endAge}세)이라 평가·시험·승진의 문이 열려 있어. 지금 버티는 게 다음 자리를 만들어.`
         : d.group === '식상'
-          ? `이 10년은 식상 대운(${d.startAge}~${d.endAge}세)이라 내 결과물로 평가받아. 조용히 있으면 아무 일도 안 생기고, 내놓는 만큼 이름이 붙어.`
+          ? `이 10년은 '만들어 내놓는' 흐름(${d.startAge}~${d.endAge}세)이라 내 결과물로 평가받아. 조용히 있으면 아무 일도 안 생기고, 내놓는 만큼 이름이 붙어.`
           : d.group === '재성'
-            ? `이 10년은 재성 대운(${d.startAge}~${d.endAge}세)이라 조건·연봉·계약이 실제로 오가는 시기야. 감정이 아니라 숫자로 판단해.`
+            ? `이 10년은 '돈과 현실'의 흐름(${d.startAge}~${d.endAge}세)이라 조건·연봉·계약이 실제로 오가는 시기야. 감정이 아니라 숫자로 판단해.`
             : d.group === '인성'
-              ? `이 10년은 인성 대운(${d.startAge}~${d.endAge}세)이라 배우고 채우는 시기야. 자격증·공부·이직 준비를 지금 시작하면 3년 뒤에 결과가 와.`
-              : `이 10년은 비겁 대운(${d.startAge}~${d.endAge}세)이라 경쟁과 판 나누기가 일어나. 내 편을 만들어두는 게 곧 커리어야.`;
+              ? `이 10년은 '배우고 채우는' 흐름(${d.startAge}~${d.endAge}세)이라 배우고 채우는 시기야. 자격증·공부·이직 준비를 지금 시작하면 3년 뒤에 결과가 와.`
+              : `이 10년은 '내 힘을 쓰는' 흐름(${d.startAge}~${d.endAge}세)이라 경쟁과 판 나누기가 일어나. 내 편을 만들어두는 게 곧 커리어야.`;
 
     const sections = [
       { heading: '사주에서 눈에 띄는 것', paragraphs: f.paragraphs.slice(1, 5) },
@@ -1606,7 +1720,7 @@ export function buildReport(saju, questionId, opts = {}) {
         paragraphs: [CAREER_BODY[group][pick([0, 1])], monthLine, seunSummary(saju, flow)],
       },
       {
-        heading: `10년 대운이 정한 방향 : ${d.ganji}(${d.stemGod})`,
+        heading: '이 10년이 정한 방향',
         paragraphs: [daeunSummary(d), daeunCareer, DAEUN_DIRECTION[saju.daeun ? saju.daeun.direction : '순행']],
       },
       {
@@ -1625,7 +1739,7 @@ export function buildReport(saju, questionId, opts = {}) {
       {
         heading: '이직이라면',
         paragraphs: [
-          `${hasYeokma ? '역마가 있는 사주라 움직이는 게 오히려 운을 열어.' : '역마가 없어서 큰 이동은 신중하게 판단해야 해. 대신 한 번 옮기면 오래 가.'} 관성 ${gwan}개, 식상 ${sik}개, 인성 ${in_}개 구조에 지금 대운은 ${d.group}이야.`,
+          `${hasYeokma ? '역마가 있는 사주라 움직이는 게 오히려 운을 열어.' : '역마가 없어서 큰 이동은 신중하게 판단해야 해. 대신 한 번 옮기면 오래 가.'} 책임 ${gwan}개, 재주 ${sik}개, 배움 ${in_}개 구조에 지금 10년 흐름은 '${GROUP_WORD[d.group]}'이야.`,
           `이번 달 남은 날 중 움직이기 좋은 날(관성·식상)은 ${daysPhrase(moveDays)}이야. 지원·면접·발표는 이 날들로 잡아.`,
         ],
       },
@@ -1634,9 +1748,9 @@ export function buildReport(saju, questionId, opts = {}) {
     return {
       id: questionId,
       title: QUESTION_BY_ID[questionId].title,
-      kicker: `${saju.gender || '여'} · ${struct} · ${d.ganji} 대운(${d.stemGod}) · 관성 ${gwan} · 식상 ${sik} · 인성 ${in_}`,
+      kicker: `${saju.gender || '여'} · ${struct} · '${d.ganji}' 흐름 · 책임 ${gwan} · 재주 ${sik} · 배움 ${in_}`,
       oneLiner: movNow
-        ? `${d.ganji} 대운의 ${d.group} 흐름 + 이번 달 ${flow.monthTenGod} — 지금 움직여도 되는 달이야. 미루면 다음 창은 석 달 뒤야.`
+        ? `'${d.ganji}' 흐름의 ${GROUP_WORD[d.group]} + 이번 달 흐름 — 지금 움직여도 되는 달이야. 미루면 다음 창은 석 달 뒤야.`
         : `${d.ganji} 대운은 ${daeunTxt.title} — 지금은 버티는 달이야. 이번 달에 던지면 준비가 부족한 채로 나가게 돼.`,
       sections,
       actions: [
@@ -1743,6 +1857,7 @@ export function buildReport(saju, questionId, opts = {}) {
     const dayBranchKo = BRANCHES[saju.pillars.day.branchIdx].ko;
     const hasDohwa = f.sinsal.includes('도화살');
     const spouseGroup = isMale ? '재성' : '관성';
+    const spouseName = isMale ? '돈 기운' : '책임 기운';
     const spouseCount = isMale
       ? (saju.tenGodCounts['정재'] || 0) + (saju.tenGodCounts['편재'] || 0)
       : (saju.tenGodCounts['정관'] || 0) + (saju.tenGodCounts['편관'] || 0);
@@ -1756,7 +1871,7 @@ export function buildReport(saju, questionId, opts = {}) {
 
     const sections = [
       {
-        heading: `인연의 그릇 : ${saju.pillars.day.ko}일주`,
+        heading: '타고난 인연의 결',
         paragraphs: [f.paragraphs[0], master.romance],
       },
       {
@@ -1796,10 +1911,10 @@ export function buildReport(saju, questionId, opts = {}) {
       {
         heading: '인연이 붙는 날',
         paragraphs: [
-          `이번 달 남은 날 중 ${spouseGroup}(배우자성) 기운이 오는 날은 ${daysPhrase(meetDays)}이야. 소개받기·약속 잡기·먼저 연락하기는 이 날들로 몰아.`,
+          `이번 달 남은 날 중 ${spouseName}이 오는 날은 ${daysPhrase(meetDays)}이야. 소개받기·약속 잡기·먼저 연락하기는 이 날들로 몰아.`,
           spouseCount === 0
-            ? `네 사주엔 ${spouseGroup}이 하나도 없어. 이건 인연이 없다는 뜻이 아니라, 인연이 일·공부·사람 소개를 타고 들어온다는 뜻이야. 그래서 새로운 자리와 모임을 일부러 만들어야 문이 열려.`
-            : `사주에 ${spouseGroup}이 ${spouseCount}개 있고, 그 자리가 ${spousePos.join('·')}에 앉아 있어. 인연이 ${near ? '생활 가까이에서' : '바깥 활동에서'} 들어오는 구조라, ${near ? '익숙한 동선 안에서 다시 만나는 사람을' : '나가서 만나는 자리의 사람을'} 눈여겨봐.`,
+            ? `네 사주엔 ${spouseName}이 하나도 없어. 이건 인연이 없다는 뜻이 아니라, 인연이 일·공부·사람 소개를 타고 들어온다는 뜻이야. 그래서 새로운 자리와 모임을 일부러 만들어야 문이 열려.`
+            : `사주에 ${spouseName}이 ${spouseCount}개 있고, 그 자리가 ${spousePos.join('·')}에 앉아 있어. 인연이 ${near ? '생활 가까이에서' : '바깥 활동에서'} 들어오는 구조라, ${near ? '익숙한 동선 안에서 다시 만나는 사람을' : '나가서 만나는 자리의 사람을'} 눈여겨봐.`,
         ],
       },
     ];
@@ -1807,9 +1922,9 @@ export function buildReport(saju, questionId, opts = {}) {
     return {
       id: questionId,
       title: QUESTION_BY_ID[questionId].title,
-      kicker: `${saju.gender || '여'} · ${saju.pillars.day.ko}일주 · 배우자궁 ${dayBranchKo} · ${spouseGroup} ${spouseCount}개 · ${d.ganji} 대운`,
+      kicker: `${saju.gender || '여'} · '${f.ilju[0]}' 기질 · 인연 자리 ${dayBranchKo} · ${spouseGroup === '재성' ? '돈 기운' : '책임 기운'} ${spouseCount}개 · '${d.ganji}' 흐름`,
       oneLiner: pick([
-        `${d.ganji} 대운의 ${d.group} 흐름 · 올해는 ${flow.yearTenGod}의 해 — ${openMonths.length ? `${openMonths[0].label}에 인연이 실제로 움직여` : '지금은 내 생활을 정리할 때'}야.`,
+        `'${d.ganji}' 흐름의 ${GROUP_WORD[d.group]} · 올해는 ${GROUP_WORD[flow.yearGroup]} 흐름의 해 — ${openMonths.length ? `${openMonths[0].label}에 인연이 실제로 움직여` : '지금은 내 생활을 정리할 때'}야.`,
         `끌리는 사람은 ${ELEMENT_HANJA[spouseEl]}(${spouseEl}) 기운 · 이번 달은 ${flow.monthTenGod}의 달 — ${flow.monthGroup === '인성' ? '연락보다 정리에 집중하는 쪽이 나아' : '먼저 말을 꺼내는 쪽이 이겨'}.`,
         `배우자궁 ${dayBranchKo} · 올해 인연은 ${flow.yearGroup === '관성' || flow.yearGroup === '재성' ? '현실적인 만남에서' : '내가 움직일 때'} 열리는 해야.`,
       ]),
@@ -1837,24 +1952,24 @@ export function buildReport(saju, questionId, opts = {}) {
     const second = plan.halves.second;
     const g1 = dominantGroup(first);
     const g2 = dominantGroup(second);
-    const monthList = (list) => list.map((m) => `${m.month}월 ${m.ganji}(${m.tenGod})`).join(' · ');
+    const monthList = (list) => list.map((m) => `${m.month}월 ${m.ganji}(${tenGodPlain(m.tenGod)})`).join(' · ');
     const NEG = /충|원진|넘치는|겹쳐|굳어/;
     const posNotes = (m) => m.notes.filter((n) => !NEG.test(n));
     const negNotes = (m) => m.notes.filter((n) => NEG.test(n));
     const relText = seun.relation === '육합'
-      ? `지지 ${josa(seun.branch, '이', '가')} 네 배우자궁과 육합이라, 사람 사이 일이 이 해에 자연스럽게 풀려.`
+      ? `아래 글자 ${josa(seun.branch, '이', '가')} 인연 자리와 찰떡궁합이라, 사람 사이 일이 이 해에 자연스럽게 풀려.`
       : seun.relation === '충'
-        ? `지지 ${josa(seun.branch, '이', '가')} 네 배우자궁과 충이라, 관계에서 결정이 흔들리는 일이 한 번은 생겨. 감정이 올라온 날엔 결론을 미뤄.`
+        ? `아래 글자 ${josa(seun.branch, '이', '가')} 인연 자리와 부딪히는 해라, 관계에서 결정이 흔들리는 일이 한 번은 생겨. 감정이 올라온 날엔 결론을 미뤄.`
         : seun.relation === '원진'
-          ? `지지 ${josa(seun.branch, '이', '가')} 네 배우자궁과 원진이라, 이유 없이 서운해지는 순간이 생겨. 그 감정을 쌓아두면 안 돼.`
-          : `지지 ${seun.branch}은 네 배우자궁과 크게 부딪히지 않아서, 관계는 급하게 만들기보다 생활 리듬을 맞추는 쪽이 이겨.`;
+          ? `아래 글자 ${josa(seun.branch, '이', '가')} 인연 자리와 서운해지는 자리라, 이유 없이 서운해지는 순간이 생겨. 그 감정을 쌓아두면 안 돼.`
+          : `아래 글자 ${seun.branch}은 인연 자리와 크게 부딪히지 않아서, 관계는 급하게 만들기보다 생활 리듬을 맞추는 쪽이 이겨.`;
 
     const sections = [
       {
         heading: `${plan.year} ${seun.ganji}년이 오는 자리`,
         paragraphs: [
           `${plan.year}년은 ${seun.ganji}(${seun.hanja})년이야. 입춘인 ${ip.y}년 ${ip.m}월 ${ip.d}일부터 2028년 입춘 전까지가 2027년 기운이고, 그 전 1월은 아직 2026년 병오년 기운이 남아 있어.`,
-          `네 일간 ${dm.ko}${ELEMENT_HANJA[dm.el]} 기준으로 천간 ${seun.stem}${seun.stemHan}은 ${seun.tenGod}, 지지 ${seun.branch}${seun.branchHan}은 ${seun.branchGod} 자리야. ${FLOW_YEAR[seun.group]}`,
+          `올해의 위 글자 '${seun.stem}'은 ${tenGodPlain(seun.tenGod)}, 아래 글자 '${seun.branch}'은 ${tenGodPlain(seun.branchGod)} 결이야. ${FLOW_YEAR[seun.group]}`,
           relText,
         ],
       },
@@ -1899,7 +2014,7 @@ export function buildReport(saju, questionId, opts = {}) {
     return {
       id: questionId,
       title: QUESTION_BY_ID[questionId].title,
-      kicker: `${plan.year} ${seun.ganji}(${plan.hanja}) · ${seun.tenGod}의 해 · 상반기 ${g1} · 하반기 ${g2}`,
+      kicker: `${plan.year}년 · '${GROUP_WORD[seun.group]}' 흐름의 해 · 상반기 ${GROUP_WORD[g1]} · 하반기 ${GROUP_WORD[g2]}`,
       oneLiner: pick([
         `${plan.year} ${seun.ganji}년은 ${seun.tenGod}의 해야. ${plan.caution.map((m) => `${m.month}월`).join('·')}만 조심하면 ${plan.good.map((m) => `${m.month}월`).join('·')}에 판이 열려.`,
         `상반기 ${g1} · 하반기 ${g2} — ${seun.ganji}년은 ${g1 === g2 ? '한 방향으로 흐르는 해' : '벌이고 정리하는 해'}야.`,
@@ -1947,7 +2062,7 @@ export function buildReport(saju, questionId, opts = {}) {
       {
         heading: '날을 잡을 때',
         paragraphs: [
-          `택일은 날짜 하나를 고르는 일이 아니라, 그 날에 뭘 시작할지 정하는 일이야. ${plan.basis.dayMaster} 일간에 ${plan.basis.dayBranch}일지인 네 사주는 ${saju.strength.label}이라 ${saju.strength.supportPct >= 45 ? '한 번에 크게 벌이는 것보다 작게 시작해 키우는 쪽' : '작게 시작해 남에게 도움을 청하는 쪽'}이 맞아.`,
+          `택일은 날짜 하나를 고르는 일이 아니라, 그 날에 뭘 시작할지 정하는 일이야. '${plan.basis.dayMaster}' 기운에 '${plan.basis.dayBranch}' 아래 글자를 가진 네 사주는 ${saju.strength.label}이라 ${saju.strength.supportPct >= 45 ? '한 번에 크게 벌이는 것보다 작게 시작해 키우는 쪽' : '작게 시작해 남에게 도움을 청하는 쪽'}이 맞아.`,
           `${iljuCaution(saju, 'career')} 그래서 날을 잡았으면 그 날 안에 첫 단계 하나만 끝내. 나머지는 다음 순위 날로 이어가면 돼.`,
         ],
       },
@@ -1956,7 +2071,7 @@ export function buildReport(saju, questionId, opts = {}) {
     return {
       id: questionId,
       title: QUESTION_BY_ID[questionId].title,
-      kicker: `${plan.from.replace(/-/g, '.')}~${plan.to.replace(/-/g, '.')} · 일지 ${plan.basis.dayBranch} · 보완 ${yongText}`,
+      kicker: `${plan.from.replace(/-/g, '.')}~${plan.to.replace(/-/g, '.')} · 아래 글자 ${plan.basis.dayBranch} · 채우면 좋은 기운 ${yongText}`,
       oneLiner: pick([
         `${plan.days[0].label} ${plan.days[0].ganji}일이 가장 세. ${plan.avoid[0] ? `${plan.avoid[0].label}은 피해.` : ''}`,
         `길일은 ${plan.days.map((x) => x.label).join(', ')} — 셋 중 일정이 맞는 날로 잡으면 돼.`,
@@ -1978,6 +2093,7 @@ export function buildReport(saju, questionId, opts = {}) {
     const palace = spousePalace(saju);
     const dayBranchKo = BRANCHES[saju.pillars.day.branchIdx].ko;
     const spouseGroup = isMale ? '재성' : '관성';
+    const spouseName = isMale ? '돈 기운' : '책임 기운';
     const months = contactMonths(saju, today, isMale, 6);
     const signal = months.filter((m) => m.signal);
     const days = [];
@@ -2011,14 +2127,14 @@ export function buildReport(saju, questionId, opts = {}) {
       {
         heading: '연락이 오는 달',
         paragraphs: [
-          `앞으로 6개월 중 일지와 합이 되거나 ${spouseGroup}이 오는 달은 ${signal.length ? signal.map((m) => `${m.label}(${m.ganji} · ${m.tenGod})`).join(', ') : '없어'}. ${signal.length ? '이 달들에 상대 쪽에서 물건·용무·안부로 닿을 일이 생겨. 먼저 연락할 거면 이 달이 훨씬 자연스러워.' : '이 6개월은 흐름이 조용해. 억지로 연락하기보다 내 생활을 정리하는 쪽에 쓰고, 그 다음을 봐.'}`,
+          `앞으로 6개월 중 아래 글자와 잘 맞거나 ${spouseName}이 오는 달은 ${signal.length ? signal.map((m) => `${m.label}(${m.ganji} · ${m.tenGod})`).join(', ') : '없어'}. ${signal.length ? '이 달들에 상대 쪽에서 물건·용무·안부로 닿을 일이 생겨. 먼저 연락할 거면 이 달이 훨씬 자연스러워.' : '이 6개월은 흐름이 조용해. 억지로 연락하기보다 내 생활을 정리하는 쪽에 쓰고, 그 다음을 봐.'}`,
           REUNION_MONTH[flow.monthGroup],
         ],
       },
       {
         heading: '재회 타이밍',
         paragraphs: [
-          `2027년은 ${seun27.ganji}(${seun27.hanja})년이고, 네 일간 기준 ${seun27.tenGod}의 해야. ${REUNION_YEAR[seun27.group]}`,
+          `2027년은 '${GROUP_WORD[seun27.group]}' 흐름의 해야. ${REUNION_YEAR[seun27.group]}`,
           `2027년 안에서 다시 이어지는 쪽은 ${plan27.good.map((m) => `${m.month}월 ${m.ganji}`).join(', ')}이야. ${plan27.caution.map((m) => `${m.month}월`).join('·')}은 감정이 올라오기 쉬운 달이라, 그 달에 결론을 내면 같은 자리로 돌아가.`,
         ],
       },
@@ -2072,13 +2188,13 @@ export function shareText(saju, questionId, report) {
   const q = QUESTION_BY_ID[questionId];
   const p = saju.pillars;
   const chars = `${p.year.ko} ${p.month.ko} ${p.day.ko}${p.hour ? ' ' + p.hour.ko : ''}`;
-  const ilju = ILJU[p.day.ko] ? ILJU[p.day.ko][0] : '';
+  const dm = dayMasterPlain(saju);
   const d = currentDaeun(saju, kstTodayString());
   return [
-    `🔮 궁금하면 500원`,
+    '🔮 궁금하면 500원',
     `${q.emoji} ${q.title}`,
-    `${chars} · 일간 ${saju.dayMaster.ko}${ELEMENT_HANJA[saju.dayMaster.el]} · ${p.day.ko}일주(${ilju})`,
-    d ? `지금 ${d.ganji} 대운(${d.startAge}~${d.endAge}세)` : '',
+    `${chars} · '${dm.keyword}' 기질`,
+    d ? `지금 '${d.ganji}' 흐름(${d.startAge}~${d.endAge}세)` : '',
     report && report.oneLiner ? `"${report.oneLiner}"` : '',
   ]
     .filter(Boolean)
@@ -2094,7 +2210,7 @@ export function freeTeaser(saju) {
     ...dl,
     daeun: d,
     elementNote: missing.length
-      ? `${missing.map((e) => ELEMENT_HANJA[e]).join('·')} 기운이 비어 있어. 오늘은 그 기운을 채우는 쪽(색·장소·사람)이 도움이 돼.`
-      : `${ELEMENT_HANJA[most]} 기운이 강한 사주야. 오늘은 그 힘을 밖으로 쓰면 운이 붙어.`,
+      ? `${missing.map((e) => elementLong(e)).join(' · ')} 기운이 비어 있어. 오늘은 그 기운을 채우는 쪽(색·장소·사람)이 도움이 돼.`
+      : `${elementLong(most)} 기운이 강한 사주야. 오늘은 그 힘을 밖으로 쓰면 운이 붙어.`,
   };
 }

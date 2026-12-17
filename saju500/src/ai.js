@@ -403,6 +403,7 @@ export function normalizeClientReport(obj) {
   const out = {
     kicker: text(obj.kicker, 120),
     oneLiner: text(obj.oneLiner, 200),
+    keywords: Array.isArray(obj.keywords) ? obj.keywords.map((k) => text(k, 24)).filter(Boolean).slice(0, 3) : [],
     sections: [],
     actions: Array.isArray(obj.actions) ? obj.actions.map((a) => text(a, 240)).filter(Boolean).slice(0, 5) : [],
     caution: text(obj.caution, 400),
