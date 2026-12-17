@@ -594,7 +594,7 @@ function expertDetailsHtml(saju) {
     .join(' · ');
   return `<details class="expert">
     <summary>
-      <span>만세력 원국 자세히 보기<span class="sub">8글자 · 십성 · 10년 대운 · 계산 기준</span></span>
+      <span>만세력 원국 자세히 보기<span class="sub">전문가용 · 8글자 · 기운의 종류 · 10년 흐름 · 계산 기준</span></span>
       <span class="chev">▼</span>
     </summary>
     <div class="expert-body">
