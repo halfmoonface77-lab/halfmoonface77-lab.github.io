@@ -1776,21 +1776,22 @@ function renderShareCard() {
   const bars = Object.entries(s.percents);
   ctx.fillStyle = 'rgba(30,41,59,0.5)';
   ctx.font = font(24, 600);
-  ctx.fillText('오행 분포', 80, 672);
+  ctx.fillText('내 안의 다섯 기운', 80, 672);
   bars.forEach(([el, pct], i) => {
     const rowY = 694 + i * 52;
+    const info = ELEMENT_INFO[el];
     ctx.fillStyle = '#334155';
-    ctx.font = font(24, 500);
-    ctx.fillText(`${ELEMENT_INFO[el] ? ELEMENT_INFO[el].emoji + ' ' + ELEMENT_INFO[el].name : el}`, 80, rowY + 24);
+    ctx.font = font(24, 600);
+    ctx.fillText(info ? `${info.emoji} ${info.name}` : el, 80, rowY + 24);
     ctx.fillStyle = 'rgba(30,41,59,0.08)';
-    roundRect(ctx, 128, rowY + 6, 700, 18, 9);
+    roundRect(ctx, 240, rowY + 6, 590, 18, 9);
     ctx.fill();
     ctx.fillStyle = colors[el];
-    roundRect(ctx, 128, rowY + 6, Math.max(20, (700 * Math.max(4, pct)) / 100), 18, 9);
+    roundRect(ctx, 240, rowY + 6, Math.max(18, (590 * Math.max(4, pct)) / 100), 18, 9);
     ctx.fill();
     ctx.fillStyle = 'rgba(30,41,59,0.5)';
     ctx.font = font(22, 500);
-    ctx.fillText(`${pct}%`, 850, rowY + 24);
+    ctx.fillText(`${pct}%`, 852, rowY + 24);
   });
 
   // 오늘의 핵심 한 줄
