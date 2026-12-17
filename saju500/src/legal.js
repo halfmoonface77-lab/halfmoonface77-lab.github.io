@@ -6,14 +6,17 @@
  */
 
 export const BUSINESS = {
+  /** 서비스 이름 (화면·약관 문구에 쓰는 이름) */
   name: '궁금하면 500원',
+  /** 사업자 상호 (간이과세자 사업자등록증상 상호) */
+  businessName: '칼리퀘스트',
   owner: '노진우',
-  /** 간이과세자 사업자등록번호 — 등록 후 '123-45-67890' 형태로 채운다 */
-  regNo: '',
-  /** 통신판매업 신고번호 — 신고 후 '2026-서울○○-0000' 형태로 채운다 */
+  /** 간이과세자 사업자등록번호 */
+  regNo: '333-27-02166',
+  /** 통신판매업 신고번호 — 신고 완료 후 '2026-서울○○-0000' 형태로 채운다 */
   mailOrderNo: '',
-  /** 사업장 주소 — 등록 후 채운다 */
-  address: '',
+  /** 사업장 주소 */
+  address: '경기도 부천시 원미구 상일로94번길 21, 3층 301호(상동)',
   /** 고객 문의 */
   email: 'halfmoonface7777@gmail.com',
   /** 환불·문의 처리 기간 */
@@ -27,12 +30,15 @@ export const BUSINESS = {
 };
 
 const TODO = '등록 후 반영 예정';
+/** 아직 발급 전인 항목의 표기 */
+const PENDING_MAIL_ORDER = '신고 진행 중 (발급 후 반영 예정)';
 
 export const BUSINESS_ROWS = () => [
-  ['상호', BUSINESS.name],
+  ['상호', BUSINESS.businessName],
+  ['서비스명', `${BUSINESS.name} · 사주 한 잔`],
   ['대표자', BUSINESS.owner],
   ['사업자등록번호', BUSINESS.regNo || TODO],
-  ['통신판매업신고번호', BUSINESS.mailOrderNo || TODO],
+  ['통신판매업신고번호', BUSINESS.mailOrderNo || PENDING_MAIL_ORDER],
   ['사업장 주소', BUSINESS.address || TODO],
   ['고객문의', BUSINESS.email],
 ];

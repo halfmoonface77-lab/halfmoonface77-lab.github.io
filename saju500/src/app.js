@@ -1614,7 +1614,7 @@ function openLegal(kind) {
         <div class="doc-head">
           <div>
             <h3>${esc(doc.title)}</h3>
-            <p class="tiny" style="margin-top:4px">시행일 ${esc(doc.updated)} · ${esc(BUSINESS.name)}</p>
+            <p class="tiny" style="margin-top:4px">시행일 ${esc(doc.updated)} · 상호 ${esc(BUSINESS.businessName)} · ${esc(BUSINESS.name)}</p>
           </div>
           <button type="button" class="btn btn-ghost btn-small" data-modal-close>닫기</button>
         </div>
