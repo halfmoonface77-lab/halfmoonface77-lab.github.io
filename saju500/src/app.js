@@ -1863,15 +1863,52 @@ async function copyText(text, message) {
   try {
     await navigator.clipboard.writeText(text);
     toast(message || '복사했어요');
+    return;
   } catch {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    ta.remove();
-    toast(message || '복사했어요');
+    /* 아래에서 옛 방식으로 한 번 더 시도한다 */
   }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  ta.remove();
+  if (ok) {
+    toast(message || '복사했어요');
+    return;
+  }
+  // 클립보드를 아예 못 쓰는 화면(미니앱)에서는 긴 글자를 직접 고를 수 있게 보여준다
+  openCopySheet(text);
+}
+
+/** 복사가 막힌 화면용 — 글자를 길게 눌러 직접 복사할 수 있는 시트 */
+function openCopySheet(text) {
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" data-modal="backdrop">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="복사할 글">
+        <h3>이 글을 길게 눌러 복사해 주세요</h3>
+        <p class="sub">이 화면에서는 복사 버튼이 막혀 있어요. 아래 글을 길게 눌러 전체 선택한 뒤 복사하면 돼요.</p>
+        <textarea readonly rows="6" style="width:100%;margin-top:14px;padding:14px;border-radius:14px;border:1.5px solid #ece7de;background:#fdfbf7;font:inherit;font-size:15px;line-height:1.7;color:#1e293b">${esc(text)}</textarea>
+        <div class="btn-row">
+          <button class="btn btn-primary" data-modal-close>닫기</button>
+        </div>
+      </div>
+    </div>`;
+  const area = modalRoot.querySelector('textarea');
+  area.focus();
+  area.select();
+  modalRoot.querySelector('[data-modal-close]').addEventListener('click', closeModal);
+  modalRoot.querySelector('[data-modal="backdrop"]').addEventListener('click', (e) => {
+    if (e.target.dataset.modal === 'backdrop') closeModal();
+  });
 }
 
 boot();
