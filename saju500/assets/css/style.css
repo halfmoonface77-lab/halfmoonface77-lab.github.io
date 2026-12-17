@@ -2056,15 +2056,24 @@ details.expert > summary .sub {
   line-height: 1.85;
 }
 
-.site-footer .biz div {
+/* 라벨 열은 가장 긴 라벨(통신판매업신고번호)에 맞춰 자동으로 넓어진다.
+   행마다 따로 grid를 잡으면 열 폭이 제각각이 되므로, .biz 자체를 grid로 두고
+   각 행은 display:contents로 풀어 라벨·값을 같은 두 열에 정렬한다. */
+.site-footer .biz {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 0 8px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 0;
   align-items: baseline;
+}
+
+.site-footer .biz div {
+  display: contents;
 }
 
 .site-footer .biz span {
   color: var(--ink-dim);
+  white-space: nowrap;
 }
 
 .site-footer .legal-links {
