@@ -19,7 +19,7 @@ import {
   ganzhiAt,
   currentDaeun,
 } from './saju-engine.js';
-import { TEN_GOD_PLAIN, dayMasterPlain, elementLong } from './plain.js';
+import { TEN_GOD_PLAIN, dayMasterPlain, elementLong, flowPlain } from './plain.js';
 
 export const PRICE = 500;
 
@@ -462,7 +462,7 @@ const ILJU = {
   기유: ['가을 밭의 흙', '감각이 정갈하고 기준이 높아. 디테일과 마감에서 강점이 나오는데, 스스로에게 너무 엄격해 쉬는 법을 잊어.'],
   기해: ['물을 머금은 흙', '생각이 깊고 사람을 넓게 품어. 다만 남의 감정까지 다 받아 담아서 정작 내 물길을 놓치는 일이 생겨.'],
 
-  경자: ['물 위에 세운 칼', '판단이 빠르고 말이 시원한 사주야. 흐름을 읽는 감각이 좋아 결정적인 순간에 정확히 베는데, 차갑다는 말을 들어.'],
+  경자: ['물결 위의 칼', '판단이 빠르고 말이 시원한 사주야. 흐름을 읽는 감각이 좋아 결정적인 순간에 정확히 베는데, 차갑다는 말을 들어.'],
   경인: ['숲을 베는 칼', '결단과 추진력이 최강인 사주야. 낡은 걸 정리하고 새로 세우는 자리에서 두각을 나타내는데, 사람에게도 칼같이 굴면 관계가 남지 않아.'],
   경진: ['봄 흙을 가르는 칼', '머리가 빠르고 재주가 많아 여러 일을 동시에 처리해. 다만 시작이 많아 마무리가 흩어지니, 손에서 놓는 규칙이 필요해.'],
   경오: ['불에 벼린 칼', '기세가 세고 승부욕이 강한 사주야. 힘든 일을 견디는 힘이 있어 조직에서 빨리 인정받는데, 감정이 앞서면 칼이 사람에게 향해.'],
@@ -2236,15 +2236,323 @@ export function shareText(saju, questionId, report) {
 }
 
 /** 무료 공개용 "오늘의 핵심 한 줄" — 오늘 일진 + 지금 대운 */
-export function freeTeaser(saju) {
-  const dl = dailyLine(saju);
+export function freeTeaser(saju, today = kstTodayString()) {
+  const dl = dailyLine(saju, today);
   const { most, missing } = ohangSummary(saju);
-  const d = currentDaeun(saju, kstTodayString());
+  const d = currentDaeun(saju, today);
   return {
     ...dl,
     daeun: d,
     elementNote: missing.length
       ? `${missing.map((e) => elementLong(e)).join(' · ')} 기운이 비어 있어. 오늘은 그 기운을 채우는 쪽(색·장소·사람)이 도움이 돼.`
       : `${elementLong(most)} 기운이 강한 사주야. 오늘은 그 힘을 밖으로 쓰면 운이 붙어.`,
+  };
+}
+
+/* ───────────────────────── 무료 풀이 v5 — 묵직한 기본 풀이 ───────────────────────── */
+
+/** 일간(10천간)별 강점 한 줄 — 무료 '성격' 섹션에 쓴다 */
+const DAY_MASTER_STRONG = {
+  갑: '강점은 한번 정한 방향을 끝까지 밀고 가는 추진력이야. 앞에서 끌고 갈 자리라면 사람들이 따라와.',
+  을: '강점은 어디에 붙어도 끝까지 자라는 질긴 생존력이야. 사람 사이를 이어주고 굳은 분위기를 풀어주는 데 능해.',
+  병: '강점은 사람을 밝히는 힘이야. 앞에 나서서 말하고 설득하는 자리에서 성과가 터져.',
+  정: '강점은 깊이와 완성도야. 한 분야를 조용히 파고들어 대체 불가능한 사람이 돼.',
+  무: '강점은 흔들리지 않는 중심이야. 팀이 흔들릴 때 자리를 지키는 사람이 바로 너야.',
+  기: '강점은 사람을 키우고 판을 정리하는 힘이야. 네가 지나간 자리에는 늘 뭔가 남아.',
+  경: '강점은 빠른 결단과 분명한 선이야. 남들이 망설이는 순간에 정확히 자르는 힘이 있어.',
+  신: '강점은 예민한 감각과 높은 완성도야. 작은 차이를 알아채 결과물의 품격을 올려.',
+  임: '강점은 흐름을 읽는 넓은 품이야. 어디로 물길을 내야 할지 본능적으로 알아.',
+  계: '강점은 조용히 스며들어 결과로 남기는 힘이야. 눈에 덜 띄어도 시간이 지나면 사람들이 알아봐.',
+};
+
+/** 오행별 '채워 주면 좋은 기운' 실천 팁 — 색·장소·습관·사람 */
+const ELEMENT_FILL_TIPS = {
+  목: {
+    color: '초록·연두 계열 옷이나 소품',
+    place: '공원·숲·화분 놓인 창가',
+    habit: '아침 산책 15분, 새 일은 3일 안에 작게라도 시작하기',
+    people: '새로 배우는 사람, 나를 키워주는 사람',
+  },
+  화: {
+    color: '빨강·주황·분홍 계열',
+    place: '햇빛 드는 창가, 사람이 오가는 밝은 카페',
+    habit: '햇빛 쬐기, 좋아하는 것과 서운한 것 한 번씩 말로 꺼내기',
+    people: '에너지가 밝고 먼저 웃어주는 사람',
+  },
+  토: {
+    color: '노랑·베이지·흙색 계열',
+    place: '정리된 책상과 집, 산이나 흙길',
+    habit: '끼니 시간 고정하기, 하루 5분 정리하기',
+    people: '차분하고 든든하게 받아주는 사람',
+  },
+  금: {
+    color: '흰색·회색·은색 계열',
+    place: '정리된 서재, 깔끔한 카페',
+    habit: '한 달에 하나 버리기·끊기, 자기 전 책상 비우기',
+    people: '말이 분명하고 선을 지켜주는 사람',
+  },
+  수: {
+    color: '검정·파랑·남색 계열',
+    place: '조용한 방, 밤 산책길·강이나 바다',
+    habit: '물 자주 마시기, 잠자는 시간 지키기, 자기 전 10분 멍 때리기',
+    people: '생각이 깊고 조용히 들어주는 사람',
+  },
+};
+
+/** 가장 센 기운을 잘 쓰는 법 */
+const ELEMENT_USE_TIPS = {
+  목: '시작하는 힘이 가장 세. 새 일을 벌일 때 앞장서면 잘 풀리지만, 벌인 걸 다 끝내려 하면 지쳐. 하나를 골라 끝까지 뻗어 봐.',
+  화: '드러내고 데우는 힘이 가장 세. 사람 앞에 서고 표현할 때 운이 붙어. 대신 열이 오르면 급히 식으니, 쉬는 시간을 미리 잡아둬.',
+  토: '담아내고 버티는 힘이 가장 세. 사람을 받아주고 판을 정리할 때 일이 풀려. 대신 변화 앞에서 굳지 않게 작은 변화를 일부러 만들어.',
+  금: '끊고 정리하는 힘이 가장 세. 결정하고 마무리할 때 일이 잘 풀려. 대신 사람에게까지 칼같이 굴면 서늘해지니 말끝을 부드럽게.',
+  수: '흐름을 읽고 스며드는 힘이 가장 세. 생각하고 유연하게 받아들이는 자리에서 이겨. 대신 생각이 많아 결정이 늦어지니 마감을 스스로 정해.',
+};
+
+/** 타고난 자리(일지)로 보는 사람·인연 스타일 — 명리 용어 없이 */
+const DAY_SEAT_FREE = {
+  자: '타고난 자리에 물 기운이 있어서 감정이 깊고 혼자만의 시간이 꼭 필요해. 같이 있어도 각자의 방이 있는 관계가 오래 가.',
+  축: '타고난 자리에 흙 기운이 있어 느리지만 단단해. 말보다 행동으로 챙기는 사람에게 마음이 열리고, 급하게 재촉하는 사람은 싫어.',
+  인: '타고난 자리에 나무 기운이 있어 먼저 움직이는 사람에게 끌려. 내가 방향을 정하고 상대가 따라오는 그림이 편해.',
+  묘: '타고난 자리에 나무 기운이 있어 부드럽고 눈치가 빨라. 상대 기분을 먼저 읽고 맞춰주다 보니, 쌓이면 서운해지기 쉬워.',
+  진: '타고난 자리에 흙 기운이 있어 변화가 많고 재주가 좋아. 심심한 사람보다 새로운 걸 같이 해보는 사람에게 오래 끌려.',
+  사: '타고난 자리에 불 기운이 있어 열정이 앞서고 직진해. 마음이 정해지면 확실하게 밀어붙이는데, 상대가 우유부단하면 답답해해.',
+  오: '타고난 자리에 불 기운이 있어 화려하고 표현이 확실해. 좋아하면 티가 확 나서 상대가 먼저 알아채는 경우가 많아, 식는 것도 빠르고.',
+  미: '타고난 자리에 흙 기운이 있어 정이 많고 챙김이 세세해. 챙기는 게 당연해지면 서운해지니, 마음을 말로 해두는 게 좋아.',
+  신: '타고난 자리에 쇠 기운이 있어 재치와 결단이 있어. 말이 통하고 상황을 정리해주는 사람에게 끌리고, 답답한 사람은 오래 못 견뎌.',
+  유: '타고난 자리에 쇠 기운이 있어 정갈하고 기준이 높아. 세심하게 봐주는지 아닌지를 아주 잘 알아채고, 그걸로 마음을 정해.',
+  술: '타고난 자리에 흙 기운이 있어 의리와 책임을 중요하게 여겨. 약속을 지키는 사람에게 마음이 열리고, 말 바꾸는 사람은 바로 지워.',
+  해: '타고난 자리에 물 기운이 있어 넉넉하고 배려가 깊어. 나를 이해해주고 감싸주는 사람에게 약한데, 그 기대가 크면 상대가 부담을 느껴.',
+};
+
+/** 가장 큰 기운 묶음이 일·재물·관계에 하는 말 (평생 성향 — 이번 달·타이밍은 유료 질문 몫) */
+const FREE_GROUP_WORK = {
+  비겁: '일은 혼자 밀고 나갈 때보다 내 편과 힘을 합칠 때 커져. 내 이름을 걸고 시작하는 자리에서 강하고, 남 밑에 오래 있으면 답답해져.',
+  인성: '배우고 자격을 쌓는 쪽에서 강해. 서류·시험·공부로 실력을 증명할 때 길이 열리고, 한번 자리를 잡으면 오래 가.',
+  식상: '만들어서 보여주는 만큼 평가받는 사람이야. 말·글·콘텐츠·손재주처럼 내가 내놓은 결과물이 곧 무기가 돼.',
+  재성: '돈과 현실을 직접 다루는 자리에서 감각이 살아나. 숫자로 판단하고 조건을 협상하는 일에 강해.',
+  관성: '책임을 맡고 자리를 지키는 일이 잘 맞아. 조직·자격·평가 안에서 신뢰를 얻고, 버티면 자리가 올라가.',
+};
+
+const FREE_GROUP_MONEY = {
+  비겁: '돈은 사람을 통해 오가. 같이 벌면 커져도 셈이 흐려지면 내가 더 내는 쪽이 되니, 금액과 역할은 말로 정리해 둬.',
+  인성: '큰 수입보다 새는 데를 막는 쪽이 강해. 공부·건강·장비에 쓴 돈이 나중에 자산으로 남아.',
+  식상: '내가 만든 것으로 돈이 들어와. 준비만 하고 있으면 지나가니, 결과물을 꺼내놓는 게 곧 벌이야.',
+  재성: '들어오는 문이 열려 있지만 나가는 문도 같이 열려. 쓸 돈과 모을 돈을 통장을 나눠 관리하면 이득이 남아.',
+  관성: '돈이 책임을 통해서 움직여. 일이 늘고 들어오는 만큼 지출도 업무·관계 쪽에서 따라 나가.',
+};
+
+const FREE_GROUP_SHADOW = {
+  비겁: '사람과 셈이 섞이면 마음이 상하기 쉬워. 돈과 역할은 처음에 말로 정해 두면 오래 가.',
+  인성: '준비만 하다 시작을 늦추기 쉬워. 70%만 알아도 일단 꺼내보면 된다.',
+  식상: '말이 앞서서 윗사람이나 가까운 사람과 부딪히기 쉬워. 한 문장 줄여서 말해.',
+  재성: '돈과 일에 마음을 다 쓰다 몸과 관계가 뒤로 밀리기 쉬워. 쉬는 시간을 먼저 잡아둬.',
+  관성: '책임을 다 떠안고 "내가 버티면 된다"고 혼자 서기 쉬워. 나눠 맡기면 오히려 자리가 커져.',
+};
+
+const FREE_GROUP_REL = {
+  비겁: '인간관계에서는 친구처럼 편하고 동등한 사이일 때 제일 편해. 누가 나를 위에서 관리하려 들면 확 물러나.',
+  인성: '나를 이해해주고 감싸주는 사람에게 마음이 열려. 대신 그 기대가 크면 상대가 부담을 느낄 수 있어.',
+  식상: '말이 통하고 같이 뭔가 만들어가는 사람에게 약해. 예쁜 말보다 함께 해보는 사람이 오래 남아.',
+  재성: '생활력 있고 현실 감각 있는 사람에게 끌려. 낭만보다 "이 사람과 살면 안정되겠다"는 감각이 기준이야.',
+  관성: '반듯하고 책임감 있는 사람에게 끌리고, 관계에서도 예의와 선을 중요하게 여겨. 무례한 사람은 마음에서 바로 지워.',
+};
+
+/** 별(신살)을 쉬운 말로 */
+const SINSAL_PLAIN = {
+  도화살: { label: '사람을 끄는 별', text: '사람을 끄는 힘이 자연스러워. 굳이 애쓰지 않아도 눈에 띄고, 사람을 편하게 만드는 게 네 매력이야.' },
+  역마살: { label: '이동의 별', text: '한자리에 오래 머무는 게 오히려 답답해. 여행·이사·자리 이동이 운을 열어줘.' },
+  화개살: { label: '혼자만의 별', text: '혼자 파고드는 힘이 깊어. 예술·공부 같은 분야에서 힘이 나고, 시끄러운 자리에서는 빨리 지쳐.' },
+  천을귀인: { label: '귀인의 별', text: '결정적인 순간에 도와주는 사람이 나타나. 이 별이 네 사주에서 제일 큰 복이야.' },
+};
+
+/** 사주 안 자리 사이의 관계 — 쉬운 말 (명리 용어 없이) */
+const REL_PLAIN = {
+  육합: { name: '잘 맞물리는 자리', text: '사람 사이가 막힐 때 이 자리가 풀어주는 역할을 해.' },
+  충: { name: '부딪히는 자리', text: '마음이 급하게 바뀌는 지점이 바로 여기야. 결정을 미루는 게 안전해.' },
+  원진: { name: '서운함이 올라오는 자리', text: '이유 없이 서운해지는 감정이 이 자리에서 올라와. 쌓아두면 안 돼.' },
+};
+
+/** 10년 흐름이 나아가는 방향 — 쉬운 말 */
+const FREE_FLOW_DIR = {
+  순행: '흐름이 앞으로 나아가는 구조야. 기회가 오면 먼저 잡는 쪽이 유리해.',
+  역행: '한 번 돌아보고 움직이는 구조야. 남보다 늦게 시작해도 오래 가는 게 이 사주의 힘이야.',
+};
+
+/** 2027 정미년 초입 맛보기 — 한 해 기운 (월별·타이밍은 유료 신년운세 몫) */
+const FREE_2027 = {
+  비겁: '내 힘으로 밀어붙이고 내 편을 모으는 해야. 경쟁이 붙는 자리에서 오히려 힘이 나.',
+  인성: '배우고 채우는 해야. 지금 채운 공부·자격·준비가 다음에 결과로 돌아와.',
+  식상: '내가 만든 것과 말이 밖으로 나가는 해야. 표현하고 보여줄수록 이름이 붙어.',
+  재성: '돈과 현실이 실제로 움직이는 해야. 벌이가 살아나는 만큼 새는 곳도 같이 커져.',
+  관성: '책임과 평가가 무거워지는 해야. 버티는 사람이 자리를 올려.',
+};
+
+const FREE_2027_REL = {
+  육합: '게다가 2027년은 네 타고난 자리와 잘 맞물리는 해라, 사람 사이가 부드럽게 풀리고 가까워지기 좋아.',
+  충: '다만 2027년은 네 타고난 자리와 부딪히는 기운이 들어와, 생활 리듬이 크게 바뀔 수 있어. 큰 결정은 서두르지 마.',
+  원진: '다만 2027년은 네 타고난 자리에 서운함이 올라오기 쉬운 해야. 감정은 쌓아두지 말고 그때그때 말해.',
+  반합: '게다가 2027년은 네 타고난 자리와 슬슬 합이 되는 해라, 새로운 인연이나 기회가 슬그머니 들어와.',
+  '': '2027년은 네 타고난 자리와 크게 부딪히지 않아서, 흐름을 내 속도대로 쓸 수 있어.',
+};
+
+/** 오늘 조심할 기운 — 오늘 일진의 십성별 한 줄 */
+const DAY_CAUTION = {
+  비견: '남과 속도를 맞추려다 내 리듬을 잃기 쉬워. 내 페이스를 먼저 지켜.',
+  겁재: '지갑이 열리기 쉬운 날이야. 큰 지출은 하루 미뤄두면 좋아.',
+  식신: '말이 많아지고 먹고 즐기는 쪽으로 흐르기 쉬워. 과식만 조심해.',
+  상관: '말이 날카로워지기 쉬워. 한 문장만 줄여서 말해.',
+  편재: '돈이 왔다 갔다 하기 쉬워. 충동 결제를 조심해.',
+  정재: '작은 돈이 새기 쉬운 날이야. 영수증 한 번만 더 챙겨봐.',
+  편관: '압박과 긴장이 오기 쉬워. 화가 올라오면 한 박자 쉬어.',
+  정관: '규칙과 책임이 무겁게 느껴지기 쉬워. 무리한 약속은 피해.',
+  편인: '생각이 꼬리에 꼬리를 물기 쉬워. 혼자만의 시간으로 끊어줘.',
+  정인: '기대가 커져 실망하기 쉬워. 고마운 것부터 세어보면 풀려.',
+};
+
+/**
+ * 무료 화면용 알찬 기본 풀이 (v5).
+ *  · 타고난 기질(2~4문단)과 주의할 점
+ *  · 성격(강점·가장 큰 기운·별) / 일과 재물 / 사람과 인연
+ *  · 5가지 기운 실천 팁(색·장소·습관·사람)
+ *  · 지금 흐르는 10년 흐름 + 10년 띠 + 2027 정미년 초입 맛보기
+ *  · 오늘의 한 줄 + 오늘 조심할 기운
+ * 모든 문장은 명리 용어 없이 일상어로 쓴다. 같은 사주·날짜면 항상 같은 글이 나온다.
+ */
+export function freeGuide(saju, today = kstTodayString()) {
+  const dm = saju.dayMaster;
+  const master = DAY_MASTER[dm.ko] || DAY_MASTER.계;
+  const day = saju.pillars.day;
+  const ilju = ILJU[day.ko] || ['나만의 기질', '타고난 기운이 사람마다 달라.'];
+  const lv = (saju.strength && saju.strength.level) || '중화';
+  const season = (saju.seasonal && saju.seasonal.season) || '';
+  const { most, least, missing } = ohangSummary(saju);
+  const fill = (saju.strength && saju.strength.yongsin && saju.strength.yongsin[0]) || least;
+
+  const counts = saju.tenGodCounts || {};
+  const loudEntry = Object.entries(counts).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))[0];
+  const loud = loudEntry && loudEntry[1] > 0 ? loudEntry[0] : null;
+  const totals = {};
+  for (const [god, n] of Object.entries(counts)) {
+    const g = TEN_GOD_GROUP[god];
+    if (!g) continue;
+    totals[g] = (totals[g] || 0) + n;
+  }
+  const dominant =
+    Object.entries(totals).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))[0]?.[0] || '비겁';
+
+  const sinsalNames = [...new Set((saju.sinsal || []).map((x) => x.name))];
+  const badges = sinsalNames.map((n) => SINSAL_PLAIN[n] && SINSAL_PLAIN[n].label).filter(Boolean);
+
+  /* 타고난 내 기질 */
+  const trait = [];
+  trait.push(master.core);
+  trait.push(`기질을 한마디로 말하면 '${ilju[0]}'이야. ${ilju[1]}`);
+  trait.push(`${SEASON_TEXT[season] || ''} ${STRENGTH_TEXT[lv] || ''}`.trim());
+
+  /* 성격 — 강점·기운·별 */
+  const personality = [];
+  personality.push(DAY_MASTER_STRONG[dm.ko] || '');
+  if (loud && TEN_GOD_LOUD[loud]) personality.push(TEN_GOD_LOUD[loud]);
+  for (const n of sinsalNames.slice(0, 2)) {
+    if (SINSAL_PLAIN[n]) personality.push(SINSAL_PLAIN[n].text);
+  }
+  const rels = innerRelations(saju).filter((r) => REL_PLAIN[r.rel]);
+  if (rels.length) {
+    personality.push(
+      rels
+        .slice(0, 2)
+        .map((r) => `${r.a} ${josa(r.aKo, '과', '와')} ${r.b} ${josa(r.bKo, '이', '가')} ${REL_PLAIN[r.rel].name}라, ${REL_PLAIN[r.rel].text}`)
+        .join(' '),
+    );
+  } else {
+    personality.push('사주 안 자리들이 서로 크게 부딪히지 않아서, 판이 급하게 흔들리는 일은 적은 편이야. 대신 스스로 자극을 만들어야 움직여.');
+  }
+
+  /* 일과 재물 */
+  const workMoney = [
+    master.work,
+    master.money,
+    `기운의 쏠림으로 보면 — ${FREE_GROUP_WORK[dominant]}`,
+    FREE_GROUP_MONEY[dominant],
+  ];
+
+  /* 사람과 인연 */
+  const relationships = [
+    master.romance,
+    DAY_SEAT_FREE[day.branch.ko] || '',
+    FREE_GROUP_REL[dominant],
+  ].filter(Boolean);
+
+  /* 5가지 기운 실천 팁 */
+  const fillTip = ELEMENT_FILL_TIPS[fill] || ELEMENT_FILL_TIPS[토];
+  const elements = {
+    most,
+    fill,
+    fillLabel: elementLong(fill),
+    missing: missing.includes(fill),
+    useTip: ELEMENT_USE_TIPS[most] || '',
+    excess: (saju.counts[most] || 0) >= 4 ? ELEMENT_EXCESS[most] : '',
+    tip: fillTip,
+  };
+
+  /* 지금 흐르는 10년 흐름 */
+  const flow = flowPlain(saju, today);
+  const d = currentDaeun(saju, today);
+  const curActive = !!(d && !d.beforeStart);
+  const dan = (saju.daeun && saju.daeun.list) || [];
+  const curRow = curActive ? dan[d.index] || {} : {};
+  const curGroup = curRow.group || (d && d.group);
+  const flowParas = [];
+  if (flow) {
+    flowParas.push(flow.text);
+    if (curActive && curGroup && DAEUN_TEXT[curGroup]) {
+      flowParas.push(`${DAEUN_TEXT[curGroup].career} ${DAEUN_TEXT[curGroup].money}`);
+    }
+  }
+  if (saju.daeun && FREE_FLOW_DIR[saju.daeun.direction]) flowParas.push(FREE_FLOW_DIR[saju.daeun.direction]);
+  const band = dan.map((x) => ({
+    ganji: x.ganji,
+    han: x.han || '',
+    age: `${x.startAge}~${x.endAge}세`,
+    god: TEN_GOD_PLAIN[x.stemGod] || x.stemGod || '',
+    current: curActive && d && x.index === d.index,
+  }));
+
+  /* 2027 정미년 초입 맛보기 */
+  const anchor = sajuOfDate('2027-06-01');
+  const y2027TenGod = tenGodOf(saju.dayMaster.stemIdx, anchor.pillars.year.stemIdx);
+  const y2027Group = TEN_GOD_GROUP[y2027TenGod];
+  const y2027Rel = branchRelation(day.branch.ko, anchor.pillars.year.branch.ko) || '';
+  const year2027 = {
+    heading: '2027 정미년 초입 맛보기',
+    ganji: anchor.pillars.year.ko,
+    hanja: anchor.pillars.year.han,
+    paragraphs: [
+      `2027년(정미년)은 '${GROUP_WORD[y2027Group]}' 기운이 들어오는 해야. ${FREE_2027[y2027Group]}`,
+      FREE_2027_REL[y2027Rel] || FREE_2027_REL[''],
+      "월별로 어느 달이 좋고 어느 달을 조심할지는 '2027 정미년 신년운세'에서 달마다 짚어줄게.",
+    ],
+  };
+
+  /* 오늘의 한 줄 + 오늘 조심할 기운 */
+  const teaser = freeTeaser(saju, today);
+  const todayInfo = {
+    line: teaser.line,
+    elementNote: teaser.elementNote,
+    caution: DAY_CAUTION[teaser.tenGod] || '',
+  };
+
+  return {
+    trait,
+    traitCaution: master.shadow,
+    badges,
+    personality,
+    workMoney,
+    workCaution: FREE_GROUP_SHADOW[dominant],
+    relationships,
+    elements,
+    flow: flow ? { ganji: flow.ganji, before: !!flow.before, title: flow.title, paragraphs: flowParas, band } : null,
+    year2027,
+    today: todayInfo,
   };
 }

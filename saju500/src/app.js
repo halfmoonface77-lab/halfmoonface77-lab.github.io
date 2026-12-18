@@ -20,6 +20,7 @@ import {
   BUNDLE,
   PRICE,
   freeTeaser,
+  freeGuide,
   kstTodayString,
   compatibility,
   shareText,
@@ -47,6 +48,7 @@ import {
   keywordsFor,
   birthPlain,
   splitParagraph,
+  TEN_GOD_PLAIN,
 } from './plain.js';
 
 const appEl = document.getElementById('app');
@@ -557,18 +559,26 @@ function homeView() {
 
 /* ───────── 사주 풀이(무료) ───────── */
 
-function pillarsHtml(saju) {
+/**
+ * 사주 8글자(4주) 원국표.
+ *  plain: true — 무료 화면용. 십성 이름 대신 쉬운 말(TEN_GOD_PLAIN)을 쓰고, 나 칸은 '나'로 표시한다.
+ *  plain: false — 전문가용 접기 안. 십성 이름 그대로.
+ */
+function pillarsHtml(saju, { plain = false } = {}) {
   const order = [
     ['시', saju.pillars.hour],
     ['일', saju.pillars.day],
     ['월', saju.pillars.month],
     ['년', saju.pillars.year],
   ];
+  const say = (god) => (plain ? TEN_GOD_PLAIN[god] || god : god);
   const cells = order
     .filter(([, p]) => p)
     .map(([pos, p]) => {
-      const godStem = pos === '일' ? '일간' : saju.tenGodDetail.find((t) => t.label === `${pos}간`)?.tenGod || '';
-      const godBranch = saju.tenGodDetail.find((t) => t.label === `${pos}지`)?.tenGod || '';
+      const rawStem = pos === '일' ? '' : saju.tenGodDetail.find((t) => t.label === `${pos}간`)?.tenGod || '';
+      const rawBranch = saju.tenGodDetail.find((t) => t.label === `${pos}지`)?.tenGod || '';
+      const godStem = pos === '일' ? (plain ? '나' : '일간') : say(rawStem);
+      const godBranch = rawBranch ? say(rawBranch) : '';
       return `<div class="pillar bar-${elClass[p.stem.el]}">
         <div class="pos">${pos}주 · ${p.ko}</div>
         <div class="glyph">
@@ -585,6 +595,15 @@ function pillarsHtml(saju) {
     })
     .join('');
   return cells;
+}
+
+/** 긴 해설 문단을 모바일용 짧은 문단으로 쪼개 <p>로 그린다 */
+function guideParas(list) {
+  return (list || [])
+    .filter(Boolean)
+    .flatMap((t) => splitParagraph(t))
+    .map((t) => `<p>${mdLite(t)}</p>`)
+    .join('');
 }
 
 function ohangHtml(saju) {
@@ -643,7 +662,7 @@ function daeunHtml(saju) {
   </div>`;
 }
 
-/** 만세력 원국 전문가용 접기 */
+/** 만세력 원국 전문가용 접기 — 계산 기준·절입 시각·십성 개수·신강약 수치·전문가용 대운표만 담는다 */
 function expertDetailsHtml(saju) {
   const p = saju.pillars;
   const birth = saju.input;
@@ -653,13 +672,13 @@ function expertDetailsHtml(saju) {
     .join(' · ');
   return `<details class="expert">
     <summary>
-      <span>만세력 원국 자세히 보기<span class="sub">전문가용 · 8글자 · 기운의 종류 · 10년 흐름 · 계산 기준</span></span>
+      <span>만세력 계산 자세히 보기<span class="sub">전문가용 · 십성 개수 · 10년 흐름표 · 계산 기준</span></span>
       <span class="chev">▼</span>
     </summary>
     <div class="expert-body">
       <div class="block">
-        <h4>사주 ${p.hour ? '8글자(4주)' : '6글자(3주)'}${p.hour ? '' : ' · 태어난 시간 모름'}</h4>
-        <div class="pillars ${p.hour ? '' : 'three'}">${pillarsHtml(saju)}</div>
+        <h4>십성 개수 · 기운의 세기</h4>
+        <p>${godRows || '없음'}</p>
         <div class="chip-row">
           <span class="chip strong">일간 ${saju.dayMaster.ko}${ELEMENT_HANJA[saju.dayMaster.el]}</span>
           <span class="chip">${saju.gender}</span>
@@ -667,11 +686,7 @@ function expertDetailsHtml(saju) {
           <span class="chip">월령 ${saju.seasonal.monthBranch}(${saju.seasonal.monthBranchEl})</span>
           ${[...new Set(saju.sinsal.map((x) => x.name))].slice(0, 3).map((n) => `<span class="chip">${n}</span>`).join('')}
         </div>
-      </div>
-      <div class="block">
-        <h4>십성 개수</h4>
-        <p>${godRows || '없음'}</p>
-        <p style="margin-top:8px">보완 오행 ${saju.strength.yongsin.map((e) => ELEMENT_HANJA[e]).join('·')} · 신강약 ${saju.strength.label} ${Math.round(saju.strength.supportPct)}%</p>
+        <p style="margin-top:10px">보완 오행 ${saju.strength.yongsin.map((e) => ELEMENT_HANJA[e]).join('·')} · 신강약 ${saju.strength.label} ${Math.round(saju.strength.supportPct)}%</p>
       </div>
       ${daeunHtml(saju)}
       <div class="block">
@@ -694,11 +709,13 @@ function expertDetailsHtml(saju) {
 function chartView() {
   const s = state.saju;
   const teaser = freeTeaser(s);
+  const guide = freeGuide(s);
   const dm = dayMasterPlain(s);
-  const flow = flowPlain(s);
   const st = strengthPlain(s);
   const key = sajuKeyOf(s);
   const lockedCount = QUESTIONS.filter((q) => !hasUnlock(key, q.id)).length;
+  const p = s.pillars;
+  const el = guide.elements;
 
   const tile = (q) => {
     const unlocked = hasUnlock(key, q.id);
@@ -722,10 +739,33 @@ function chartView() {
       <span class="title-small">${esc(s.input.name || '나')}의 사주 · ${birthPlain(s)}</span>
     </div>
 
-    <div class="sum-card stagger">
+    <div class="card pillars-card stagger">
+      <div class="card-head">
+        <h2>내 사주 ${p.hour ? '8글자' : '6글자'}</h2>
+        <span class="hint">${p.hour ? '4주 원국표' : '3주 · 시간 모름'}</span>
+      </div>
+      <div class="pillars ${p.hour ? '' : 'three'}">${pillarsHtml(s, { plain: true })}</div>
+      <div class="pillar-legend">
+        <span class="el-mok">🌳 나무</span>
+        <span class="el-hwa">🔥 불</span>
+        <span class="el-to">⛰️ 흙</span>
+        <span class="el-geum">⚙️ 쇠</span>
+        <span class="el-su">💧 물</span>
+      </div>
+      <div class="chip-row">
+        <span class="chip strong">나 · ${esc(dm.keyword)}</span>
+        <span class="chip">${esc(s.gender)}</span>
+        <span class="chip">${esc(st.label)}</span>
+        ${guide.badges.map((b) => `<span class="chip">${esc(b)}</span>`).join('')}
+      </div>
+      <p class="tiny" style="margin-top:12px">왼쪽부터 시·일·월·년 순서야. '일' 칸의 윗글자가 바로 나야. 글자 색은 그 글자의 기운을 뜻해.${p.hour ? '' : ' 태어난 시간을 몰라 시주는 빼고 6글자로 봤어.'}</p>
+    </div>
+
+    <div class="sum-card stagger" style="margin-top:16px">
       <span class="kicker">타고난 내 기질</span>
       <h1 class="headline" style="margin-top:8px">${esc(dm.keyword)}</h1>
-      <p class="trait-text">${mdLite(dm.text)} ${mdLite(st.text)}</p>
+      <div class="trait-text guide">${guideParas(guide.trait)}</div>
+      ${guide.traitCaution ? `<div class="guide-caution"><b>주의할 점</b> ${mdLite(guide.traitCaution)}</div>` : ''}
       <div class="kw-tags">${keywordsFor(s).map((t) => `<span class="kw-tag">${esc(t)}</span>`).join('')}</div>
     </div>
 
@@ -736,6 +776,42 @@ function chartView() {
       </div>
       <div class="ohang">${ohangHtml(s)}</div>
       ${elementSummaryHtml(s)}
+      <div class="guide-tip-box">
+        <div class="guide-tip-title">${esc(el.fillLabel)} 채우는 실천 팁${el.missing ? ' · 아예 비어 있는 기운' : ''}</div>
+        <div class="guide-tip-grid">
+          <div class="guide-tip"><b>색 · 소품</b><span>${esc(el.tip.color)}</span></div>
+          <div class="guide-tip"><b>장소</b><span>${esc(el.tip.place)}</span></div>
+          <div class="guide-tip"><b>습관</b><span>${esc(el.tip.habit)}</span></div>
+          <div class="guide-tip"><b>사람</b><span>${esc(el.tip.people)}</span></div>
+        </div>
+        ${el.useTip ? `<p class="guide-tip-use"><b>가장 센 기운 쓰는 법</b> ${mdLite(el.useTip)}</p>` : ''}
+        ${el.excess ? `<p class="guide-tip-excess"><b>넘치는 기운</b> ${mdLite(el.excess)}</p>` : ''}
+      </div>
+    </div>
+
+    <div class="card free-card" style="margin-top:16px">
+      <div class="card-head">
+        <h2>성격 — 강점과 주의할 점</h2>
+        <span class="hint">타고난 성향</span>
+      </div>
+      <div class="guide">${guideParas(guide.personality)}</div>
+    </div>
+
+    <div class="card free-card" style="margin-top:16px">
+      <div class="card-head">
+        <h2>일과 재물 스타일</h2>
+        <span class="hint">일하는 방식 · 돈 쓰는 법</span>
+      </div>
+      <div class="guide">${guideParas(guide.workMoney)}</div>
+      ${guide.workCaution ? `<div class="guide-caution"><b>주의할 점</b> ${mdLite(guide.workCaution)}</div>` : ''}
+    </div>
+
+    <div class="card free-card" style="margin-top:16px">
+      <div class="card-head">
+        <h2>사람과 인연 스타일</h2>
+        <span class="hint">인간관계 · 연애 맛보기</span>
+      </div>
+      <div class="guide">${guideParas(guide.relationships)}</div>
     </div>
 
     <div class="flow-card" style="margin-top:16px">
@@ -744,12 +820,30 @@ function chartView() {
         <span class="hint">10년 단위</span>
       </div>
       ${
-        flow
+        guide.flow
           ? `<div class="flow-top">
-              <span class="flow-big">${esc(flow.ganji)}</span>
-              <span class="flow-age">${flow.before ? '아직 시작 전' : `${esc(flow.title.replace(`${flow.ganji} 흐름 · `, ''))}`}</span>
+              <span class="flow-big">${esc(guide.flow.ganji)}</span>
+              <span class="flow-age">${guide.flow.before ? '아직 시작 전' : esc(guide.flow.title.replace(`${guide.flow.ganji} 흐름 · `, ''))}</span>
             </div>
-            <p>${mdLite(flow.text)}</p>`
+            <div class="guide">${guideParas(guide.flow.paragraphs)}</div>
+            ${
+              guide.flow.band.length
+                ? `<div class="flow-sub">
+                    <h3>10년 흐름 한눈에 보기</h3>
+                    <div class="daeun-scroll">${guide.flow.band
+                      .map((x) => `<div class="daeun-item${x.current ? ' current' : ''}">
+                        <span class="gz">${esc(x.ganji)}</span>
+                        <span class="age">${esc(x.age)}</span>
+                        <span class="god">${esc(x.god)}</span>
+                      </div>`)
+                      .join('')}</div>
+                  </div>`
+                : ''
+            }
+            <div class="flow-sub">
+              <h3>${esc(guide.year2027.heading)} <small>${esc(guide.year2027.ganji)} ${esc(guide.year2027.hanja)}</small></h3>
+              <div class="guide">${guideParas(guide.year2027.paragraphs)}</div>
+            </div>`
           : '<p>흐름을 계산하지 못했어요.</p>'
       }
     </div>
@@ -758,6 +852,7 @@ function chartView() {
       <div class="ganji">오늘의 핵심 한 줄 · ${kstTodayString().replace(/-/g, '.')}</div>
       <p>\u201c${mdLite(teaser.line)}\u201d</p>
       <div class="note">${mdLite(teaser.elementNote)}</div>
+      ${guide.today.caution ? `<div class="note caution"><b>오늘 조심할 기운</b> ${mdLite(guide.today.caution)}</div>` : ''}
     </div>
 
     <div class="card" style="margin-top:16px">
@@ -780,7 +875,7 @@ function chartView() {
       <button class="btn btn-ghost btn-small" data-action="reset">처음부터</button>
     </div>
 
-    <p class="footer">무료로 보이는 건 여기까지. 궁금한 그 한 가지는 500원이야.</p>
+    <p class="footer">위까지가 무료 풀이야. 궁금한 그 한 가지는 500원이야.</p>
     ${legalFooter()}`;
 }
 

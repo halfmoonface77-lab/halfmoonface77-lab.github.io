@@ -1357,3 +1357,321 @@ export function shareText(saju, questionId, report) {
   const line = report && report.oneLiner ? report.oneLiner : freeTeaser(saju).line;
   return `Korean Saju — ${name}${name === 'My' ? '' : "'s"} Four Pillars · ${q.title || 'Reading'}\n"${line}"\nRead your free chart → https://halfmoonface77-lab.github.io/korean-saju/?ref=share`;
 }
+
+/* ───────────────────────── Free chart v5 — a richer free reading ───────────────────────── */
+
+/** One-line strength per Day Master (free 'Personality' section) */
+const DAY_STRONG = {
+  갑: 'Your strength is forward drive — once you set a direction you keep walking it, and people follow the one who does not waver.',
+  을: 'Your strength is resilience — you bend, recover and keep growing wherever you take root, and you make stiff situations flexible again.',
+  병: 'Your strength is warmth and visibility — presenting, selling, teaching and rallying a room come naturally to you.',
+  정: 'Your strength is depth and finish — you go quietly into one craft and end up irreplaceable.',
+  무: 'Your strength is a steady centre — when the ground shakes, you are the one people hold on to.',
+  기: 'Your strength is growing people and sorting the board — something always remains wherever you have passed.',
+  경: 'Your strength is clean, fast decisions — you cut at the exact moment others hesitate.',
+  신: 'Your strength is a fine eye and high craft — you notice the small difference that lifts the whole result.',
+  임: 'Your strength is reading the current — you sense where the water should run long before anyone else.',
+  계: 'Your strength is soaking in quietly and leaving the result behind — easy to miss, hard to forget.',
+};
+
+/** Practical tips for the element to add — colour, place, habit, people */
+const ELEMENT_FILL_TIPS = {
+  목: {
+    color: 'green and light-green clothes or accents',
+    place: 'parks, forests, a window with plants',
+    habit: 'a 15-minute morning walk; start something small within three days instead of waiting',
+    people: 'people you learn from — mentors who grow you',
+  },
+  화: {
+    color: 'red, orange and pink',
+    place: 'a sunny window, a bright café with people around',
+    habit: 'catch morning sunlight; say one thing you like and one thing you mind out loud',
+    people: 'bright, warm people who smile first',
+  },
+  토: {
+    color: 'yellow, beige and earth tones',
+    place: 'a tidy desk and home, hills or an earth path',
+    habit: 'fixed meal times; five minutes of tidying each day',
+    people: 'calm, steady people who hold space for you',
+  },
+  금: {
+    color: 'white, grey and silver',
+    place: 'a clear study, a clean café',
+    habit: 'finish or let go of one thing a month; clear the desk before bed',
+    people: 'clear-spoken people who respect the line',
+  },
+  수: {
+    color: 'black, blue and navy',
+    place: 'a quiet room, a night walk, a river or the sea',
+    habit: 'drink water often; keep a fixed bedtime; ten quiet minutes before sleep',
+    people: 'thoughtful, quiet listeners',
+  },
+};
+
+/** How to use your strongest element well */
+const ELEMENT_USE_TIPS = {
+  목: 'Starting energy is your strongest suit. Lead when something new begins — but do not try to finish everything you start. Pick one and let it grow.',
+  화: 'Expressing and warming is your strongest suit. You shine in front of people — just book your rest before the heat burns out.',
+  토: 'Holding and steadying is your strongest suit. You win when you hold people and sort the board — make one small change on purpose so change does not freeze you.',
+  금: 'Deciding and cutting is your strongest suit. You move things when you decide and finish — just keep the edge soft when you talk to people.',
+  수: 'Reading the current is your strongest suit. You win where you think and adapt — set your own deadline before thinking delays the decision.',
+};
+
+/** Relationship style by your Day branch (inner seat) — plain English */
+const DAY_SEAT_FREE = {
+  자: 'Your inner seat carries winter water — deep feeling, and plenty of time alone is not optional. A relationship with room for each person’s own space lasts.',
+  축: 'Your inner seat is frozen earth — slow but solid. You open to people who show care in actions, not words, and you dislike being rushed.',
+  인: 'Your inner seat is a spring forest — you are drawn to people who move first. You like setting the direction and having the other person walk with you.',
+  묘: 'Your inner seat is a spring meadow — soft and quick to read the room. You adjust to others’ moods first, so small hurts can pile up quietly.',
+  진: 'Your inner seat is a riverbank — changeable and full of talent. You stay interested longer in someone who tries new things with you.',
+  사: 'Your inner seat is a hearth fire — warm and direct. Once your heart is set you move forward; wishy-washy people frustrate you.',
+  오: 'Your inner seat is the midday sun — bright and expressive. When you like someone it shows at once, though the temperature can drop fast too.',
+  미: 'Your inner seat is a late-summer orchard — caring and attentive to detail. Say what you feel out loud before the caring feels taken for granted.',
+  신: 'Your inner seat is an autumn wind — witty and decisive. You are drawn to people who talk things through and tidy the situation; stuck people wear you out.',
+  유: 'Your inner seat is a polished mirror — precise and high-standard. You notice exactly how attentive someone is, and that decides your heart.',
+  술: 'Your inner seat is a dry ridge — loyal and principled. You open to people who keep their word and drop anyone who changes it.',
+  해: 'Your inner seat is a winter sea — generous and deep. You are soft on people who understand and shelter you, though big expectations can weigh on them.',
+};
+
+/** The loudest energy group — work, money, shadow and relationship lines (life-long tendencies; timing stays in the paid readings) */
+const FREE_GROUP_WORK = {
+  비겁: 'Work grows when you join forces rather than go alone. You are strongest launching something under your own name — staying low under someone else for too long feels tight.',
+  인성: 'You are strong at learning and credentials. Study, exams and certificates open the road, and once you are placed it lasts.',
+  식상: 'You are judged by what you put out. Words, writing, content or craft — what you show the world becomes your weapon.',
+  재성: 'You come alive when you handle money and real-world results directly. You are good at judging by numbers and negotiating terms.',
+  관성: 'Responsibility and holding a seat suit you. You earn trust inside systems, credentials and evaluations — hold on and your place rises.',
+};
+
+const FREE_GROUP_MONEY = {
+  비겁: 'Money moves through people. Earning together grows bigger, but when the accounting blurs you end up paying more — write down amounts and roles up front.',
+  인성: 'You are stronger at stopping leaks than chasing big income. Money spent on study, health and tools stays with you as an asset.',
+  식상: 'Money arrives through what you make. Preparing without showing only lets it pass by — putting your work out is the earning.',
+  재성: 'The door in is open — and the door out opens with it. Split spending and saving into separate buckets and the gain stays.',
+  관성: 'Money moves through responsibility. Work grows and income follows, while spending follows work and people.',
+};
+
+const FREE_GROUP_SHADOW = {
+  비겁: 'Money and friendship mixed together wounds you easily. Settle amounts and roles in words at the start.',
+  인성: 'You can wait too long, preparing to begin. Let it out at 70% and see what happens.',
+  식상: 'Words can run ahead and bump into elders or those close to you. Cut one sentence shorter.',
+  재성: 'You can pour everything into work and money while your body and relationships slide back. Put rest on the calendar first.',
+  관성: 'You tend to carry every duty and stand alone with “I can hold it”. Share the load and your seat grows larger.',
+};
+
+const FREE_GROUP_REL = {
+  비겁: 'In relationships you are most at ease as equals, the way friends are. If someone tries to manage you from above, you pull back fast.',
+  인성: 'Your heart opens to people who understand and shelter you — yet big expectations can start to weigh on them.',
+  식상: 'You are soft on people who talk things through and build something with you. Someone who does things together lasts longer than pretty words.',
+  재성: 'You are drawn to people with practical sense and real-life skills. Your measure is “would life feel steady with this person” more than romance.',
+  관성: 'You are drawn to upright, responsible people and value courtesy and lines in relationships. Rudeness gets erased from your heart at once.',
+};
+
+/** Star names in plain English */
+const SINSAL_PLAIN = {
+  도화살: { label: 'Charm star', text: 'People are drawn to you without effort — making others comfortable is your natural magnet.' },
+  역마살: { label: 'Travel star', text: 'Staying in one place too long feels tight. Travel, moving or a change of scene opens your luck.' },
+  화개살: { label: 'Solitude star', text: 'You dig deep on your own — art, study or craft gives you power, and loud crowds drain you fast.' },
+  천을귀인: { label: 'Guardian star', text: 'Someone shows up at the decisive moment to help. It is the quietest and biggest luck in your chart.' },
+  홍염살: { label: 'Magnetism star', text: 'Your mood draws people in — use that pull for your own life, not someone else’s.' },
+};
+
+/** Where your decade-long cycles are heading — plain English */
+const FREE_FLOW_DIR = {
+  forward: 'Your cycles move forward — when an opening comes, the one who takes it first has the edge.',
+  reverse: 'Your cycles turn back to look before they move — starting later than others still lasts longer. That is your strength.',
+};
+
+/** Ten-year cycle by energy group — plain English */
+const FREE_DECADE = {
+  비겁: {
+    title: 'A decade of pushing with your own strength and sharing the stage',
+    work: 'Competition gives you energy, and starting something in your own name suits this stretch.',
+    money: 'Money moves through people — earning together grows bigger, so keep the split written down.',
+  },
+  인성: {
+    title: 'A decade of learning, credentials and preparation',
+    work: 'The best stretch for study, qualifications and getting ready to move — what you fill now pays out in a few years.',
+    money: 'Less about big income, more about repair. Money spent on study, tools and health stays as an asset.',
+  },
+  식상: {
+    title: 'A decade where what you make and show earns name and income',
+    work: 'You are judged by output — the more you show your portfolio, voice and work, the bigger it grows.',
+    money: 'Income arrives through what you create. Prepare and it passes you by; show your work and it follows.',
+  },
+  재성: {
+    title: 'A decade where money and reality move directly',
+    work: 'A good stretch for negotiating salary, contracts and terms — judge by numbers and you lose less.',
+    money: 'The door in opens — and the door out opens with it. Managing the flow is the whole skill.',
+  },
+  관성: {
+    title: 'A decade where responsibility and evaluation grow heavy',
+    work: 'Doors of evaluation — exams, interviews, promotion — open. The one who holds on wins.',
+    money: 'Money moves through responsibility. Work grows and so does income, while spending follows work and people.',
+  },
+};
+
+/** Entering 2027 — the Fire Goat (Jeong-Mi) opening taste (month-by-month stays in the paid 2027 reading) */
+const FREE_2027 = {
+  비겁: 'a year of pushing with your own strength and gathering your people. Competition gives you energy.',
+  인성: 'a year of learning and replenishing. What you study, qualify for and prepare now returns later as results.',
+  식상: 'a year when what you make and say steps into the light. The more you show, the more your name attaches.',
+  재성: 'a year when money and real-world matters move directly. Earning wakes up — and so do the leaks.',
+  관성: 'a year when responsibility and evaluation grow heavier. Whoever holds steady rises.',
+};
+
+const FREE_2027_REL = {
+  육합: 'And 2027 clicks into your own seat — relationships soften and it is a good year to grow closer to someone.',
+  충: 'But 2027 clashes with your own seat, so your daily rhythm may shift sharply. Do not rush big decisions.',
+  원진: 'But 2027 stirs an old sore spot in your seat — say what you feel as it happens instead of storing it.',
+  반합: 'And 2027 half-meets your own seat — a new connection or opening slips in quietly.',
+  '': '2027 does not clash with your own seat, so you can ride the current at your own pace.',
+};
+
+/** What to watch today — one line per day-ten-god */
+const DAY_CAUTION = {
+  비견: 'You may lose your own rhythm trying to match someone else’s pace. Keep your pace first.',
+  겁재: 'The wallet opens easily today. Put big spending off for a day.',
+  식신: 'Talk flows and food calls — just watch for overeating.',
+  상관: 'Words sharpen easily today. Cut one sentence short before it leaves you.',
+  편재: 'Money comes and goes today. Watch the impulse checkout.',
+  정재: 'Small money leaks easily. Check one more receipt.',
+  편관: 'Pressure and tension may rise. When anger flares, take one beat.',
+  정관: 'Rules and duties feel heavy. Avoid over-committing today.',
+  편인: 'Thoughts circle back on themselves. Give yourself quiet time to break the loop.',
+  정인: 'Expectations may run high and disappoint. Count what you are grateful for first.',
+};
+
+/**
+ * Free chart v5 — a richer free reading in plain English.
+ *  · trait (2–3 paragraphs) + what to watch
+ *  · personality / work & money / relationships
+ *  · element to add practical tips (colour · place · habit · people)
+ *  · current 10-year flow + cycle band + entering-2027 opening taste
+ *  · today's one-liner + what to watch today
+ * Deterministic for the same chart and date.
+ */
+export function freeGuide(saju, today = todayString()) {
+  const dmKo = saju.dayMaster.ko;
+  const dm = DAY_MASTER[dmKo];
+  const seatKo = saju.pillars.day.branch.ko;
+  const seat = BRANCH_SEAT[seatKo];
+  const ilju = iljuInfo(saju.pillars.day.ko);
+  const st = strengthEn(saju.strength.level);
+  const seasonText = SEASON_TEXT[saju.seasonal.season] || '';
+  const { most, least, missing } = ohangSummary(saju);
+  const fill = (saju.strength && saju.strength.yongsin && saju.strength.yongsin[0]) || least;
+
+  const counts = saju.tenGodCounts || {};
+  const loudEntry = Object.entries(counts).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))[0];
+  const loudGod = loudEntry && loudEntry[1] > 0 ? loudEntry[0] : null;
+  const loudGroup = loudGod ? TEN_GOD_GROUP[loudGod] : null;
+  const totals = {};
+  for (const [god, n] of Object.entries(counts)) {
+    const g = TEN_GOD_GROUP[god];
+    if (!g) continue;
+    totals[g] = (totals[g] || 0) + n;
+  }
+  const dominant =
+    Object.entries(totals).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))[0]?.[0] || '비겁';
+
+  const sinsalNames = [...new Set((saju.sinsal || []).map((x) => x.name))];
+  const badges = sinsalNames.map((n) => SINSAL_PLAIN[n] && SINSAL_PLAIN[n].label).filter(Boolean);
+
+  /* Trait — 3 paragraphs */
+  const trait = [];
+  trait.push(dm.summary);
+  if (ilju) trait.push(`Your Day Pillar rests on ${seat.image}: ${seat.line} ${dm.talent}`);
+  trait.push(`${seasonText} — and your inner force reads as ${st.label.toLowerCase()}. ${st.text}`);
+
+  /* Personality — strength, loudest energy group, stars */
+  const personality = [];
+  personality.push(DAY_STRONG[dmKo] || dm.talent);
+  if (loudGroup && GROUP_LOUD[loudGroup]) personality.push(GROUP_LOUD[loudGroup]);
+  for (const n of sinsalNames.slice(0, 2)) {
+    if (SINSAL_PLAIN[n]) personality.push(SINSAL_PLAIN[n].text);
+  }
+
+  /* Work & money */
+  const workMoney = [
+    dm.work,
+    dm.money,
+    `Looking at where your energy gathers — ${FREE_GROUP_WORK[dominant]}`,
+    FREE_GROUP_MONEY[dominant],
+  ];
+
+  /* Relationships */
+  const relationships = [dm.love, DAY_SEAT_FREE[seatKo], FREE_GROUP_REL[dominant]].filter(Boolean);
+
+  /* Five elements practical tips */
+  const fillEn = ELEMENT_EN[fill];
+  const elements = {
+    most,
+    mostName: ELEMENT_EN[most].name,
+    fill,
+    fillName: fillEn.name,
+    fillLabel: `${fillEn.emoji} ${fillEn.name} (${fillEn.meaning})`,
+    missing: missing.includes(fill),
+    useTip: ELEMENT_USE_TIPS[most] || '',
+    excess: (saju.counts[most] || 0) >= 4 ? ELEMENT_EXCESS[most] : '',
+    tip: ELEMENT_FILL_TIPS[fill] || ELEMENT_FILL_TIPS.토,
+  };
+
+  /* Current 10-year flow + band */
+  const flow = flowPlain(saju, today);
+  const d = currentDaeun(saju, today);
+  const curActive = !!(d && !d.beforeStart);
+  const list = (saju.daeun && saju.daeun.list) || [];
+  const curRow = curActive ? list[d.index] || {} : {};
+  const curGroup = curRow.group || (d && d.group);
+  const flowParas = [];
+  if (flow) {
+    flowParas.push(flow.text);
+    if (curActive && curGroup && FREE_DECADE[curGroup]) {
+      flowParas.push(`${FREE_DECADE[curGroup].work} ${FREE_DECADE[curGroup].money}`);
+    }
+  }
+  const dirKey = saju.daeun && saju.daeun.direction;
+  if (dirKey && FREE_FLOW_DIR[dirKey]) flowParas.push(FREE_FLOW_DIR[dirKey]);
+  const band = list.map((x) => ({
+    ganji: ganjiRoman(x.ganji),
+    age: `${x.startAge}–${x.endAge}`,
+    god: tenGodEn(x.stemGod).name,
+    current: curActive && d && x.index === d.index,
+  }));
+
+  /* Entering 2027 — Fire Goat (Jeong-Mi) */
+  const anchor = sajuOfDate('2027-06-01');
+  const yTenGod = tenGodOf(saju.dayMaster.stemIdx, anchor.pillars.year.stemIdx);
+  const yGroup = TEN_GOD_GROUP[yTenGod];
+  const yRel = branchRelation(seatKo, anchor.pillars.year.branch.ko) || '';
+  const year2027 = {
+    heading: 'Entering 2027 — the Fire Goat (Jeong-Mi)',
+    paragraphs: [
+      `2027 is the ${ganjiEn(anchor.pillars.year.ko)} year, the Fire Goat — ${FREE_2027[yGroup]}`,
+      FREE_2027_REL[yRel] || FREE_2027_REL[''],
+      'Which months to lean into and which to handle with care is mapped month by month in “2027: Year of the Fire Goat”.',
+    ],
+  };
+
+  /* Today */
+  const teaser = freeTeaser(saju, today);
+  const todayInfo = {
+    line: teaser.line,
+    elementNote: teaser.elementNote,
+    caution: DAY_CAUTION[teaser.tenGod] || '',
+  };
+
+  return {
+    trait,
+    traitCaution: dm.shadow,
+    badges,
+    personality,
+    workMoney,
+    workCaution: FREE_GROUP_SHADOW[dominant],
+    relationships,
+    elements,
+    flow: flow ? { ganji: ganjiRoman(flow.ganji), full: ganjiEn(flow.ganji), before: !!flow.before, title: flow.title, paragraphs: flowParas, band } : null,
+    year2027,
+    today: todayInfo,
+  };
+}

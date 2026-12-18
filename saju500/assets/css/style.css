@@ -2335,3 +2335,173 @@ html.large-text .sticky-cta .btn {
   }
 }
 
+
+/* ───────── 무료 풀이 v5 — 묵직한 기본 풀이 ───────── */
+
+/* 8글자 원국표 바로 아래 오행 색 범례 */
+.pillar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.pillar-legend span {
+  font-size: calc(13.5px * var(--fs));
+  font-weight: 700;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 5px 11px;
+  background: var(--paper);
+  white-space: nowrap;
+}
+
+/* 무료 해설 문단 — 리포트와 같은 호흡, 카드 안에서는 조금 더 촘촘하게 */
+.guide p {
+  font-size: calc(16.5px * var(--fs));
+  line-height: 1.85;
+  color: #2b2927;
+  letter-spacing: -0.01em;
+}
+
+.guide p + p {
+  margin-top: 12px;
+}
+
+.sum-card .trait-text.guide {
+  margin-top: 12px;
+  font-size: calc(16.5px * var(--fs));
+  line-height: 1.85;
+  color: var(--ink-mid);
+}
+
+/* 주의할 점 상자 */
+.guide-caution {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: #fff4ef;
+  border: 1px solid #f6d5c9;
+  font-size: calc(15.5px * var(--fs));
+  line-height: 1.75;
+  color: #7a3b25;
+}
+
+.guide-caution b {
+  display: inline-block;
+  margin-right: 6px;
+  font-weight: 800;
+  color: #9a4225;
+}
+
+/* 5가지 기운 — 채워 주면 좋은 기운 실천 팁 */
+.guide-tip-box {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+}
+
+.guide-tip-title {
+  font-size: calc(16px * var(--fs));
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+  line-height: 1.5;
+}
+
+.guide-tip-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.guide-tip {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 11px 13px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  font-size: calc(15.5px * var(--fs));
+  line-height: 1.65;
+  color: var(--ink-mid);
+}
+
+.guide-tip b {
+  font-size: calc(13.5px * var(--fs));
+  font-weight: 800;
+  color: var(--gold-deep);
+  line-height: 1.9;
+  white-space: nowrap;
+}
+
+.guide-tip-use,
+.guide-tip-excess {
+  margin-top: 10px;
+  font-size: calc(15.5px * var(--fs));
+  line-height: 1.75;
+  color: var(--ink-mid);
+}
+
+.guide-tip-use b,
+.guide-tip-excess b {
+  display: block;
+  font-size: calc(13.5px * var(--fs));
+  font-weight: 800;
+  color: var(--gold-deep);
+  margin-bottom: 2px;
+}
+
+/* 지금 흐르는 운 — 10년 띠 + 2027 초입 맛보기 */
+.flow-card .guide p {
+  color: var(--ink-mid);
+}
+
+.flow-card .flow-sub {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+}
+
+.flow-card .flow-sub h3 {
+  font-size: calc(17px * var(--fs));
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.45;
+  margin-bottom: 8px;
+}
+
+.flow-card .flow-sub h3 small {
+  font-size: calc(13.5px * var(--fs));
+  font-weight: 700;
+  color: var(--indigo);
+  margin-left: 4px;
+}
+
+.flow-card .daeun-scroll {
+  margin-top: 4px;
+}
+
+/* 오늘 조심할 기운 */
+.today-line .note.caution {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(184, 134, 47, 0.4);
+  color: #7a3b25;
+}
+
+.today-line .note.caution b {
+  display: inline-block;
+  margin-right: 6px;
+  font-weight: 800;
+  color: #9a4225;
+}
+
+html.large-text .guide-tip {
+  grid-template-columns: 1fr;
+  row-gap: 2px;
+}

@@ -17,6 +17,7 @@ import {
   BUNDLE,
   PRICE,
   freeTeaser,
+  freeGuide,
   todayString,
   shareText,
   auspiciousPlan,
@@ -618,6 +619,14 @@ function homeView() {
 
 /* ───────── 무료 사주 결과 ───────── */
 
+/** 자유 풀이 문단 목록 → <p> 묶음 */
+function guideParas(list) {
+  return (list || [])
+    .filter(Boolean)
+    .map((t) => `<p>${mdLite(t)}</p>`)
+    .join('');
+}
+
 function pillarsHtml(saju) {
   const order = [
     ['Year', '년', saju.pillars.year],
@@ -703,19 +712,38 @@ function dayMasterSummary(saju) {
   return { keyword: info.keyword, summary: info.summary, stem: st };
 }
 
-function flowCardHtml(saju) {
-  const flow = flowPlain(saju, todayString());
-  if (!flow) return '';
+function flowCardHtml(saju, guide) {
+  if (!guide || !guide.flow) return '';
+  const f = guide.flow;
+  const band = f.band.length
+    ? `<div class="flow-sub">
+        <h3>10-year cycles at a glance</h3>
+        <div class="daeun-scroll">${f.band
+          .map(
+            (x) => `<div class="daeun-item${x.current ? ' current' : ''}">
+              <span class="gz">${esc(x.ganji)}</span>
+              <span class="age">${esc(x.age)}</span>
+              <span class="god">${esc(x.god)}</span>
+            </div>`,
+          )
+          .join('')}</div>
+      </div>`
+    : '';
   return `<div class="flow-card" style="margin-top:16px">
     <div class="card-head" style="margin-bottom:10px">
       <h2>Your current 10-year flow</h2>
       <span class="hint">10-year cycle</span>
     </div>
     <div class="flow-top">
-      <span class="flow-big">${esc(ganjiRoman(flow.ganji))}</span>
-      <span class="flow-age">${flow.before ? 'Not started yet' : esc(flow.title)}</span>
+      <span class="flow-big">${esc(f.ganji)}</span>
+      <span class="flow-age">${f.before ? 'Not started yet' : esc(f.title)}</span>
     </div>
-    <p>${mdLite(flow.text)}</p>
+    <div class="guide">${guideParas(f.paragraphs)}</div>
+    ${band}
+    <div class="flow-sub">
+      <h3>${esc(guide.year2027.heading)}</h3>
+      <div class="guide">${guideParas(guide.year2027.paragraphs)}</div>
+    </div>
   </div>`;
 }
 
@@ -751,18 +779,14 @@ function expertDetailsHtml(saju) {
     </summary>
     <div class="expert-body">
       <div class="block">
-        <h4>Four Pillars ${p.hour ? '(8 characters)' : '(6 characters · birth time unknown)'}</h4>
-        <div class="pillars">${pillarsHtml(saju)}</div>
+        <h4>Ten-god energies &amp; strength</h4>
         <div class="chip-row">
           <span class="chip strong">Day Master ${esc(ganjiEn(saju.dayMaster.ko))}</span>
           <span class="chip">${saju.gender === '남' ? 'Male' : 'Female'}</span>
           <span class="chip">${esc(strengthEn(saju.strength.level).label)}</span>
           <span class="chip">Season: ${esc(SEASON_EN[saju.seasonal.season] || saju.seasonal.season)}</span>
         </div>
-      </div>
-      <div class="block">
-        <h4>Ten-god energies</h4>
-        <p>${esc(gods) || '—'}</p>
+        <p style="margin-top:10px">${esc(gods) || '—'}</p>
         <p style="margin-top:8px">Supportive energy ${saju.strength.supportPct}% · Element to add: ${(saju.strength.yongsin || []).map((e) => ELEMENT_EN[e].name).join(', ')}</p>
       </div>
       <div class="block">
@@ -790,10 +814,11 @@ function expertDetailsHtml(saju) {
 function chartView() {
   const s = state.saju;
   const teaser = freeTeaser(s);
+  const guide = freeGuide(s);
   const dm = dayMasterSummary(s);
   const key = sajuKeyOf(s);
   const lockedCount = QUESTIONS.filter((q) => !hasUnlock(key, q.id)).length;
-  const ilju = iljuTitleOf(s);
+  const el = guide.elements;
 
   const tile = (q) => {
     const unlocked = hasUnlock(key, q.id);
@@ -817,20 +842,34 @@ function chartView() {
       <span class="title-small">${esc(s.input.name || 'Your')} Four Pillars · ${esc(birthPlain(s))}</span>
     </div>
 
-    <div class="sum-card stagger">
-      <span class="kicker">Your Day Master · ${esc(ganjiEn(s.dayMaster.ko + s.pillars.day.branch.ko))}</span>
-      <h1 class="headline" style="margin-top:8px">${esc(dm.keyword)}</h1>
-      <p class="trait-text">${mdLite(ilju)}</p>
-      <div class="kw-tags">${keywordTagsOf(s).map((t) => `<span class="kw-tag">${esc(t)}</span>`).join('')}</div>
-    </div>
-
-    <div class="card" style="margin-top:16px">
+    <div class="card pillars-card stagger">
       <div class="card-head">
         <h2>Four Pillars</h2>
-        <span class="hint">hanja + element</span>
+        <span class="hint">${s.pillars.hour ? '8 characters · hanja + element' : '6 characters · birth time unknown'}</span>
       </div>
       <div class="pillars">${pillarsHtml(s)}</div>
-      <p class="tiny" style="margin-top:10px">Year · Month · Day · Hour. The Day stem (Day Master) is who you are at the core; the Day branch is your inner seat.</p>
+      <div class="pillar-legend">
+        <span class="el-mok">🌳 Wood</span>
+        <span class="el-hwa">🔥 Fire</span>
+        <span class="el-to">⛰️ Earth</span>
+        <span class="el-geum">🪙 Metal</span>
+        <span class="el-su">💧 Water</span>
+      </div>
+      <div class="chip-row">
+        <span class="chip strong">Day Master ${esc(ganjiEn(s.dayMaster.ko))}</span>
+        <span class="chip">${s.gender === '남' ? 'Male' : 'Female'}</span>
+        <span class="chip">${esc(strengthEn(s.strength.level).label)}</span>
+        ${guide.badges.map((b) => `<span class="chip">${esc(b)}</span>`).join('')}
+      </div>
+      <p class="tiny" style="margin-top:12px">Year · Month · Day · Hour. The Day stem is who you are at the core; the Day branch is your inner seat. Colour marks the element of each character.</p>
+    </div>
+
+    <div class="sum-card stagger" style="margin-top:16px">
+      <span class="kicker">Your Day Master · ${esc(ganjiEn(s.dayMaster.ko + s.pillars.day.branch.ko))}</span>
+      <h1 class="headline" style="margin-top:8px">${esc(dm.keyword)}</h1>
+      <div class="trait-text guide">${guideParas(guide.trait)}</div>
+      ${guide.traitCaution ? `<div class="guide-caution"><b>Watch out for</b> ${mdLite(guide.traitCaution)}</div>` : ''}
+      <div class="kw-tags">${keywordTagsOf(s).map((t) => `<span class="kw-tag">${esc(t)}</span>`).join('')}</div>
     </div>
 
     <div class="card" style="margin-top:16px">
@@ -840,14 +879,51 @@ function chartView() {
       </div>
       <div class="ohang">${ohangHtml(s)}</div>
       ${elementSummaryHtml(s)}
+      <div class="guide-tip-box">
+        <div class="guide-tip-title">${esc(el.fillLabel)} — practical tips${el.missing ? ' · missing from your chart' : ' · low · needs balance'}</div>
+        <div class="guide-tip-grid">
+          <div class="guide-tip"><b>Colour</b><span>${esc(el.tip.color)}</span></div>
+          <div class="guide-tip"><b>Place</b><span>${esc(el.tip.place)}</span></div>
+          <div class="guide-tip"><b>Habit</b><span>${esc(el.tip.habit)}</span></div>
+          <div class="guide-tip"><b>People</b><span>${esc(el.tip.people)}</span></div>
+        </div>
+        ${el.useTip ? `<p class="guide-tip-use"><b>Using your strongest element — ${esc(el.mostName)}</b> ${mdLite(el.useTip)}</p>` : ''}
+        ${el.excess ? `<p class="guide-tip-excess"><b>Running high</b> ${mdLite(el.excess)}</p>` : ''}
+      </div>
     </div>
 
-    ${flowCardHtml(s)}
+    <div class="card free-card" style="margin-top:16px">
+      <div class="card-head">
+        <h2>Personality — Strengths &amp; Blind Spots</h2>
+        <span class="hint">who you are at a glance</span>
+      </div>
+      <div class="guide">${guideParas(guide.personality)}</div>
+    </div>
+
+    <div class="card free-card" style="margin-top:16px">
+      <div class="card-head">
+        <h2>Work &amp; Money Style</h2>
+        <span class="hint">how you work and spend</span>
+      </div>
+      <div class="guide">${guideParas(guide.workMoney)}</div>
+      ${guide.workCaution ? `<div class="guide-caution"><b>Watch out for</b> ${mdLite(guide.workCaution)}</div>` : ''}
+    </div>
+
+    <div class="card free-card" style="margin-top:16px">
+      <div class="card-head">
+        <h2>Relationships &amp; Social Style</h2>
+        <span class="hint">people · love at a glance</span>
+      </div>
+      <div class="guide">${guideParas(guide.relationships)}</div>
+    </div>
+
+    ${flowCardHtml(s, guide)}
 
     <div class="today-line" style="margin-top:16px">
       <div class="ganji">Today's One-Line Energy · ${esc(dateMediumEn(todayString()))}</div>
       <p>&ldquo;${mdLite(teaser.line)}&rdquo;</p>
       <div class="note">${mdLite(teaser.elementNote)}</div>
+      ${guide.today.caution ? `<div class="note caution"><b>Watch today</b> ${mdLite(guide.today.caution)}</div>` : ''}
     </div>
 
     <div class="card" style="margin-top:16px">
@@ -877,7 +953,7 @@ function chartView() {
       <button class="btn btn-ghost btn-small" data-action="reset">Start over</button>
     </div>
 
-    <p class="footer">The chart above is free. One deeper question is ${singlePrice()}, three are ${bundlePrice()}.</p>
+    <p class="footer">Everything above is free. One deeper question is ${singlePrice()}, three are ${bundlePrice()}.</p>
     ${legalFooter()}`;
 }
 
