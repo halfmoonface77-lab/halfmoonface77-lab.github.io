@@ -760,7 +760,7 @@ function chartView() {
     <div class="card pillars-card stagger">
       <div class="card-head">
         <h2>내 사주 ${p.hour ? '8글자' : '6글자'}</h2>
-        <span class="hint">${p.hour ? '네 기둥 · 왼쪽부터 시간·날·달·해' : '세 기둥 · 시간 모름'}</span>
+        <span class="hint">${p.hour ? '네 기둥 표' : '세 기둥 · 시간 모름'}</span>
       </div>
       <div class="pillars ${p.hour ? '' : 'three'}">${pillarsHtml(s, { plain: true })}</div>
       <div class="pillar-legend">
