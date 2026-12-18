@@ -49,6 +49,11 @@ import {
   birthPlain,
   splitParagraph,
   TEN_GOD_PLAIN,
+  elementWord,
+  ganjiEasy,
+  ganjiPair,
+  ganjiShort,
+  yearGanjiEasy,
 } from './plain.js';
 
 const appEl = document.getElementById('app');
@@ -411,12 +416,12 @@ function formHtml(prefix, input = {}) {
       <summary>계산 기준 바꾸기 (기본값 그대로 두면 돼요)</summary>
       <div class="switch-row">
         <button type="button" data-action="toggle-zi23" aria-pressed="${state.draft.zi23}">
-          <span class="switch" aria-checked="${state.draft.zi23}"></span> 밤 11시부터 다음 날 일진
+          <span class="switch" aria-checked="${state.draft.zi23}"></span> 밤 11시부터 다음 날로 계산(야자시 기준)
         </button>
       </div>
       <div class="switch-row">
         <button type="button" data-action="toggle-solar" aria-pressed="${state.draft.solarTimeAdj}">
-          <span class="switch" aria-checked="${state.draft.solarTimeAdj}"></span> 진태양시 보정 (−30분)
+          <span class="switch" aria-checked="${state.draft.solarTimeAdj}"></span> 해가 뜨는 실제 시간에 맞추기 (−30분)
         </button>
       </div>
       <p class="tiny" style="margin-top:10px">
@@ -560,10 +565,18 @@ function homeView() {
 /* ───────── 사주 풀이(무료) ───────── */
 
 /**
- * 사주 8글자(4주) 원국표.
- *  plain: true — 무료 화면용. 십성 이름 대신 쉬운 말(TEN_GOD_PLAIN)을 쓰고, 나 칸은 '나'로 표시한다.
- *  plain: false — 전문가용 접기 안. 십성 이름 그대로.
+ * 사주 8글자(네 기둥) 표.
+ *  plain: true — 무료 화면용. '시주(태어난 시간)'처럼 바로 옆에 뜻을 붙이고,
+ *                  오행도 '목' 대신 '나무'로, 기운 이름도 쉬운 말(TEN_GOD_PLAIN)로 쓴다.
+ *  plain: false — 전문가용. 전통 표기 그대로.
  */
+const POS_EASY = {
+  시: { label: '시주', sub: '태어난 시간' },
+  일: { label: '일주', sub: '나의 자리' },
+  월: { label: '월주', sub: '태어난 달' },
+  년: { label: '년주', sub: '태어난 해' },
+};
+
 function pillarsHtml(saju, { plain = false } = {}) {
   const order = [
     ['시', saju.pillars.hour],
@@ -579,16 +592,20 @@ function pillarsHtml(saju, { plain = false } = {}) {
       const rawBranch = saju.tenGodDetail.find((t) => t.label === `${pos}지`)?.tenGod || '';
       const godStem = pos === '일' ? (plain ? '나' : '일간') : say(rawStem);
       const godBranch = rawBranch ? say(rawBranch) : '';
+      const posHead = plain
+        ? `${POS_EASY[pos].label}<span class="pos-sub">${POS_EASY[pos].sub}</span>`
+        : `${pos}주 · ${p.ko}`;
+      const elName = (el) => (plain ? elementWord(el) : el);
       return `<div class="pillar bar-${elClass[p.stem.el]}">
-        <div class="pos">${pos}주 · ${p.ko}</div>
+        <div class="pos">${posHead}</div>
         <div class="glyph">
           <span class="han el-${elClass[p.stem.el]}">${p.stem.han}</span>
-          <span class="ko">${p.stem.ko} · ${p.stem.el}</span>
+          <span class="ko">${p.stem.ko} · ${elName(p.stem.el)}</span>
         </div>
         <div class="divider"></div>
         <div class="glyph">
           <span class="han el-${elClass[p.branch.el]}">${p.branch.han}</span>
-          <span class="ko">${p.branch.ko} · ${p.branch.el}</span>
+          <span class="ko">${p.branch.ko} · ${elName(p.branch.el)}</span>
         </div>
         <div class="god">${godStem}${godBranch && godBranch !== godStem ? `<br />${godBranch}` : ''}</div>
       </div>`;
@@ -716,6 +733,7 @@ function chartView() {
   const lockedCount = QUESTIONS.filter((q) => !hasUnlock(key, q.id)).length;
   const p = s.pillars;
   const el = guide.elements;
+  const flowAge = guide.flow && !guide.flow.before ? guide.flow.title.split(' 흐름 · ')[1] || '' : '';
 
   const tile = (q) => {
     const unlocked = hasUnlock(key, q.id);
@@ -742,7 +760,7 @@ function chartView() {
     <div class="card pillars-card stagger">
       <div class="card-head">
         <h2>내 사주 ${p.hour ? '8글자' : '6글자'}</h2>
-        <span class="hint">${p.hour ? '4주 원국표' : '3주 · 시간 모름'}</span>
+        <span class="hint">${p.hour ? '네 기둥 · 왼쪽부터 시간·날·달·해' : '세 기둥 · 시간 모름'}</span>
       </div>
       <div class="pillars ${p.hour ? '' : 'three'}">${pillarsHtml(s, { plain: true })}</div>
       <div class="pillar-legend">
@@ -758,11 +776,11 @@ function chartView() {
         <span class="chip">${esc(st.label)}</span>
         ${guide.badges.map((b) => `<span class="chip">${esc(b)}</span>`).join('')}
       </div>
-      <p class="tiny" style="margin-top:12px">왼쪽부터 시·일·월·년 순서야. '일' 칸의 윗글자가 바로 나야. 글자 색은 그 글자의 기운을 뜻해.${p.hour ? '' : ' 태어난 시간을 몰라 시주는 빼고 6글자로 봤어.'}</p>
+      <p class="tiny" style="margin-top:12px">왼쪽부터 태어난 시간(시주)·날(일주)·달(월주)·해(년주) 순서야. '일주' 칸의 윗글자가 바로 '나'고, 칸 아래 작은 글씨는 그 자리에 들어온 기운의 이름이야(예: '든든한 배움' = 배움이 들어오는 자리). 글자 색은 그 글자의 기운을 뜻해.${p.hour ? '' : ' 태어난 시간을 몰라 시주는 빼고 6글자로 봤어.'}</p>
     </div>
 
     <div class="sum-card stagger" style="margin-top:16px">
-      <span class="kicker">타고난 내 기질</span>
+      <span class="kicker">타고난 성격</span>
       <h1 class="headline" style="margin-top:8px">${esc(dm.keyword)}</h1>
       <div class="trait-text guide">${guideParas(guide.trait)}</div>
       ${guide.traitCaution ? `<div class="guide-caution"><b>주의할 점</b> ${mdLite(guide.traitCaution)}</div>` : ''}
@@ -799,7 +817,7 @@ function chartView() {
 
     <div class="card free-card" style="margin-top:16px">
       <div class="card-head">
-        <h2>일과 재물 스타일</h2>
+        <h2>일과 돈 스타일</h2>
         <span class="hint">일하는 방식 · 돈 쓰는 법</span>
       </div>
       <div class="guide">${guideParas(guide.workMoney)}</div>
@@ -808,7 +826,7 @@ function chartView() {
 
     <div class="card free-card" style="margin-top:16px">
       <div class="card-head">
-        <h2>사람과 인연 스타일</h2>
+        <h2>사람과 관계 스타일</h2>
         <span class="hint">인간관계 · 연애 맛보기</span>
       </div>
       <div class="guide">${guideParas(guide.relationships)}</div>
@@ -823,8 +841,9 @@ function chartView() {
         guide.flow
           ? `<div class="flow-top">
               <span class="flow-big">${esc(guide.flow.ganji)}</span>
-              <span class="flow-age">${guide.flow.before ? '아직 시작 전' : esc(guide.flow.title.replace(`${guide.flow.ganji} 흐름 · `, ''))}</span>
+              <span class="flow-age">${guide.flow.before ? '아직 시작 전' : esc(flowAge)}</span>
             </div>
+            ${guide.flow.gloss ? `<div class="flow-easy">${esc(guide.flow.ganji)} = ${esc(guide.flow.gloss)} · 10년 단위 흐름</div>` : ''}
             <div class="guide">${guideParas(guide.flow.paragraphs)}</div>
             ${
               guide.flow.band.length
@@ -832,7 +851,7 @@ function chartView() {
                     <h3>10년 흐름 한눈에 보기</h3>
                     <div class="daeun-scroll">${guide.flow.band
                       .map((x) => `<div class="daeun-item${x.current ? ' current' : ''}">
-                        <span class="gz">${esc(x.ganji)}</span>
+                        <span class="gz">${esc(x.ganji)}<small class="gz-gloss">${esc(x.gloss || '')}</small></span>
                         <span class="age">${esc(x.age)}</span>
                         <span class="god">${esc(x.god)}</span>
                       </div>`)
@@ -841,7 +860,7 @@ function chartView() {
                 : ''
             }
             <div class="flow-sub">
-              <h3>${esc(guide.year2027.heading)} <small>${esc(guide.year2027.ganji)} ${esc(guide.year2027.hanja)}</small></h3>
+              <h3>${esc(guide.year2027.heading)} <small>${esc(guide.year2027.gloss || `${guide.year2027.ganji} ${guide.year2027.hanja}`)}</small></h3>
               <div class="guide">${guideParas(guide.year2027.paragraphs)}</div>
             </div>`
           : '<p>흐름을 계산하지 못했어요.</p>'
@@ -1078,7 +1097,7 @@ function aiLoadingView(q, report, saju) {
       <div class="spinner" style="margin:26px auto;width:26px;height:26px;border-width:3px;border-color:#eadcc0;border-top-color:#b8862f"></div>
       <p class="ai-loading-title">사주를 읽고 있어요…</p>
       <p class="tiny" style="margin-top:10px">
-        '${esc(dm.keyword)}' 기질과 지금 흐르는 운, 이번 달 흐름까지 넣어서 읽는 중이에요.<br />
+        '${esc(dm.keyword)}' 성격과 지금 흐르는 운, 이번 달 흐름까지 넣어서 읽는 중이에요.<br />
         보통 5~20초 걸려요. 잠시만 기다려 주세요.
       </p>
     </div>
@@ -1238,7 +1257,7 @@ function auspiciousCard(plan) {
     .map(
       (d) => `<div class="day-row">
         <span class="rank">${d.rank}</span>
-        <span class="date"><b>${esc(d.label)}</b><small>${esc(d.ganji)}(${esc(d.hanja)})일</small></span>
+        <span class="date"><b>${esc(d.label)}</b><small>${esc(d.ganji)}일${ganjiPair(d.ganji) ? ` · ${esc(ganjiPair(d.ganji))}` : ''}</small></span>
         <span class="use">${esc(d.goodFor)}</span>
       </div>`,
     )
@@ -1247,7 +1266,7 @@ function auspiciousCard(plan) {
   return `<div class="card day-card">
     <div class="card-head">
       <h2>좋은 날 ${plan.days.length}일</h2>
-      <span class="hint">${esc(plan.from)} ~ ${esc(plan.to)} · 만세력 일진</span>
+      <span class="hint">${esc(plan.from)} ~ ${esc(plan.to)} · 실제 달력으로 고름</span>
     </div>
     <div class="day-list">${rows}</div>
     ${avoid ? `<div class="day-avoid"><b>피할 날</b> ${esc(avoid)}</div>` : ''}
@@ -1913,17 +1932,17 @@ function renderShareCard() {
   const curD = currentDaeun(s, kstTodayString());
   const dmShare = dayMasterPlain(s);
   ctx.fillText(
-    `'${dmShare.keyword}' 기질 · ${s.seasonal.season}생 · ${strengthPlain(s).label}${curD && !curD.beforeStart ? ` · 지금 '${curD.ganji}' 흐름` : ''}`,
+    `'${dmShare.keyword}' 성격 · ${s.seasonal.season}생 · ${strengthPlain(s).label}${curD && !curD.beforeStart ? ` · 지금 '${ganjiEasy(curD.ganji)}' 흐름` : ''}`,
     80,
     272,
   );
 
-  // 사주 4주 카드 (년/월/일/시)
+  // 사주 네 기둥 카드 (해/달/나/시간)
   const cols = [
-    ['년주', s.pillars.year],
-    ['월주', s.pillars.month],
-    ['일주', s.pillars.day],
-    ['시주', s.pillars.hour],
+    ['태어난 해', s.pillars.year],
+    ['태어난 달', s.pillars.month],
+    ['나의 자리', s.pillars.day],
+    ['태어난 시간', s.pillars.hour],
   ];
   const cardW = 190;
   const cardH = 300;
@@ -1954,7 +1973,7 @@ function renderShareCard() {
       ctx.fillText(p.stem.han, x + cardW / 2, y + 132);
       ctx.fillStyle = 'rgba(30,41,59,0.45)';
       ctx.font = font(18, 500);
-      ctx.fillText(`${p.stem.ko}·${p.stem.el}`, x + cardW / 2, y + 160);
+      ctx.fillText(`${p.stem.ko}·${elementWord(p.stem.el)}`, x + cardW / 2, y + 160);
 
       ctx.strokeStyle = 'rgba(30,41,59,0.12)';
       ctx.lineWidth = 1.5;
@@ -1968,7 +1987,7 @@ function renderShareCard() {
       ctx.fillText(p.branch.han, x + cardW / 2, y + 256);
       ctx.fillStyle = 'rgba(30,41,59,0.45)';
       ctx.font = font(18, 500);
-      ctx.fillText(`${p.branch.ko}·${p.branch.el}`, x + cardW / 2, y + 284);
+      ctx.fillText(`${p.branch.ko}·${elementWord(p.branch.el)}`, x + cardW / 2, y + 284);
     } else {
       ctx.fillStyle = 'rgba(30,41,59,0.25)';
       ctx.font = font(64, 700);

@@ -593,7 +593,17 @@ details.advanced summary::before {
   font-weight: 600;
   color: var(--ink-faint);
   letter-spacing: 0.01em;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.3;
+  word-break: keep-all;
+}
+
+.pillar .pos-sub {
+  display: block;
+  font-size: calc(13px * var(--fs));
+  font-weight: 600;
+  color: var(--ink-dim);
+  margin-top: 1px;
 }
 
 .pillar .glyph {
@@ -894,6 +904,13 @@ details.advanced summary::before {
   font-size: calc(14px * var(--fs));
   font-weight: 700;
   color: var(--ink-dim);
+}
+
+.flow-card .flow-easy {
+  margin-top: 6px;
+  font-size: calc(14px * var(--fs));
+  font-weight: 600;
+  color: var(--gold-deep);
 }
 
 .flow-card p {
@@ -2035,6 +2052,14 @@ details.advanced summary::before {
   font-size: calc(19px * var(--fs));
   font-weight: 800;
   color: var(--ink);
+  line-height: 1.25;
+}
+.daeun-item .gz .gz-gloss {
+  display: block;
+  font-size: calc(13px * var(--fs));
+  font-weight: 600;
+  color: var(--ink-dim);
+  letter-spacing: 0;
 }
 .daeun-item .age {
   font-size: calc(13px * var(--fs));

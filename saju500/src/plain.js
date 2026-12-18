@@ -7,7 +7,7 @@
  *  · 십성 묶음 → '돈과 현실', '책임과 평가' 처럼 일상어
  *  · 만세력 8글자·십성·대운 같은 전문 용어는 '전문가용' 접기 안에서만 그대로 쓴다.
  */
-import { ELEMENTS, ELEMENT_HANJA, currentDaeun } from './saju-engine.js';
+import { ELEMENTS, ELEMENT_HANJA, currentDaeun, STEMS, BRANCHES } from './saju-engine.js';
 
 /** 오행 다섯 가지 — 그림·이름·뜻 */
 export const ELEMENT_INFO = {
@@ -28,6 +28,49 @@ export function elementLabel(el) {
 export function elementLong(el) {
   const i = ELEMENT_INFO[el];
   return i ? `${i.emoji} ${i.name}(${i.meaning})` : el;
+}
+
+/* ───────── 간지(갑인·정미년 같은 두 글자)를 한눈에 뜻이 잡히게 ───────── */
+
+const EL_WORD = { 목: '나무', 화: '불', 토: '흙', 금: '쇠', 수: '물' };
+const STEM_EL = Object.fromEntries(STEMS.map((s) => [s.ko, s.el]));
+const BRANCH_EL = Object.fromEntries(BRANCHES.map((b) => [b.ko, b.el]));
+
+/** elementWord('목') → '나무' (한 글자 오행 이름을 쉬운 말로) */
+export function elementWord(el) {
+  return EL_WORD[el] || el || '';
+}
+
+/** '임오' → '물·불' (같은 기운이면 '나무') */
+export function ganjiShort(ganji) {
+  const g = String(ganji || '');
+  const s = EL_WORD[STEM_EL[g[0]]] || '';
+  const b = EL_WORD[BRANCH_EL[g[1]]] || '';
+  if (!s && !b) return '';
+  return s === b ? s : [s, b].filter(Boolean).join('·');
+}
+
+/** '임오' → '물·불 기운' */
+export function ganjiPair(ganji) {
+  const short = ganjiShort(ganji);
+  if (!short) return '';
+  return short.includes('·') ? `${short} 기운` : `${short} 기운`;
+}
+
+/** '임오' → '임오(물·불 기운)' — 고유 간지 옆에 바로 붙이는 쉬운 뜻풀이 */
+export function ganjiEasy(ganji) {
+  const pair = ganjiPair(ganji);
+  return pair ? `${ganji}(${pair})` : String(ganji || '');
+}
+
+/**
+ * 한 해 간지 옆에 붙는 쉬운 뜻풀이 — 그 해 천간(윗글자) 기운이 들어오는 해.
+ *   '정미' → '정미년 · 불 기운이 들어오는 해'
+ */
+export function yearGanjiEasy(ganji) {
+  const g = String(ganji || '');
+  const word = EL_WORD[STEM_EL[g[0]]] || '';
+  return word ? `${g}년 · ${word} 기운이 들어오는 해` : `${g}년`;
 }
 
 /** 기운의 세기 — '힘 있는 편(신강)' 대신 '기운이 센 편' */
@@ -115,8 +158,9 @@ export function flowPlain(saju, today = null) {
     return {
       before: true,
       ganji: d.ganji,
+      gloss: ganjiPair(d.ganji),
       title: '아직 큰 흐름이 시작되기 전',
-      text: `첫 10년 흐름 '${d.ganji}'이 ${d.startAge}세(${d.startYear}년)부터 시작돼. 그 전까지는 타고난 기질이 그대로 나와.`,
+      text: `첫 10년 흐름 '${ganjiEasy(d.ganji)}'이 ${d.startAge}세(${d.startYear}년)부터 시작돼. 그 전까지는 타고난 성격이 그대로 나와.`,
     };
   }
   const row = (saju.daeun && saju.daeun.list && saju.daeun.list[d.index]) || {};
@@ -124,8 +168,9 @@ export function flowPlain(saju, today = null) {
   return {
     before: false,
     ganji: d.ganji,
+    gloss: ganjiPair(d.ganji),
     group,
-    title: `${d.ganji} 흐름 · ${d.startAge}~${d.endAge}세`,
+    title: `${ganjiEasy(d.ganji)} 흐름 · ${d.startAge}~${d.endAge}세`,
     text: `${FLOW_ONELINE[group] || ''} ${d.startYear}~${d.endYear}년 사이의 10년이야.`,
   };
 }
@@ -144,7 +189,7 @@ export function keywordsFor(saju) {
   const { most } = elementBalance(saju);
   const flow = flowPlain(saju);
   const tags = [dm.keyword, `${elementLabel(most)} 기운 강함`];
-  if (flow) tags.push(flow.before ? `${flow.ganji} 시작 전` : `${flow.ganji} 흐름`);
+  if (flow) tags.push(flow.before ? `${flow.ganji} 시작 전` : `${flow.ganji}(${ganjiShort(flow.ganji)}) 흐름`);
   return tags.slice(0, 3);
 }
 
