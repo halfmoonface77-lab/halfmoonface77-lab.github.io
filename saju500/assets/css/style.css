@@ -1098,62 +1098,92 @@ details.advanced summary::before {
   border: 1px solid #bfe6da;
 }
 
-/* ───────── 3개 묶음 배너 ───────── */
+/* ───────── 첫 화면 3문제 묶음 카드 ───────── */
 
-.bundle-banner {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+.bundle-promo {
+  display: block;
   width: 100%;
+  margin: 0 0 16px;
+  padding: 18px 18px 16px;
   text-align: left;
-  padding: 16px;
-  margin-bottom: 6px;
-  border-radius: 18px;
+  border-radius: var(--radius);
   border: 1.5px solid var(--gold-line);
-  background: linear-gradient(135deg, #fff6e2, #f7f5fe);
+  background:
+    radial-gradient(110% 120% at 100% 0%, rgba(239, 237, 253, 0.95), transparent 58%),
+    linear-gradient(135deg, #fff6e2, #fdfbf7);
+  box-shadow: var(--shadow-sm);
   transition: transform 0.14s ease, border-color 0.16s ease;
 }
 
-.bundle-banner:active {
+.bundle-promo:active {
   transform: scale(0.99);
 }
 
-.bundle-banner .gift {
-  font-size: calc(26px * var(--fs));
-  flex: none;
+.bundle-promo .bp-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-.bundle-banner .bb {
-  min-width: 0;
-  flex: 1;
-}
-
-.bundle-banner .bb b {
-  display: block;
-  font-size: calc(16px * var(--fs));
+.bundle-promo .bp-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: calc(20px * var(--fs));
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
+  line-height: 1.35;
   color: var(--ink);
 }
 
-.bundle-banner .bb small {
-  display: block;
-  font-size: calc(13.5px * var(--fs));
-  color: var(--gold-deep);
-  font-weight: 600;
-  margin-top: 3px;
-  line-height: 1.5;
+.bundle-promo .bp-ico {
+  font-size: calc(22px * var(--fs));
+  line-height: 1;
 }
 
-.bundle-banner .go {
-  font-size: calc(14px * var(--fs));
+.bundle-promo .bp-title em {
+  font-style: normal;
+  color: var(--gold-deep);
+}
+
+.bundle-promo .bp-save {
+  font-size: calc(13px * var(--fs));
   font-weight: 800;
-  color: #4a3407;
-  background: linear-gradient(135deg, #f9e6bd, #f1d79c);
-  padding: 9px 13px;
+  color: var(--rose);
+  background: var(--rose-soft);
+  border: 1px solid #f4cfcb;
   border-radius: 99px;
+  padding: 4px 10px;
+  line-height: 1.5;
   white-space: nowrap;
 }
+
+.bundle-promo .bp-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: calc(13.5px * var(--fs));
+  line-height: 1.6;
+  color: var(--ink-mid);
+  font-weight: 600;
+}
+
+.bundle-promo .bp-go {
+  display: block;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  text-align: center;
+  font-size: calc(15.5px * var(--fs));
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(140deg, #cf9a49, #b8862f);
+  box-shadow: 0 6px 14px rgba(184, 134, 47, 0.24);
+  letter-spacing: -0.01em;
+}
+
+/* ───────── 묶음 안내(다 열었을 때) ───────── */
 
 .bundle-done {
   font-size: calc(14.5px * var(--fs));

@@ -36,6 +36,7 @@ import {
 } from './payment.js';
 import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText, aiRetryHelpful } from './ai.js';
 import { BUSINESS, BUSINESS_ROWS, LEGAL_DOCS } from './legal.js';
+import { captureRef, buildShareUrl, track, initTrack, screenOf, questionOf } from './track.js';
 import {
   ELEMENT_INFO,
   elementLong,
@@ -65,6 +66,8 @@ const state = {
   lastQuestion: null,
   /** 3개 묶음에서 고른 질문 id (최대 3개) */
   picks: [],
+  /** 첫 화면의 '3문제 1,200원' 카드를 눌러 사주를 먼저 넣은 경우 — 계산 후 바로 묶음 고르기로 보낸다 */
+  pendingBundle: false,
 };
 
 /* ───────────────────────── 유틸 ───────────────────────── */
@@ -174,6 +177,9 @@ function inviteToInput(inv) {
 /* ───────────────────────── 시작 ───────────────────────── */
 
 function boot() {
+  // 유입 경로(?ref= · ?utm_source=)를 먼저 남기고, 계측 훅과 (설정 시) GA4를 켠다
+  captureRef(location.search);
+  initTrack();
   if (state.input) state.saju = inputToSaju(state.input);
   const partnerInput = loadJSON(PARTNER_KEY);
   if (partnerInput) state.partner = inputToSaju(partnerInput);
@@ -198,10 +204,20 @@ function boot() {
   window.addEventListener('hashchange', () => {
     state.route = parseHash();
     render();
+    trackPageView();
     window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
   });
 
   render();
+  trackPageView();
+}
+
+/** 화면 이동(page_view) 한 건을 남긴다 */
+function trackPageView() {
+  const path = state.route.path;
+  const screen = screenOf(path);
+  const q = questionOf(path);
+  track('page_view', q ? { screen, question: q } : { screen });
 }
 
 function go(path) {
@@ -490,6 +506,22 @@ function birthLabel(saju) {
 
 /* ───────── 홈 ───────── */
 
+/** '3문제 1,200원' 묶음 카드 — 첫 화면(source=home)과 8종 질문 영역 상단(source=chart)에서 같이 쓴다 */
+function bundlePromoCard(source) {
+  const price = BUNDLE.price.toLocaleString('ko-KR');
+  const single = (PRICE * BUNDLE.size).toLocaleString('ko-KR');
+  const save = BUNDLE.save.toLocaleString('ko-KR');
+  return `<button type="button" class="bundle-promo" data-action="open-bundle" data-source="${esc(source)}"
+      aria-label="${BUNDLE.size}문제 묶음 ${price}원 — ${save}원 할인, 원하는 ${BUNDLE.size}문제 고르기">
+    <span class="bp-top">
+      <span class="bp-title"><span class="bp-ico" aria-hidden="true">🎁</span>${BUNDLE.size}문제 <em>${price}원</em></span>
+      <span class="bp-save">${save}원 할인</span>
+    </span>
+    <span class="bp-sub">하나씩 열면 ${single}원 · 궁금한 ${BUNDLE.size}가지를 골라 한 번에 열어요</span>
+    <span class="bp-go">${BUNDLE.size}문제 고르기 ›</span>
+  </button>`;
+}
+
 function homeView() {
   const inv = state.invite;
   const invBanner = inv
@@ -510,6 +542,7 @@ function homeView() {
         <span class="pill">시간 몰라도 OK</span>
       </div>
     </section>
+    ${bundlePromoCard('home')}
     ${invBanner}
     ${formHtml('me', state.input || { hour: 12, minute: 0 })}
     <div class="sticky-cta">
@@ -734,14 +767,7 @@ function chartView() {
       </div>
       ${
         lockedCount >= BUNDLE.size
-          ? `<button class="bundle-banner" data-action="open-bundle">
-              <span class="gift">🎁</span>
-              <span class="bb">
-                <b>${BUNDLE.size}개 묶음 ${BUNDLE.price.toLocaleString('ko-KR')}원</b>
-                <small>${BUNDLE.save.toLocaleString('ko-KR')}원 할인 · 원하는 ${BUNDLE.size}가지 한 번에</small>
-              </span>
-              <span class="go">고르기 ›</span>
-            </button>`
+          ? bundlePromoCard('chart')
           : `<div class="bundle-done">${lockedCount === 0 ? `${QUESTIONS.length}개 리포트를 모두 열었어요` : `${QUESTIONS.length - lockedCount}개를 열었어요 · 남은 ${lockedCount}개는 단건 ${PRICE.toLocaleString('ko-KR')}원`}</div>`
       }
       ${QUESTION_CATS.map(catBlock).join('')}
@@ -1204,7 +1230,8 @@ function buildInviteLink() {
     c: i.calendar === 'lunar' ? 'lunar' : 'solar',
     lp: !!i.isLeapMonth,
   };
-  const base = location.href.split('#')[0];
+  // 초대 링크: 지금 화면의 해시(#/q/match 같은)는 떼고, ?ref=share 만 붙인 주소 뒤에 #/match?inv=…
+  const base = buildShareUrl(location.href.split('#')[0], 'share');
   return `${base}#/match?inv=${b64urlEncode(payload)}`;
 }
 
@@ -1310,11 +1337,22 @@ function handleAction(action, btn, event) {
       state.input = input;
       state.saju = s;
       saveJSON(LAST_INPUT_KEY, input);
+      track('chart_view', {
+        gender: input.gender,
+        calendar: input.calendar,
+        unknown_time: !!input.unknownTime,
+      });
       if (state.invite && !state.partner) {
+        state.pendingBundle = false;
         const partnerInput = inviteToInput(state.invite);
         state.partner = inputToSaju(partnerInput);
         saveJSON(PARTNER_KEY, partnerInput);
         go('q/match');
+      } else if (state.pendingBundle) {
+        // 첫 화면의 '3문제 1,200원' 카드를 누르고 들어온 경우 — 바로 묶음 고르기로
+        state.pendingBundle = false;
+        state.picks = [];
+        go('bundle');
       } else {
         go('chart');
       }
@@ -1369,13 +1407,29 @@ function handleAction(action, btn, event) {
       btn.querySelector('.switch').setAttribute('aria-checked', String(state.draft[key]));
       break;
     }
-    case 'open-question':
-      go(`q/${btn.dataset.q}`);
+    case 'open-question': {
+      const qid = btn.dataset.q;
+      const unlocked = state.saju ? hasUnlock(sajuKeyOf(state.saju), qid) : false;
+      track('question_click', { question: qid, unlocked });
+      go(`q/${qid}`);
       break;
-    case 'open-bundle':
+    }
+    case 'open-bundle': {
+      const hasSaju = !!state.saju;
+      track('bundle_click', { source: btn.dataset.source || 'chart', has_saju: hasSaju });
       state.picks = [];
-      go('bundle');
+      if (hasSaju) {
+        state.pendingBundle = false;
+        go('bundle');
+      } else {
+        // 아직 사주가 없으면 내 정보를 넣은 뒤 바로 묶음 고르기로 이어지게 한다
+        state.pendingBundle = true;
+        toast(`내 정보를 넣고 아래 버튼을 누르면 ${BUNDLE.size}문제를 바로 고를 수 있어요`);
+        const form = appEl.querySelector('[data-form="me"]');
+        if (form && form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
       break;
+    }
     case 'pick': {
       const id = btn.dataset.q;
       if (!id) break;
@@ -1385,6 +1439,7 @@ function handleAction(action, btn, event) {
         toast(`${BUNDLE.size}개까지 고를 수 있어요 · 하나를 빼고 고르세요`);
         return;
       }
+      track('bundle_pick', { question: id, count: state.picks.length });
       render();
       break;
     }
@@ -1399,6 +1454,7 @@ function handleAction(action, btn, event) {
       break;
     case 'to-input':
       // 차트의 '다시 입력' — 리포트에서 들어왔더라도 리포트로 되돌아가지 않고 입력 화면으로 간다
+      state.pendingBundle = false;
       go('');
       break;
     case 'open-chart':
@@ -1421,16 +1477,19 @@ function handleAction(action, btn, event) {
       state.saju = null;
       state.partner = null;
       state.input = null;
+      state.pendingBundle = false;
       saveJSON(LAST_INPUT_KEY, null);
       saveJSON(PARTNER_KEY, null);
       go('');
       break;
     }
     case 'share':
+      track('share_click', { type: 'open' });
       go('share');
       break;
     case 'share-report': {
       state.lastQuestion = btn.dataset.q;
+      track('share_click', { type: 'report', question: btn.dataset.q });
       const q = QUESTION_BY_ID[btn.dataset.q];
       const report = buildReport(state.saju, btn.dataset.q, {
         today: kstTodayString(),
@@ -1458,15 +1517,19 @@ function handleAction(action, btn, event) {
       openLegal(btn.dataset.doc);
       break;
     case 'copy-invite':
+      track('share_click', { type: 'invite_copy' });
       copyText(buildInviteLink(), '궁합 링크를 복사했어요');
       break;
     case 'share-invite':
+      track('share_click', { type: 'invite_native' });
       shareNative('내 사주 궁합 보러 오기', `궁금하면 500원 — ${buildInviteLink()}`);
       break;
     case 'copy-text':
+      track('share_click', { type: 'text', question: state.lastQuestion || 'health' });
       copyText(shareText(state.saju, state.lastQuestion || 'health', null), '문구를 복사했어요');
       break;
     case 'download-card': {
+      track('share_click', { type: 'download', question: state.lastQuestion || 'health' });
       const canvas = document.getElementById('share-canvas-hidden');
       if (!canvas) return;
       const a = document.createElement('a');
@@ -1477,6 +1540,7 @@ function handleAction(action, btn, event) {
       break;
     }
     case 'share-native': {
+      track('share_click', { type: 'card', question: state.lastQuestion || 'health' });
       const canvas = document.getElementById('share-canvas-hidden');
       if (canvas && canvas.toBlob && navigator.canShare) {
         canvas.toBlob(async (blob) => {
@@ -1508,6 +1572,7 @@ function openPaymentSheet(productId) {
   const q = QUESTION_BY_ID[productId];
   const isMatch = productId === 'match';
   const name = isMatch ? '궁합 보기' : q.title;
+  track('pay_open', { product: productId, amount: PAYMENT_CONFIG.price });
   modalRoot.innerHTML = `
     <div class="modal-backdrop" data-modal="backdrop">
       <div class="sheet" role="dialog" aria-modal="true" aria-label="결제">
@@ -1539,6 +1604,7 @@ function openPaymentSheet(productId) {
   payBtn.addEventListener('click', async () => {
     payBtn.disabled = true;
     payBtn.innerHTML = `<span class="spinner"></span>결제 중…`;
+    track('pay_start', { product: productId, amount: PAYMENT_CONFIG.price });
     const res = await requestPayment({
       productId,
       productName: `궁금하면 500원 · ${name}`,
@@ -1551,6 +1617,7 @@ function openPaymentSheet(productId) {
       return;
     }
     closeModal();
+    track('pay_complete', { product: productId, amount: res.amount || PAYMENT_CONFIG.price, mode: res.mode || 'test' });
     toast(res.mode === 'test' ? '테스트 결제 완료 — 리포트를 열었어요' : '결제 완료 — 리포트를 열었어요');
     render();
   });
@@ -1565,6 +1632,7 @@ function openBundleSheet() {
   if (!state.saju) return;
   const ids = [...state.picks];
   if (ids.length !== BUNDLE.size) return;
+  track('pay_open', { product: 'bundle', amount: BUNDLE.price, count: ids.length });
   const names = ids.map((id) => {
     const q = QUESTION_BY_ID[id] || { emoji: '🔮', title: id };
     return `<li>${q.emoji} ${esc(q.title)}</li>`;
@@ -1601,6 +1669,7 @@ function openBundleSheet() {
   payBtn.addEventListener('click', async () => {
     payBtn.disabled = true;
     payBtn.innerHTML = `<span class="spinner"></span>결제 중…`;
+    track('pay_start', { product: 'bundle', amount: BUNDLE.price, questions: ids.join(',') });
     const res = await requestBundlePayment({
       productIds: ids,
       sajuKey: sajuKeyOf(state.saju),
@@ -1613,6 +1682,12 @@ function openBundleSheet() {
       return;
     }
     closeModal();
+    track('pay_complete', {
+      product: 'bundle',
+      amount: res.amount || BUNDLE.price,
+      mode: res.mode || 'test',
+      questions: ids.join(','),
+    });
     state.picks = [];
     toast(res.mode === 'test' ? `테스트 결제 완료 — ${BUNDLE.size}개를 열었어요` : `${BUNDLE.size}개를 열었어요`);
     go(`q/${ids[0]}`);
@@ -1685,6 +1760,12 @@ async function handlePaymentReturn() {
     toast(saved.error || '결제 확인에 실패했어요. 고객문의로 알려주세요.');
     return;
   }
+  track('pay_complete', {
+    product: isBundle ? 'bundle' : firstId,
+    amount: saved.amount || (isBundle ? BUNDLE.price : PAYMENT_CONFIG.price),
+    mode: 'live',
+    via: 'redirect',
+  });
   toast(isBundle ? `${BUNDLE.size}개를 열었어요. 리포트로 갈게요.` : '결제가 확인됐어요. 리포트를 열게요.');
   state.picks = [];
   go(`q/${firstId}`);
@@ -1881,7 +1962,8 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
 /* ───────── 공유 헬퍼 ───────── */
 
 async function shareNative(title, text) {
-  const url = location.href.split('#')[0];
+  // 공유 링크에는 ?ref=share 만 깔끔하게 붙인다 (기존 ref·utm·결제 복귀값은 지운다)
+  const url = buildShareUrl(location.href, 'share');
   if (navigator.share) {
     try {
       await navigator.share({ title, text, url });
