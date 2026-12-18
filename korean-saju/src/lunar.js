@@ -83,29 +83,29 @@ export function lunarToSolar(year, month, day, isLeapMonth = false) {
   month = Number(month);
   day = Number(day);
 
-  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
-    return { ok: false, error: '음력 날짜를 확인해 주세요.' };
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+    return { ok: false, error: 'Please check the lunar date.' };
   }
   if (year < LUNAR_FIRST_YEAR || year > LUNAR_LAST_YEAR) {
-    return { ok: false, error: `음력은 ${LUNAR_FIRST_YEAR}년~${LUNAR_LAST_YEAR}년 사이만 볼 수 있어요.` };
+    return { ok: false, error: `Lunar dates are supported for years ${LUNAR_FIRST_YEAR}–${LUNAR_LAST_YEAR}.` };
   }
   if (month < 1 || month > 12) {
-    return { ok: false, error: '음력 월은 1월~12월 사이여야 해요.' };
+    return { ok: false, error: 'Lunar month must be between 1 and 12.' };
   }
   const info = lunarYearInfo(year);
   if (isLeapMonth && info.leap !== month) {
     return {
       ok: false,
       error: info.leap
-        ? `${year}년 음력의 윤달은 윤${info.leap}월이에요. 윤${month}월은 없어요.`
-        : `${year}년 음력에는 윤달이 없어요. 윤달을 빼고 다시 골라 주세요.`,
+        ? `${year} has a leap month ${info.leap}; there is no leap month ${month} that year.`
+        : `${year} has no leap month in the lunar calendar. Turn off the leap-month option.`,
     };
   }
   const len = daysInLunarMonth(year, month, isLeapMonth);
   if (day < 1 || day > len) {
     return {
       ok: false,
-      error: `${year}년 음력 ${isLeapMonth ? '윤' : ''}${month}월은 ${len}일까지 있어요.`,
+      error: `Lunar ${isLeapMonth ? 'leap month ' : 'month '}${month} in ${year} has ${len} days.`,
     };
   }
 
@@ -129,16 +129,16 @@ export function solarToLunar(year, month, day) {
   year = Number(year);
   month = Number(month);
   day = Number(day);
-  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
-    return { ok: false, error: '날짜를 확인해 주세요.' };
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+    return { ok: false, error: 'Please check the date.' };
   }
   if (month < 1 || month > 12 || day < 1 || day > 31) {
-    return { ok: false, error: '날짜를 확인해 주세요.' };
+    return { ok: false, error: 'Please check the date.' };
   }
   const target = gregorianToJDN(year, month, day);
   const check = jdnToGregorian(target);
   if (check.y !== year || check.m !== month || check.d !== day) {
-    return { ok: false, error: '없는 날짜예요. 다시 골라 주세요.' };
+    return { ok: false, error: 'That date does not exist. Please pick another date.' };
   }
 
   // 음력 연도 찾기: 그 해 1월 1일 <= target < 다음 해 1월 1일
@@ -148,11 +148,11 @@ export function solarToLunar(year, month, day) {
 
   const start = yearStartJdn(ly);
   if (start === null || target < start) {
-    return { ok: false, error: `음력은 ${LUNAR_FIRST_YEAR}년~${LUNAR_LAST_YEAR}년 사이만 볼 수 있어요.` };
+    return { ok: false, error: `Lunar dates are supported for years ${LUNAR_FIRST_YEAR}–${LUNAR_LAST_YEAR}.` };
   }
   const info = lunarYearInfo(ly);
   if (!info) {
-    return { ok: false, error: `음력은 ${LUNAR_FIRST_YEAR}년~${LUNAR_LAST_YEAR}년 사이만 볼 수 있어요.` };
+    return { ok: false, error: `Lunar dates are supported for years ${LUNAR_FIRST_YEAR}–${LUNAR_LAST_YEAR}.` };
   }
 
   let rest = target - start;
@@ -185,7 +185,7 @@ export function solarToLunar(year, month, day) {
     }
   }
   // 여기까지 오면 다음 해 초하루 (연도 경계 계산 오차)
-  return { ok: false, error: '음력 변환에 실패했어요. 날짜를 다시 확인해 주세요.' };
+  return { ok: false, error: 'Could not convert the lunar date. Please check the date.' };
 }
 
 /** 음력 날짜 표기: "음력 1977년 8월 21일" / 윤달이면 "음력 1977년 윤8월 21일" */

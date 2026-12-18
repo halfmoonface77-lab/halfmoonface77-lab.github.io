@@ -779,6 +779,8 @@ function expertDetailsHtml(saju) {
           <div class="fact"><span>10-year cycles</span><b>${saju.daeun.direction === 'forward' ? 'Forward' : 'Reverse'} · starts at age ${saju.daeun.startAge} (${esc(saju.daeun.startAgeText)})</b></div>
         </div>
         <div class="daeun-scroll" style="margin-top:12px">${daeunItems}</div>
+        ${saju.dstAmbiguous ? `<p class="tiny" style="margin-top:10px">Daylight-saving note: this clock time occurred twice on that date because the clocks fell back. We used the earlier (daylight-saving) occurrence. If you were born in the repeated hour after the clock change, the hour pillar may shift by one hour.</p>` : ''}
+        ${saju.input.unknownTime ? `<p class="tiny" style="margin-top:10px">Birth time unknown: the hour pillar is omitted and the day pillar uses your birth date. If your birthday falls on the day of a solar-term change (Ipchun or another monthly term), the year or month pillar could differ depending on the birth hour.</p>` : ''}
         <p style="margin-top:10px">Solar-term moments come from an astronomical solar-longitude calculation run in your browser. Daylight saving is looked up for your exact birth date, and the hour pillar uses local true solar time.</p>
       </div>
     </div>
@@ -1498,6 +1500,7 @@ function openPaymentSheet(productId) {
             ? 'Test checkout — no real charge. Live Paddle / PayPal checkout is coming soon.'
             : 'You will be taken to our payment partner to finish checkout.'
         }</p>
+        <p class="tiny" style="margin:8px 0 0">By paying you ask us to give you immediate access to this digital reading, and you acknowledge that once it is opened you lose your right to withdraw from the purchase. EU/UK consumers: the 14-day right of withdrawal does not apply once access begins.</p>
         <div class="btn-row">
           <button class="btn btn-ghost" data-modal-close>Cancel</button>
           <button class="btn btn-primary" data-modal-pay="${productId}">${isTestMode() ? `Pay ${singlePrice()} (test) & unlock` : `Pay ${singlePrice()}`}</button>
@@ -1559,6 +1562,7 @@ function openBundleSheet() {
             ? 'Test checkout — no real charge. Live Paddle / PayPal checkout is coming soon.'
             : 'You will be taken to our payment partner to finish checkout.'
         }</p>
+        <p class="tiny" style="margin:8px 0 0">By paying you ask us to give you immediate access to these three digital readings, and you acknowledge that once any of them is opened you lose your right to withdraw from the purchase. EU/UK consumers: the 14-day right of withdrawal does not apply once access begins.</p>
         <div class="btn-row">
           <button class="btn btn-ghost" data-modal-close>Cancel</button>
           <button class="btn btn-primary" data-modal-pay="bundle">${isTestMode() ? `Pay ${bundlePrice()} (test) & unlock all 3` : `Pay ${bundlePrice()}`}</button>

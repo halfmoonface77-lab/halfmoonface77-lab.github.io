@@ -19,6 +19,7 @@ import {
   localToUtcMs,
   utcMsToJd,
   resolveOffsetMinutes,
+  localTimeStatus,
   standardOffsetMinutes,
   trueSolarCorrectionMinutes,
   isValidTimeZone,
@@ -152,9 +153,9 @@ export function ganzhiAt(index) {
 
 const SAMHAP = {
   인오술: { 도화: '묘', 역마: '신', 화개: '술' },
-  해묘미: { 도화: '자', 역마: '해', 화개: '미' },
+  해묘미: { 도화: '자', 역마: '사', 화개: '미' },
   신자진: { 도화: '유', 역마: '인', 화개: '진' },
-  사유축: { 도화: '오', 역마: '사', 화개: '축' },
+  사유축: { 도화: '오', 역마: '해', 화개: '축' },
 };
 
 function samhapKeyOf(branchIdx) {
@@ -242,7 +243,9 @@ export function computeSaju(input) {
 
   const { year, month, day } = solarInput;
   const unknownTime = !!input.unknownTime || input.hour === null || input.hour === undefined;
-  let hour = unknownTime ? 0 : Number(input.hour);
+  // 시간을 모를 때는 정오를 기준점으로 쓴다. 자정을 기준점으로 잡으면 DST 보정(−60분)이
+  // 날짜를 전날로 넘겨 일주가 하루 어긋나기 때문이다.
+  let hour = unknownTime ? 12 : Number(input.hour);
   let minute = unknownTime ? 0 : Number(input.minute || 0);
 
   if (year < 1900 || year > 2100) {
@@ -254,11 +257,44 @@ export function computeSaju(input) {
     };
   }
 
+  // 달력에 실제로 있는 날짜인지 (2월 31일·평년 2월 29일 등 거부)
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+    return { ok: false, error: 'Please check your birth date.' };
+  }
+  const dateCheck = new Date(Date.UTC(year, month - 1, day));
+  if (
+    month < 1 || month > 12 || day < 1 ||
+    dateCheck.getUTCFullYear() !== year || dateCheck.getUTCMonth() !== month - 1 || dateCheck.getUTCDate() !== day
+  ) {
+    return { ok: false, error: 'That date does not exist. Please check your birth date.' };
+  }
+
+  if (!unknownTime) {
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !Number.isInteger(minute) || minute < 0 || minute > 59) {
+      return { ok: false, error: 'Please check the birth time.' };
+    }
+  }
+
   const dayBoundary = input.dayBoundary === 'zi23' ? 'zi23' : 'midnight';
   // 글로벌판은 진태양시 보정이 기본 켜짐. 명시적으로 false 를 준 경우에만 끈다.
   const solarTimeAdj = input.solarTimeAdj === undefined ? true : !!input.solarTimeAdj;
 
   const tz = isValidTimeZone(input.tz) ? input.tz : KST;
+
+  // DST 전환일: 건너뛴 시각(gap)은 거부하고, 두 번 반복되는 시각(ambiguous)은 앞선 해석을 쓴다.
+  let dstAmbiguous = false;
+  if (!unknownTime) {
+    const status = localTimeStatus(tz, year, month, day, hour, minute);
+    if (status.kind === 'gap') {
+      const hhmm = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+      return {
+        ok: false,
+        error: `${hhmm} did not exist on ${year}-${month}-${day} in ${tz} — the clocks jumped forward for daylight saving. Please check your birth time.`,
+      };
+    }
+    if (status.kind === 'ambiguous') dstAmbiguous = true;
+  }
+
   const stdOffsetMin = standardOffsetMinutes(tz, year);
   const actualOffsetMin = resolveOffsetMinutes(tz, year, month, day, hour, minute);
   const dstShiftMinutes = actualOffsetMin - stdOffsetMin;
@@ -452,6 +488,7 @@ export function computeSaju(input) {
     stdOffsetMinutes: stdOffsetMin,
     actualOffsetMinutes: actualOffsetMin,
     dstShiftMinutes,
+    dstAmbiguous,
     solarCorrectionMinutes,
     /** 현지 벽시계 입력값 */
     birthWall: { year, month, day, hour, minute },

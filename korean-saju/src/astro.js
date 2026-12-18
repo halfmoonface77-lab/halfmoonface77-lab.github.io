@@ -154,6 +154,36 @@ export function localToUtcMs(tz, y, m, d, hour = 0, minute = 0) {
   return naive - resolveOffsetMinutes(tz, y, m, d, hour, minute) * 60000;
 }
 
+/**
+ * 현지 벽시계 시각이 그 시간대에서 실제로 존재하는지 판정한다.
+ *  · normal    — 실제로 존재하는 시각 (offsets 1개)
+ *  · gap       — 서머타임 시작으로 건너뛴 없는 시각 (예: 뉴욕 3월 전환일 02:30)
+ *  · ambiguous — 서머타임 해제로 두 번 반복되는 시각 (offsets 2개, utcMs 는 앞선 해석)
+ */
+export function localTimeStatus(tz, y, m, d, hour = 0, minute = 0) {
+  const naive = Date.UTC(y, m - 1, d, hour, minute, 0);
+  const candidates = new Set([
+    tzOffsetMinutes(tz, naive - 86400000),
+    tzOffsetMinutes(tz, naive),
+    tzOffsetMinutes(tz, naive + 86400000),
+  ]);
+  const matches = [];
+  for (const off of candidates) {
+    const utcMs = naive - off * 60000;
+    const p = utcMsToZonedParts(utcMs, tz);
+    if (
+      p.y === y && p.m === m && p.d === d && p.hour === hour && p.minute === minute &&
+      tzOffsetMinutes(tz, utcMs) === off && !matches.some((x) => x.utcMs === utcMs)
+    ) {
+      matches.push({ offset: off, utcMs });
+    }
+  }
+  matches.sort((a, b) => a.utcMs - b.utcMs);
+  if (!matches.length) return { kind: 'gap', offsets: [], utcMs: null };
+  if (matches.length > 1) return { kind: 'ambiguous', offsets: matches.map((x) => x.offset), utcMs: matches[0].utcMs };
+  return { kind: 'normal', offsets: [matches[0].offset], utcMs: matches[0].utcMs };
+}
+
 /** UTC 밀리초 → 그 시간대의 벽시계 {y,m,d,hour,minute,weekday} */
 export function utcMsToZonedParts(ms, tz) {
   const parts = partsFormatter(tz).formatToParts(new Date(ms));
