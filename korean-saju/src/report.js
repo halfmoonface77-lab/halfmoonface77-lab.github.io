@@ -61,7 +61,7 @@ export const QUESTIONS = [
     sub: 'The year ahead — first half, second half, and months to handle with care',
     teaser: 'A month-by-month 2027 forecast built on your chart',
     noteTitle: 'Calendar note',
-    note: 'By the solar calendar 2027 is the Jeong-Mi (丁未) Fire Goat year, and the year pillar turns at Ipchun on 3 February 2027. Until then — including January 2027 — the Red Horse (Byeong-O 丙午) still carries the year energy, and this reading covers that handover.',
+    note: 'By the solar calendar 2027 is the Jeong-Mi (丁未) Fire Goat year, and the year pillar turns at Ipchun on 3–4 February 2027 (4 February in Korea, 3 February in the Americas). Until then — including January 2027 — the Red Horse (Byeong-O 丙午) still carries the year energy, and this reading covers that handover.',
   },
   {
     id: 'career',
@@ -907,7 +907,7 @@ function buildLocalReport(saju, questionId, opts = {}) {
     kicker = `2027 · ${seunEn} — ${monthName(1)} still rides the Red Horse`;
     oneLiner = `2027 turns your chart into a ${tenGodEn(seun.tenGod).name} year — ${YEAR_ONELINE[seun.group]}.`;
     tldr = [
-      `2027 is ${seunEn}, the Fire Goat year; ${monthName(1)} still carries Byeong-O (Red Horse) energy until Ipchun on 3 Feb.`,
+      `2027 is ${seunEn}, the Fire Goat year; ${monthName(1)} still carries Byeong-O (Red Horse) energy until Ipchun on 3–4 Feb.`,
       `Year theme: ${tenGodEn(seun.tenGod).name} — ${YEAR_ONELINE[seun.group]}.`,
       `Push gently in ${good.join(', ')}; stay steady in ${bad.join(', ')}.`,
     ];
@@ -915,7 +915,7 @@ function buildLocalReport(saju, questionId, opts = {}) {
       heading: 'The year in one picture',
       paragraphs: [
         `${seunEn} stands as your 2027 year pillar — a ${tenGodEn(seun.tenGod).name} year for a ${dm.keyword} Day Master. It is ${YEAR_ONELINE[seun.group]}.`,
-        `January 2027 is a special month: the year pillar has not turned yet, so the Red Horse (Byeong-O 丙午) still colours it until Ipchun on 3 February. Use January to wrap up, clear the desk and set your intent.`,
+        `January 2027 is a special month: the year pillar has not turned yet, so the Red Horse (Byeong-O 丙午) still colours it until Ipchun on 3–4 February. Use January to wrap up, clear the desk and set your intent.`,
       ],
     });
     sections.push({
