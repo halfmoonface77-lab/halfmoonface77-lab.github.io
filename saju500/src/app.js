@@ -391,7 +391,7 @@ function formHtml(prefix, input = {}) {
         <div class="field">
           <label for="${prefix}-minute">분</label>
           <select id="${prefix}-minute" data-field="minute" ${unknown ? 'disabled' : ''}>
-            ${Array.from({ length: 12 }, (_, i) => i * 5)
+            ${Array.from({ length: 60 }, (_, m) => m)
               .map((m) => `<option value="${m}" ${m === (input.minute || 0) ? 'selected' : ''}>${pad(m)}분</option>`)
               .join('')}
           </select>
