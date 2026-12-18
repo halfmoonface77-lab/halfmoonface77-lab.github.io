@@ -28,12 +28,16 @@ import {
   PAYMENT_CONFIG,
   requestPayment,
   requestBundlePayment,
+  mountPayPalButton,
+  resumePendingPayment,
+  makeOrderId,
   hasUnlock,
   getUnlock,
   isTestMode,
   singlePrice,
   bundlePrice,
 } from './payment.js';
+import { captureRef, track, initTrack, screenOf, questionOf, REF_KEY } from './track.js';
 import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText, aiRetryHelpful } from './ai.js';
 import {
   ELEMENT_EN,
@@ -60,7 +64,6 @@ const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modal-root');
 const LAST_INPUT_KEY = 'koreansaju.lastInput.v1';
 const FONT_KEY = 'koreansaju_large_font';
-const REF_KEY = 'koreansaju.ref.v1';
 
 const BUSINESS = {
   brand: 'Korean Saju',
@@ -134,20 +137,19 @@ function toast(msg) {
   }, 2600);
 }
 
-/** ?ref= 유입 파라미터 추적 훅 — localStorage 저장 + CustomEvent */
+/** ?ref= / ?utm_source= 유입 파라미터 추적 — track.js 로 기록하고 훅을 노출한다 */
 function initRefTracking() {
   try {
-    const qs = new URLSearchParams(location.search);
-    const ref = (qs.get('ref') || '').trim().slice(0, 64);
-    if (ref) {
-      const rec = { ref, at: new Date().toISOString(), path: location.pathname + location.search };
+    const r = captureRef(location.search);
+    if (r.ref) {
+      const rec = { ref: r.ref, firstRef: r.firstRef, at: new Date().toISOString(), path: location.pathname + location.search };
       state.ref = rec;
-      saveJSON(REF_KEY, rec);
       window.dispatchEvent(new CustomEvent('koreansaju:ref', { detail: rec }));
     }
   } catch {
     /* 무시 */
   }
+  initTrack();
   window.koreanSajuRef = () => {
     try {
       return JSON.parse(localStorage.getItem(REF_KEY) || 'null');
@@ -155,6 +157,15 @@ function initRefTracking() {
       return null;
     }
   };
+}
+
+/** 화면 이동 때마다 퍼널 이벤트(page_view · chart_view)를 남긴다 */
+function trackScreen() {
+  const raw = location.hash.replace(/^#\/?/, '');
+  const screen = screenOf(raw);
+  track('page_view', { screen });
+  if (screen === 'chart') track('chart_view', { screen });
+  if (screen === 'question') track('question_view', { question: questionOf(raw) });
 }
 
 /** 공유 링크 — ?ref=source 를 붙여 유입 경로를 추적한다 */
@@ -228,8 +239,29 @@ function boot() {
     state.route = parseHash();
     render();
     window.scrollTo({ top: 0, behavior: 'auto' });
+    trackScreen();
   });
   render();
+  trackScreen();
+  // 모바일 PayPal 결제창에서 m_redirect_url 로 돌아온 경우(?imp_uid=…&merchant_uid=…) 서버 검증 후 잠금 해제
+  if (!isTestMode()) {
+    resumePendingPayment(location.search)
+      .then((res) => {
+        if (!res) return;
+        if (res.ok) {
+          toast('Payment complete — reading unlocked');
+          try {
+            history.replaceState(null, '', location.pathname + (location.hash || ''));
+          } catch {
+            /* 무시 */
+          }
+          render();
+        } else if (res.error) {
+          toast(res.error);
+        }
+      })
+      .catch(() => {});
+  }
 }
 
 function go(path) {
@@ -1420,10 +1452,12 @@ function handleAction(action, btn) {
       break;
     }
     case 'open-question':
+      track('question_click', { question: btn.dataset.q });
       go(`q/${btn.dataset.q}`);
       break;
     case 'open-bundle':
       state.picks = [];
+      track('bundle_click', { amount_cents: PAYMENT_CONFIG.bundleCents });
       go('bundle');
       break;
     case 'pick': {
@@ -1435,6 +1469,7 @@ function handleAction(action, btn) {
         toast(`You can pick ${BUNDLE.size} — remove one to swap it out.`);
         return;
       }
+      track('bundle_pick', { question: id, count: state.picks.length });
       render();
       break;
     }
@@ -1475,6 +1510,7 @@ function handleAction(action, btn) {
     case 'share':
     case 'share-report': {
       if (btn.dataset.q) state.lastQuestion = btn.dataset.q;
+      track('share_click', { channel: 'share_card', question: btn.dataset.q || state.lastQuestion || '' });
       go('share');
       break;
     }
@@ -1489,6 +1525,7 @@ function handleAction(action, btn) {
       break;
     }
     case 'download-card': {
+      track('share_click', { channel: 'save_png' });
       const canvas = document.getElementById('share-canvas-hidden');
       if (!canvas) return;
       const a = document.createElement('a');
@@ -1499,29 +1536,35 @@ function handleAction(action, btn) {
       break;
     }
     case 'copy-link': {
+      track('share_click', { channel: 'copy_link' });
       copyText(siteUrl('share'), 'Link copied');
       break;
     }
     case 'copy-text': {
+      track('share_click', { channel: 'copy_text' });
       copyText(shareText(state.saju, state.lastQuestion || 'love', null) + `\n${siteUrl('share')}`, 'Text copied');
       break;
     }
     case 'share-x': {
+      track('share_click', { channel: 'x' });
       const text = shareText(state.saju, state.lastQuestion || 'love', null).split('\n')[0];
       window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(siteUrl('x'))}`, '_blank', 'noopener');
       break;
     }
     case 'share-whatsapp': {
+      track('share_click', { channel: 'whatsapp' });
       const text = `${shareText(state.saju, state.lastQuestion || 'love', null)}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
       break;
     }
     case 'share-instagram': {
+      track('share_click', { channel: 'instagram' });
       downloadCard();
       copyText(`${shareText(state.saju, state.lastQuestion || 'love', null)}`, 'Caption copied — paste it with the saved card in Instagram');
       break;
     }
     case 'share-native': {
+      track('share_click', { channel: 'native' });
       const canvas = document.getElementById('share-canvas-hidden');
       const caption = shareText(state.saju, state.lastQuestion || 'love', null);
       if (canvas && canvas.toBlob && navigator.canShare) {
@@ -1562,6 +1605,9 @@ function downloadCard() {
 function openPaymentSheet(productId) {
   const q = QUESTION_BY_ID[productId];
   if (!q) return;
+  const live = !isTestMode();
+  const livePayPal = live && PAYMENT_CONFIG.provider === 'paypal';
+  track('pay_open', { product: productId, amount_cents: PAYMENT_CONFIG.priceCents, mode: live ? 'live' : 'test' });
   modalRoot.innerHTML = `
     <div class="modal-backdrop" data-modal="backdrop">
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Checkout">
@@ -1573,13 +1619,16 @@ function openPaymentSheet(productId) {
         </div>
         <p class="mode-note">${
           isTestMode()
-            ? 'Test checkout — no real charge. Live Paddle / PayPal checkout is coming soon.'
-            : 'You will be taken to our payment partner to finish checkout.'
+            ? 'Test checkout — no real charge. Live PayPal checkout (USD) is coming soon.'
+            : livePayPal
+              ? 'Pay with PayPal — the PayPal button below finishes checkout in US dollars.'
+              : 'You will be taken to our payment partner to finish checkout.'
         }</p>
         <p class="tiny" style="margin:8px 0 0">By paying you ask us to give you immediate access to this digital reading, and you acknowledge that once it is opened you lose your right to withdraw from the purchase. EU/UK consumers: the 14-day right of withdrawal does not apply once access begins.</p>
+        ${livePayPal ? '<div class="portone-ui-container" data-portone-ui-type="paypal-spb" style="margin-top:12px;min-height:48px"></div>' : ''}
         <div class="btn-row">
           <button class="btn btn-ghost" data-modal-close>Cancel</button>
-          <button class="btn btn-primary" data-modal-pay="${productId}">${isTestMode() ? `Pay ${singlePrice()} (test) & unlock` : `Pay ${singlePrice()}`}</button>
+          ${livePayPal ? '' : `<button class="btn btn-primary" data-modal-pay="${productId}">${isTestMode() ? `Pay ${singlePrice()} (test) & unlock` : `Pay ${singlePrice()}`}</button>`}
         </div>
       </div>
     </div>`;
@@ -1588,10 +1637,39 @@ function openPaymentSheet(productId) {
   modalRoot.querySelector('[data-modal="backdrop"]').addEventListener('click', (e) => {
     if (e.target.dataset.modal === 'backdrop') closeModal();
   });
+
+  if (livePayPal) {
+    const container = modalRoot.querySelector('.portone-ui-container');
+    const productName = `Korean Saju · ${q.title}`;
+    track('pay_start', { product: productId, amount_cents: PAYMENT_CONFIG.priceCents, provider: 'paypal' });
+    mountPayPalButton({
+      container,
+      productIds: [productId],
+      amountCents: PAYMENT_CONFIG.priceCents,
+      orderId: makeOrderId(productId),
+      productName,
+      productNames: { [productId]: productName },
+      sajuKey: sajuKeyOf(state.saju),
+    })
+      .then((res) => {
+        if (!res.ok) {
+          toast(res.error || 'Payment could not be completed.');
+          return;
+        }
+        closeModal();
+        track('pay_complete', { product: productId, amount_cents: res.amountCents || PAYMENT_CONFIG.priceCents, mode: res.mode || 'live' });
+        toast('Payment complete — reading unlocked');
+        render();
+      })
+      .catch((err) => toast((err && err.message) || 'Could not start PayPal checkout.'));
+    return;
+  }
+
   const payBtn = modalRoot.querySelector('[data-modal-pay]');
   payBtn.addEventListener('click', async () => {
     payBtn.disabled = true;
     payBtn.innerHTML = `<span class="spinner"></span>Processing…`;
+    track('pay_start', { product: productId, amount_cents: PAYMENT_CONFIG.priceCents, mode: isTestMode() ? 'test' : 'live' });
     const res = await requestPayment({
       productId,
       productName: `Korean Saju · ${q.title}`,
@@ -1604,6 +1682,7 @@ function openPaymentSheet(productId) {
       return;
     }
     closeModal();
+    track('pay_complete', { product: productId, amount_cents: res.amountCents || PAYMENT_CONFIG.priceCents, mode: res.mode || 'test' });
     toast(res.mode === 'test' ? 'Test payment complete — reading unlocked' : 'Payment complete — reading unlocked');
     render();
   });
@@ -1617,12 +1696,18 @@ function openBundleSheet() {
   if (!state.saju) return;
   const ids = [...state.picks];
   if (ids.length !== BUNDLE.size) return;
+  const live = !isTestMode();
+  const livePayPal = live && PAYMENT_CONFIG.provider === 'paypal';
   const names = ids
     .map((id) => {
       const q = QUESTION_BY_ID[id] || { emoji: '🔮', title: id };
       return `<li>${q.emoji} ${esc(q.title)}</li>`;
     })
     .join('');
+  const productNames = Object.fromEntries(
+    ids.map((id) => [id, `Korean Saju · ${QUESTION_BY_ID[id] ? QUESTION_BY_ID[id].title : id}`]),
+  );
+  track('pay_open', { product: 'bundle', amount_cents: PAYMENT_CONFIG.bundleCents, mode: live ? 'live' : 'test' });
   modalRoot.innerHTML = `
     <div class="modal-backdrop" data-modal="backdrop">
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Bundle checkout">
@@ -1635,13 +1720,16 @@ function openBundleSheet() {
         </div>
         <p class="mode-note">${
           isTestMode()
-            ? 'Test checkout — no real charge. Live Paddle / PayPal checkout is coming soon.'
-            : 'You will be taken to our payment partner to finish checkout.'
+            ? 'Test checkout — no real charge. Live PayPal checkout (USD) is coming soon.'
+            : livePayPal
+              ? 'Pay with PayPal — the PayPal button below finishes checkout in US dollars.'
+              : 'You will be taken to our payment partner to finish checkout.'
         }</p>
         <p class="tiny" style="margin:8px 0 0">By paying you ask us to give you immediate access to these three digital readings, and you acknowledge that once any of them is opened you lose your right to withdraw from the purchase. EU/UK consumers: the 14-day right of withdrawal does not apply once access begins.</p>
+        ${livePayPal ? '<div class="portone-ui-container" data-portone-ui-type="paypal-spb" style="margin-top:12px;min-height:48px"></div>' : ''}
         <div class="btn-row">
           <button class="btn btn-ghost" data-modal-close>Cancel</button>
-          <button class="btn btn-primary" data-modal-pay="bundle">${isTestMode() ? `Pay ${bundlePrice()} (test) & unlock all 3` : `Pay ${bundlePrice()}`}</button>
+          ${livePayPal ? '' : `<button class="btn btn-primary" data-modal-pay="bundle">${isTestMode() ? `Pay ${bundlePrice()} (test) & unlock all 3` : `Pay ${bundlePrice()}`}</button>`}
         </div>
       </div>
     </div>`;
@@ -1650,14 +1738,44 @@ function openBundleSheet() {
   modalRoot.querySelector('[data-modal="backdrop"]').addEventListener('click', (e) => {
     if (e.target.dataset.modal === 'backdrop') closeModal();
   });
+
+  if (livePayPal) {
+    const container = modalRoot.querySelector('.portone-ui-container');
+    track('pay_start', { product: 'bundle', amount_cents: PAYMENT_CONFIG.bundleCents, provider: 'paypal' });
+    mountPayPalButton({
+      container,
+      productIds: ids,
+      amountCents: PAYMENT_CONFIG.bundleCents,
+      orderId: makeOrderId('bundle'),
+      productName: 'Korean Saju · 3-question bundle',
+      productNames,
+      sajuKey: sajuKeyOf(state.saju),
+    })
+      .then((res) => {
+        if (!res.ok) {
+          toast(res.error || 'Payment could not be completed.');
+          return;
+        }
+        closeModal();
+        state.picks = [];
+        track('pay_complete', { product: 'bundle', amount_cents: res.amountCents || PAYMENT_CONFIG.bundleCents, mode: res.mode || 'live' });
+        toast('3 readings unlocked');
+        go(`q/${ids[0]}`);
+        render();
+      })
+      .catch((err) => toast((err && err.message) || 'Could not start PayPal checkout.'));
+    return;
+  }
+
   const payBtn = modalRoot.querySelector('[data-modal-pay]');
   payBtn.addEventListener('click', async () => {
     payBtn.disabled = true;
     payBtn.innerHTML = `<span class="spinner"></span>Processing…`;
+    track('pay_start', { product: 'bundle', amount_cents: PAYMENT_CONFIG.bundleCents, mode: isTestMode() ? 'test' : 'live' });
     const res = await requestBundlePayment({
       productIds: ids,
       sajuKey: sajuKeyOf(state.saju),
-      productNames: Object.fromEntries(ids.map((id) => [id, `Korean Saju · ${QUESTION_BY_ID[id] ? QUESTION_BY_ID[id].title : id}`])),
+      productNames,
     });
     if (!res.ok) {
       payBtn.disabled = false;
@@ -1667,6 +1785,7 @@ function openBundleSheet() {
     }
     closeModal();
     state.picks = [];
+    track('pay_complete', { product: 'bundle', amount_cents: res.amountCents || PAYMENT_CONFIG.bundleCents, mode: res.mode || 'test' });
     toast(res.mode === 'test' ? 'Test payment complete — 3 readings unlocked' : '3 readings unlocked');
     go(`q/${ids[0]}`);
     render();
