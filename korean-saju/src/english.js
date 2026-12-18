@@ -4,6 +4,23 @@
  * 엔진(astro.js·saju-engine.js)은 한국 만세력 용어(갑·자·목…)를 그대로 쓰고,
  * 화면과 AI 프롬프트에 나가는 말만 이 파일을 거쳐 영어로 바꾼다.
  */
+import { SOLAR_TERM_EN } from './astro.js';
+
+/** 절기 한글 이름 → 영문 (예: 소서 → Soseo (Minor Heat)) */
+export function solarTermEn(ko) {
+  return SOLAR_TERM_EN[ko] || ko || '—';
+}
+
+/**
+ * 무료 차트 'Element to add' 문구.
+ * 실제로 0%로 비어 있을 때만 missing 이라고 말하고,
+ * 1%↑로 있으면 'low · needs balance' 문구로 쓴다.
+ */
+export function elementToAddNote(fillEl, counts) {
+  const n = counts && typeof counts === 'object' ? Number(counts[fillEl] || 0) : 0;
+  if (n === 0) return 'missing from your chart, so adding it on purpose settles your mind';
+  return 'low in your chart and needs balance; add it on purpose';
+}
 
 export const STEM_EN = {
   갑: { roman: 'Gap', han: '甲', element: 'Wood', polarity: 'Yang' },

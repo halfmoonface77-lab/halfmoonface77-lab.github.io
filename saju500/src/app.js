@@ -1009,7 +1009,7 @@ function gateView(q, report, saju) {
         <li>${esc(q.sub)}</li>
         <li>${esc(q.teaser)}</li>
         <li>바로 해볼 수 있는 행동 3가지</li>
-        <li>이번 달·올해 흐름과 조심할 시기</li>
+        <li>이번 달과 한 해 흐름, 조심할 시기</li>
       </ul>
       <div class="mode-note" style="font-size:calc(14.5px * var(--fs));margin-top:16px;border-left:3px solid #ddd8fa;padding-left:12px;color:#64748b">${isTestMode() ? '지금은 <b>500원 테스트 결제(체험)</b> 모드예요. 실제 돈은 나가지 않고 바로 열람돼요.' : '토스페이먼츠로 결제돼요.'}</div>
     </div>

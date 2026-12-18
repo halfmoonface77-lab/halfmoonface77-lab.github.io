@@ -130,3 +130,15 @@ export function utcOffsetLabel(offsetMinutes) {
   const m = abs % 60;
   return `UTC${sign}${h}${m ? `:${String(m).padStart(2, '0')}` : ''}`;
 }
+
+/**
+ * 경도 표기 — 부호 대신 절댓값 + E/W 로 통일한다.
+ *  -74.006 → '74.006°W' · 126.978 → '126.978°E' · 0 → '0°'
+ */
+export function formatLongitude(lon) {
+  const n = Number(lon);
+  if (!Number.isFinite(n)) return '—';
+  const abs = Math.abs(n);
+  if (abs === 0) return '0°';
+  return `${Number(abs.toFixed(3))}°${n > 0 ? 'E' : 'W'}`;
+}

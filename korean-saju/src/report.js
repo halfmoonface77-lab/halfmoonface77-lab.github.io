@@ -50,8 +50,8 @@ export const QUESTIONS = [
     emoji: '❤️',
     cat: 'bond',
     title: 'Love & Compatibility',
-    sub: 'How you love, who fits you, and when the door opens',
-    teaser: 'Your love signature, the people who fit your chart, and the months ahead',
+    sub: 'How you love, who fits you, and when the door opens into 2027',
+    teaser: 'Your love signature, the people who fit your chart, and the months ahead into 2027',
   },
   {
     id: 'newyear',
@@ -69,7 +69,7 @@ export const QUESTIONS = [
     cat: 'now',
     title: 'Career & Wealth Flow',
     sub: 'When to move, ask, invest — and when to hold steady',
-    teaser: 'Your work nature, money windows, and timing for the road ahead',
+    teaser: 'Your work nature, money windows, and timing entering 2027',
   },
   {
     id: 'auspicious',
@@ -84,8 +84,8 @@ export const QUESTIONS = [
     emoji: '💪',
     cat: 'now',
     title: 'Health & Energy Balance',
-    sub: 'Where your body tires first — and how it recharges',
-    teaser: 'Your element body map, energy dips, and recovery rhythm',
+    sub: 'Where your body tires first — and how entering 2027 will treat it',
+    teaser: 'Your element body map, energy dips, and recovery rhythm for 2027',
   },
   {
     id: 'hidden',
@@ -417,16 +417,36 @@ const DAY_LINE = {
 
 /* ───────────────────────── 일주 풀이·월운·오늘 ───────────────────────── */
 
+/**
+ * 이 날짜를 '한 해 흐름'으로 읽을 때 가리킬 해.
+ * 12월이면 남은 두어 주가 아니라 곧 다가오는 새해(다음 해)를 한 해 흐름으로 본다.
+ *  예) 2026-12-18 → 2027(정미) · 2027-01-15 → 2027(정미) · 2026-11-15 → 2026(병오)
+ */
+export function readingYearOf(dateStr) {
+  const [y, m] = String(dateStr).split('-').map(Number);
+  return m === 12 ? y + 1 : y;
+}
+
 export function flowOf(saju, dateStr) {
   const today = sajuOfDate(dateStr);
+  const [calendarYear, calendarMonth] = String(dateStr).split('-').map(Number);
+  const readingYear = readingYearOf(dateStr);
+  // 한 해 흐름은 그 해 입춘 이후(6월 1일은 항상 입춘 뒤)의 년주로 세운다.
+  // 12월엔 아직 병오년 기운이 남아 있어도, 메뉴와 풀이가 가리킬 해는 다가오는 정미년이다.
+  const yearAnchor = sajuOfDate(`${readingYear}-06-01`);
   const dayStem = saju.dayMaster.stemIdx;
   const monthStemIdx = today.pillars.month.stemIdx;
   const monthTenGod = tenGodOf(dayStem, monthStemIdx);
   const dayTenGod = tenGodOf(dayStem, today.pillars.day.stemIdx);
-  const yearTenGod = tenGodOf(dayStem, today.pillars.year.stemIdx);
+  const yearTenGod = tenGodOf(dayStem, yearAnchor.pillars.year.stemIdx);
   return {
     dateStr,
-    yearGanji: today.pillars.year.ko,
+    calendarYear,
+    calendarMonth,
+    readingYear,
+    isUpcomingYear: readingYear !== calendarYear,
+    yearGanji: yearAnchor.pillars.year.ko,
+    yearHanja: yearAnchor.pillars.year.han,
     yearTenGod,
     yearGroup: TEN_GOD_GROUP[yearTenGod],
     monthGanji: today.pillars.month.ko,
@@ -439,6 +459,24 @@ export function flowOf(saju, dateStr) {
     daeun: currentDaeun(saju, dateStr),
     flow: today,
   };
+}
+
+/** 간지에서 영문 해 이름을 만든다: 정미 → 'Fire Goat', 병오 → 'Fire Horse' */
+function yearNameEn(ganji) {
+  const g = String(ganji || '');
+  if (g.length !== 2 || !STEM_EN[g[0]] || !BRANCH_EN[g[1]]) return '';
+  return `${STEM_EN[g[0]].element} ${BRANCH_EN[g[1]].animal}`;
+}
+
+/** 연말이면 'entering 2027 (Fire Goat, Jeong-Mi)' 중심, 아니면 올해 흐름 한 줄 */
+function yearAheadEn(flow) {
+  const gz = ganjiEn(flow.yearGanji);
+  const name = yearNameEn(flow.yearGanji);
+  const god = tenGodEn(flow.yearTenGod).name;
+  if (flow.isUpcomingYear) {
+    return `Entering ${flow.readingYear} — the ${gz} year${name ? `, the ${name}` : ''} — brings ${god} energy to your chart: ${YEAR_ONELINE[flow.yearGroup]}. Frame the year ahead around that turn, with this month as the threshold.`;
+  }
+  return `This year — the ${gz} year${name ? `, the ${name}` : ''} — carries ${god} energy for your chart: ${YEAR_ONELINE[flow.yearGroup]}.`;
 }
 
 export function dailyLine(saju, dateStr = todayString()) {
@@ -870,9 +908,10 @@ function buildLocalReport(saju, questionId, opts = {}) {
       ],
     });
     sections.push({
-      heading: 'The months ahead',
+      heading: flow.isUpcomingYear ? `The months ahead — entering ${flow.readingYear}` : 'The months ahead',
       paragraphs: [
         `This month is a ${tenGodEn(flow.monthTenGod).name} month — ${MONTH_FLAVOR[flow.monthGroup]} ${monthLines(months3)}`,
+        yearAheadEn(flow),
         hot.length
           ? `Your love window opens around ${hot.slice(0, 2).map((m) => `${monthName(m.month)} (${m.relation === '육합' ? 'Six-Harmony month' : m.relation === '반합' ? 'Half-Combination month' : 'partner star month'})`).join(' and ')}. Make plans there rather than waiting to be found.`
           : `No dramatic month is flagged in the next six months, so love grows through consistency — keep showing up in the places where your people gather.`,
@@ -982,6 +1021,7 @@ function buildLocalReport(saju, questionId, opts = {}) {
       heading: 'Timing: move or hold',
       paragraphs: [
         `This month is ${tenGodEn(flow.monthTenGod).name} (${ganjiRoman(flow.monthGanji)}) — ${MONTH_FLAVOR[flow.monthGroup]}`,
+        yearAheadEn(flow),
         `Coming months: ${monthLines(months3)}`,
       ],
     });
@@ -1065,6 +1105,7 @@ function buildLocalReport(saju, questionId, opts = {}) {
       paragraphs: [
         `This month is ${tenGodEn(flow.monthTenGod).name} (${ganjiRoman(flow.monthGanji)}) — ${flow.monthGroup === '관성' ? 'pressure is higher, so watch your shoulders, sleep and caffeine.' : flow.monthGroup === '재성' ? 'busy with practical matters — keep meals on time to keep energy steady.' : flow.monthGroup === '식상' ? 'high output month — you will feel like going hard, so plan recovery on purpose.' : flow.monthGroup === '인성' ? 'a repair month — this is the best time to build a healthier routine.' : 'social energy is high — enjoy it, and get your sleep back the next night.'}`,
         `Next three months: ${monthLines(months3)}`,
+        yearAheadEn(flow),
       ],
     });
     sections.push({

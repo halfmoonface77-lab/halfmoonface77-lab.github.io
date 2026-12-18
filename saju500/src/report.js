@@ -28,7 +28,7 @@ export const BUNDLE = { size: 3, price: 1200, save: 300 };
 
 /** 질문 묶음 — 8개를 한 화면에서 10초 안에 훑을 수 있게 두 갈래로 나눈다 */
 export const QUESTION_CATS = [
-  { id: 'now', label: '지금의 운', hint: '건강 · 돈 · 일 · 내년' },
+  { id: 'now', label: '지금의 운', hint: '건강 · 돈 · 일 · 2027' },
   { id: 'bond', label: '인연과 날', hint: '연애 · 궁합 · 재회 · 택일' },
 ];
 
@@ -37,9 +37,9 @@ export const QUESTIONS = [
     id: 'health',
     emoji: '💪',
     cat: 'now',
-    title: '올해 건강·체력운',
-    sub: '내 몸이 어디서 먼저 지치는지',
-    teaser: '지금 대운의 몸 상태부터 이번 달 회복 타이밍까지',
+    title: '2027 건강·체력운',
+    sub: '다가오는 한 해, 내 몸이 어디서 먼저 지치는지',
+    teaser: '2027년의 몸 상태부터 이번 달 회복 타이밍까지',
   },
   {
     id: 'money',
@@ -69,9 +69,9 @@ export const QUESTIONS = [
     id: 'love',
     emoji: '❤️',
     cat: 'bond',
-    title: '올해 연애·인연운',
-    sub: '새 인연이 들어오는 달과 만남의 결',
-    teaser: '내 사주로 보는 인연의 문과 만남 타이밍',
+    title: '2027 연애·인연운',
+    sub: '2027년 새 인연이 들어오는 달과 만남의 결',
+    teaser: '내 사주로 보는 2027년 인연의 문과 만남 타이밍',
   },
   {
     id: 'match',
@@ -161,7 +161,7 @@ const TERM_FIXES = [
   [/([가-힣]{2})\s*일주/g, '$1 기질'],
   [/일주/g, '기질'],
   [/월운/g, '이달 흐름'],
-  [/세운/g, '올해 운'],
+  [/세운/g, '한 해 운'],
   [/대운/g, '10년 흐름'],
   [/순행/g, '앞으로 가는 방향'],
   [/역행/g, '뒤로 짚는 방향'],
@@ -687,17 +687,37 @@ export function sajuOfDate(dateStr) {
   return computeSaju({ year: y, month: m, day: d, unknownTime: true });
 }
 
-/** 사용자 사주 vs 특정 날짜의 월운·일진 */
+/**
+ * 이 날짜를 '한 해 흐름'으로 읽을 때 가리킬 해.
+ * 12월이면 남은 두어 주가 아니라 곧 다가오는 새해(다음 해)를 한 해 흐름으로 본다.
+ *  예) 2026-12-18 → 2027(정미년) · 2027-01-15 → 2027(정미년) · 2026-11-15 → 2026(병오년)
+ */
+export function readingYearOf(dateStr) {
+  const [y, m] = String(dateStr).split('-').map(Number);
+  return m === 12 ? y + 1 : y;
+}
+
+/** 사용자 사주 vs 특정 날짜의 월운·일진 · 한 해 흐름 */
 export function flowOf(saju, dateStr) {
   const today = sajuOfDate(dateStr);
+  const [calendarYear, calendarMonth] = String(dateStr).split('-').map(Number);
+  const readingYear = readingYearOf(dateStr);
+  // 한 해 흐름은 그 해 입춘 이후(6월 1일은 항상 입춘 뒤)의 년주로 세운다.
+  // 12월엔 아직 병오년 기운이 남아 있어도, 메뉴와 풀이가 가리킬 해는 다가오는 정미년이다.
+  const yearAnchor = sajuOfDate(`${readingYear}-06-01`);
   const dayStem = saju.dayMaster.stemIdx;
   const monthStemIdx = today.pillars.month.stemIdx;
   const monthTenGod = tenGodOf(dayStem, monthStemIdx);
   const dayTenGod = tenGodOf(dayStem, today.pillars.day.stemIdx);
-  const yearTenGod = tenGodOf(dayStem, today.pillars.year.stemIdx);
+  const yearTenGod = tenGodOf(dayStem, yearAnchor.pillars.year.stemIdx);
   return {
     dateStr,
-    yearGanji: today.pillars.year.ko,
+    calendarYear,
+    calendarMonth,
+    readingYear,
+    isUpcomingYear: readingYear !== calendarYear,
+    yearGanji: yearAnchor.pillars.year.ko,
+    yearHanja: yearAnchor.pillars.year.han,
     yearTenGod,
     yearGroup: TEN_GOD_GROUP[yearTenGod],
     monthGanji: today.pillars.month.ko,
@@ -865,8 +885,22 @@ function daeunRelation(saju, d) {
   return `이 대운의 지지 ${josa(dKo, '은', '는')} 배우자궁 ${josa(dayKo, '과', '와')} 크게 부딪히지 않아. 관계는 급하게 만들기보다 생활 리듬을 맞추는 쪽이 이겨.`;
 }
 
+/** 한 해 흐름을 가리키는 말 — 12월이면 다가오는 새해를 가리킨다 */
+function yearPhrase(flow) {
+  return flow.isUpcomingYear ? `다가오는 ${flow.readingYear}년(${flow.yearGanji}년)` : `올해(${flow.yearGanji}년)`;
+}
+function yearTopic(flow) {
+  return flow.isUpcomingYear ? `${flow.readingYear}년은` : '올해는';
+}
+function yearOf(flow) {
+  return flow.isUpcomingYear ? `${flow.readingYear}년` : '올해';
+}
+function yearHeading(flow) {
+  return flow.isUpcomingYear ? `${flow.readingYear}년(${flow.yearGanji}년)` : `올해(${flow.yearGanji}년)`;
+}
+
 function seunSummary(saju, flow) {
-  return `올해(${flow.yearGanji}년)는 '${GROUP_WORD[flow.yearGroup]}' 흐름이 오는 해야.`;
+  return `${yearPhrase(flow)}은 '${GROUP_WORD[flow.yearGroup]}' 흐름이 오는 해야.`;
 }
 
 const FLOW_AREA = {
@@ -1582,7 +1616,7 @@ function buildReportRaw(saju, questionId, opts = {}) {
         paragraphs: [daeunSummary(d), daeunTxt.health, DAEUN_DIRECTION[saju.daeun ? saju.daeun.direction : '순행']],
       },
       {
-        heading: `올해의 컨디션 : ${flow.yearGanji}년`,
+        heading: `${flow.isUpcomingYear ? `다가오는 ${flow.readingYear}년의 컨디션` : '올해의 컨디션'} : ${flow.yearGanji}년`,
         paragraphs: [seunSummary(saju, flow), FLOW_AREA.health[flow.yearGroup]],
       },
       {
@@ -1599,9 +1633,9 @@ function buildReportRaw(saju, questionId, opts = {}) {
     ].filter((x) => x.paragraphs.filter(Boolean).length);
 
     const oneLinerPick = [
-      `${d.ganji} 대운(${daeunTxt.title}) · 올해는 ${flow.yearTenGod}의 해 — ${low ? '체력을 아껴 쓰는 쪽이 이기는 구간' : '쓰는 만큼 채워야 오래 가는 구간'}이야.`,
+      `${d.ganji} 대운(${daeunTxt.title}) · ${yearTopic(flow)} ${flow.yearTenGod}의 해 — ${low ? '체력을 아껴 쓰는 쪽이 이기는 구간' : '쓰는 만큼 채워야 오래 가는 구간'}이야.`,
       `몸이 약한 자리는 ${ELEMENT_BODY[weakEl]} · ${saju.strength.label} ${Math.round(saju.strength.supportPct)}% — 이번 달은 ${flow.monthTenGod} 기운이라 ${flow.monthGroup === '관성' || flow.monthGroup === '재성' ? '일보다 잠을 먼저 챙겨야 하는 달' : '회복을 붙이면 체력이 오르는 달'}이야.`,
-      `지금은 ${d.ganji} 대운 ${d.startAge}~${d.endAge}세. ${low ? '무리한 확장보다 잠과 끼니를 지키는 게 이번 해의 건강법이야.' : '기운이 넘치니 운동으로 빼주는 게 이번 해의 건강법이야.'}`,
+      `지금은 ${d.ganji} 대운 ${d.startAge}~${d.endAge}세. ${low ? '무리한 확장보다 잠과 끼니를 지키는 게' : '기운이 넘치니 운동으로 빼주는 게'} ${yearOf(flow)}의 건강법이야.`,
     ];
 
     return {
@@ -1893,7 +1927,7 @@ function buildReportRaw(saju, questionId, opts = {}) {
         ],
       },
       {
-        heading: `올해(${flow.yearGanji}년) 인연이 들어오는 문`,
+        heading: `${yearHeading(flow)} 인연이 들어오는 문`,
         paragraphs: [seunSummary(saju, flow), LOVE_YEAR[flow.yearGroup], daeunRelation(saju, d)],
       },
       {
@@ -1924,14 +1958,14 @@ function buildReportRaw(saju, questionId, opts = {}) {
       title: QUESTION_BY_ID[questionId].title,
       kicker: `${saju.gender || '여'} · '${f.ilju[0]}' 기질 · 인연 자리 ${dayBranchKo} · ${spouseGroup === '재성' ? '돈 기운' : '책임 기운'} ${spouseCount}개 · '${d.ganji}' 흐름`,
       oneLiner: pick([
-        `'${d.ganji}' 흐름의 ${GROUP_WORD[d.group]} · 올해는 ${GROUP_WORD[flow.yearGroup]} 흐름의 해 — ${openMonths.length ? `${openMonths[0].label}에 인연이 실제로 움직여` : '지금은 내 생활을 정리할 때'}야.`,
+        `'${d.ganji}' 흐름의 ${GROUP_WORD[d.group]} · ${yearTopic(flow)} ${GROUP_WORD[flow.yearGroup]} 흐름의 해 — ${openMonths.length ? `${openMonths[0].label}에 인연이 실제로 움직여` : '지금은 내 생활을 정리할 때'}야.`,
         `끌리는 사람은 ${ELEMENT_HANJA[spouseEl]}(${spouseEl}) 기운 · 이번 달은 ${flow.monthTenGod}의 달 — ${flow.monthGroup === '인성' ? '연락보다 정리에 집중하는 쪽이 나아' : '먼저 말을 꺼내는 쪽이 이겨'}.`,
-        `배우자궁 ${dayBranchKo} · 올해 인연은 ${flow.yearGroup === '관성' || flow.yearGroup === '재성' ? '현실적인 만남에서' : '내가 움직일 때'} 열리는 해야.`,
+        `배우자궁 ${dayBranchKo} · ${yearOf(flow)} 인연은 ${flow.yearGroup === '관성' || flow.yearGroup === '재성' ? '현실적인 만남에서' : '내가 움직일 때'} 열리는 해야.`,
       ]),
       sections,
       actions: [
         openMonths.length
-          ? `${openMonths[0].label}(${openMonths[0].ganji})에 잡아둔 일정 하나는 꼭 사람 만나는 자리로 바꿔봐. 그 달이 올해 인연의 문이야.`
+          ? `${openMonths[0].label}(${openMonths[0].ganji})에 잡아둔 일정 하나는 꼭 사람 만나는 자리로 바꿔봐. 그 달이 ${yearOf(flow)} 인연의 문이야.`
           : '지금 석 달은 사람을 새로 만나는 자리보다, 이미 아는 사람에게 연락하는 쪽이 효율적이야. 한 명만 골라 안부를 물어봐.',
         `${ELEMENT_HANJA[spouseEl]}(${spouseEl}) 기운을 살리는 자리를 하나 정해. ${spouseEl === '수' ? '물가·조용한 카페' : spouseEl === '목' ? '공원·산책로' : spouseEl === '화' ? '볕 드는 낮' : spouseEl === '토' ? '동네 익숙한 곳' : '정리된 공간'}에서 만나는 약속이 잘 풀려.`,
         meetDays.length
@@ -1969,7 +2003,7 @@ function buildReportRaw(saju, questionId, opts = {}) {
         heading: `${plan.year} ${seun.ganji}년이 오는 자리`,
         paragraphs: [
           `${plan.year}년은 ${seun.ganji}(${seun.hanja})년이야. 입춘인 ${ip.y}년 ${ip.m}월 ${ip.d}일부터 2028년 입춘 전까지가 2027년 기운이고, 그 전 1월은 아직 2026년 병오년 기운이 남아 있어.`,
-          `올해의 위 글자 '${seun.stem}'은 ${tenGodPlain(seun.tenGod)}, 아래 글자 '${seun.branch}'은 ${tenGodPlain(seun.branchGod)} 결이야. ${FLOW_YEAR[seun.group]}`,
+          `${plan.year}년의 위 글자 '${seun.stem}'은 ${tenGodPlain(seun.tenGod)}, 아래 글자 '${seun.branch}'은 ${tenGodPlain(seun.branchGod)} 결이야. ${FLOW_YEAR[seun.group]}`,
           relText,
         ],
       },

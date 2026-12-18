@@ -50,8 +50,10 @@ import {
   weekdayShort,
   monthShort,
   SEASON_EN,
+  solarTermEn,
+  elementToAddNote,
 } from './english.js';
-import { CITY_PRESETS, CITY_BY_ID, cityLabel, allTimeZones, guessCityByTimeZone, utcOffsetLabel } from './cities.js';
+import { CITY_PRESETS, CITY_BY_ID, cityLabel, allTimeZones, guessCityByTimeZone, utcOffsetLabel, formatLongitude } from './cities.js';
 
 const appEl = document.getElementById('app');
 const modalRoot = document.getElementById('modal-root');
@@ -476,7 +478,7 @@ function formHtml(input = {}) {
       <p class="tiny" style="margin-top:10px">
         Your birth time is read in the birthplace's own timezone — daylight saving (DST) is applied automatically for that exact date.
         True solar time shifts the clock by 4 minutes per degree between the timezone's standard meridian and the city's longitude
-        (e.g. −30 min for Seoul, +7 min for Los Angeles).
+        (e.g. −32 min for Seoul at 126.978°E, +7 min for Los Angeles).
       </p>
     </details>
   </div>`;
@@ -484,7 +486,7 @@ function formHtml(input = {}) {
 
 function cityHint(cityId, tz) {
   const c = CITY_BY_ID[cityId];
-  if (c) return `${c.city}, ${c.country} — ${c.tz} · longitude ${c.lon}°${c.lon >= 0 ? 'E' : 'W'}`;
+  if (c) return `${c.city}, ${c.country} — ${c.tz} · longitude ${formatLongitude(c.lon)}`;
   return `Timezone: ${tz}. If you leave longitude blank, the timezone's standard meridian is used (no meridian shift).`;
 }
 
@@ -685,14 +687,12 @@ function elementBalance(saju) {
 }
 
 function elementSummaryHtml(saju) {
-  const { most, missing, fill } = elementBalance(saju);
+  const { most, fill } = elementBalance(saju);
   const m = ELEMENT_EN[most];
   const f = ELEMENT_EN[fill];
   return `<div class="el-summary">
     <div class="line accent"><span class="k">Strongest element</span><span><b>${m.emoji} ${m.name}</b> — ${m.trait}. Use it outward and things move.</span></div>
-    <div class="line"><span class="k">Element to add</span><span><b>${f.emoji} ${f.name}</b>${
-      missing.length ? ' — missing from your chart, so adding it on purpose settles your mind' : ' — the side your chart is short on; add it on purpose'
-    }</span></div>
+    <div class="line"><span class="k">Element to add</span><span><b>${f.emoji} ${f.name}</b> — ${elementToAddNote(fill, saju.counts)}</span></div>
   </div>`;
 }
 
@@ -724,7 +724,7 @@ function expertDetailsHtml(saju) {
   const wall = saju.birthWall || {};
   const clock = saju.pillarClock || {};
   const stdMeridian = ((saju.stdOffsetMinutes || 0) / 60) * 15;
-  const term = saju.solarInfo.monthJeol;
+  const term = solarTermEn(saju.solarInfo.monthJeol);
   const ip = saju.solarInfo.ipchunLocal || {};
   const mj = saju.solarInfo.monthJeolLocal || {};
   const gods = Object.entries(saju.tenGodCounts)
@@ -771,7 +771,7 @@ function expertDetailsHtml(saju) {
           <div class="fact"><span>Birthplace</span><b>${esc(saju.birthLocation || saju.birthTz)}</b></div>
           <div class="fact"><span>Timezone</span><b>${esc(saju.birthTz)} · ${esc(utcOffsetLabel(saju.actualOffsetMinutes))}${(saju.dstShiftMinutes || 0) !== 0 ? ` (DST +${saju.dstShiftMinutes} min)` : ' (no DST)'}</b></div>
           <div class="fact"><span>Clock time</span><b>${saju.input.unknownTime ? 'unknown' : `${pad(wall.hour)}:${pad(wall.minute)}`}</b></div>
-          <div class="fact"><span>True solar time</span><b>${saju.input.unknownTime ? 'not applied' : `${pad(clock.hour)}:${pad(clock.minute)} (${saju.solarCorrectionMinutes >= 0 ? '+' : ''}${saju.solarCorrectionMinutes} min · longitude ${saju.longitude}° vs meridian ${stdMeridian}° east)`}</b></div>
+          <div class="fact"><span>True solar time</span><b>${saju.input.unknownTime ? 'not applied' : `${pad(clock.hour)}:${pad(clock.minute)} (${saju.solarCorrectionMinutes >= 0 ? '+' : ''}${saju.solarCorrectionMinutes} min · longitude ${formatLongitude(saju.longitude)} vs meridian ${formatLongitude(stdMeridian)})`}</b></div>
           <div class="fact"><span>Year pillar basis</span><b>Ipchun ${localTime(ip)} local · ${saju.solarInfo.isBeforeIpchun ? 'born before Ipchun → previous year pillar' : 'born after Ipchun'}</b></div>
           <div class="fact"><span>Month pillar basis</span><b>${esc(term)} ${localTime(mj)} local</b></div>
           <div class="fact"><span>Day pillar</span><b>${ganjiEn(p.day.ko)} · 60-day cycle</b></div>
@@ -1053,7 +1053,7 @@ function gateView(q, report, saju) {
         <li>${esc(q.teaser)}</li>
         <li>A 3-line TL;DR card you can read in three seconds</li>
         <li>Three things you can do right away</li>
-        <li>This month's and this year's flow, with what to watch for</li>
+        <li>This month's flow and the year ahead, with what to watch for</li>
       </ul>
       ${q.note ? `<div class="cal-note"><b>✨ ${esc(q.noteTitle || 'Note')}</b>${esc(q.note)}</div>` : ''}
       <div class="mode-note" style="font-size:calc(14px * var(--fs));margin-top:16px;border-left:3px solid #ddd8fa;padding-left:12px;color:var(--ink-dim)">${
