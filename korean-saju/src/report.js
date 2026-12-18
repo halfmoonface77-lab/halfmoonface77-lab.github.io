@@ -57,7 +57,7 @@ export const QUESTIONS = [
     id: 'newyear',
     emoji: '✨',
     cat: 'now',
-    title: '2027 Year of the Red Horse',
+    title: '2027: Year of the Fire Goat',
     sub: 'The year ahead — first half, second half, and months to handle with care',
     teaser: 'A month-by-month 2027 forecast built on your chart',
     noteTitle: 'Calendar note',
