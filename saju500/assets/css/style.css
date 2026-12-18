@@ -2530,3 +2530,28 @@ html.large-text .guide-tip {
   grid-template-columns: 1fr;
   row-gap: 2px;
 }
+
+/* A안 화자 '문 앞 한마디' — 무료 화면 상단 티저 (같은 화자가 유료 리포트로 이어진다) */
+.voice-card {
+  border: 1px solid var(--gold-line);
+  background: linear-gradient(150deg, #fff9ee, #ffffff 72%);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+}
+.voice-card .kicker {
+  display: block;
+  font-size: calc(13.5px * var(--fs));
+  font-weight: 800;
+  color: var(--gold-deep);
+  letter-spacing: 0.01em;
+  margin-bottom: 8px;
+}
+.voice-card p {
+  font-size: calc(18px * var(--fs));
+  font-weight: 700;
+  line-height: 1.65;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  word-break: keep-all;
+}

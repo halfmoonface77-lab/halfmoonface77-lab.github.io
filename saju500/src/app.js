@@ -779,6 +779,11 @@ function chartView() {
       <p class="tiny" style="margin-top:12px">왼쪽부터 태어난 시간(시주)·날(일주)·달(월주)·해(년주) 순서야. '일주' 칸의 윗글자가 바로 '나'고, 칸 아래 작은 글씨는 그 자리에 들어온 기운의 이름이야(예: '든든한 배움' = 배움이 들어오는 자리). 글자 색은 그 글자의 기운을 뜻해.${p.hour ? '' : ' 태어난 시간을 몰라 시주는 빼고 6글자로 봤어.'}</p>
     </div>
 
+    <div class="voice-card stagger" style="margin-top:16px">
+      <span class="kicker">선생님 한마디</span>
+      <p>${mdLite(guide.voiceLine)}</p>
+    </div>
+
     <div class="sum-card stagger" style="margin-top:16px">
       <span class="kicker">타고난 성격</span>
       <h1 class="headline" style="margin-top:8px">${esc(dm.keyword)}</h1>

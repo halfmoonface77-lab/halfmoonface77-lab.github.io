@@ -896,6 +896,11 @@ function chartView() {
       <p class="tiny" style="margin-top:12px">Year · Month · Day · Hour. The Day stem is who you are at the core; the Day branch is your inner seat. Colour marks the element of each character.</p>
     </div>
 
+    <div class="voice-card stagger" style="margin-top:16px">
+      <span class="kicker">A word from your reader</span>
+      <p>${mdLite(guide.voiceLine)}</p>
+    </div>
+
     <div class="sum-card stagger" style="margin-top:16px">
       <span class="kicker">Your Day Master · ${esc(ganjiEn(s.dayMaster.ko + s.pillars.day.branch.ko))}</span>
       <h1 class="headline" style="margin-top:8px">${esc(dm.keyword)}</h1>

@@ -17,6 +17,7 @@ import {
   QUESTION_BY_ID,
   auspiciousPlan,
   newyearPlan,
+  timingPlan,
 } from './report.js';
 import { ganjiEn, ganjiRoman, tenGodEn, formatTime12 } from './english.js';
 import { utcOffsetLabel } from './cities.js';
@@ -190,6 +191,8 @@ export function buildAiPayload(saju, questionId, opts = {}) {
   // 택일·신년운세는 앱이 계산한 실제 날짜·간지를 넘긴다 (AI가 날짜를 만들지 않게)
   if (questionId === 'auspicious') payload.auspicious = auspiciousPayload(auspiciousPlan(saju, today));
   if (questionId === 'newyear') payload.newyear = newyearPayload(newyearPlan(saju));
+  // 시기(timing) — 앞으로 6개월 월운 표 + 질문별 신호. Worker 는 이 표에 있는 달만 시기로 쓴다.
+  payload.timing = timingPlan(saju, today, questionId);
   return payload;
 }
 

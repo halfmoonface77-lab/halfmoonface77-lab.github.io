@@ -1554,6 +1554,8 @@ function upcomingMonths(saju, today, n = 3) {
       month: mm,
       label: i === 0 ? '이번 달' : `${mm}월`,
       ganji: s.pillars.month.ko,
+      hanja: s.pillars.month.han,
+      branch: s.pillars.month.branch.ko,
       tenGod,
       group: TEN_GOD_GROUP[tenGod],
       relation: branchRelation(saju.pillars.day.branch.ko, s.pillars.month.branch.ko) || (halfHap(saju.pillars.day.branch.ko, s.pillars.month.branch.ko) ? '반합' : ''),
@@ -1619,6 +1621,82 @@ function contactMonths(saju, today, isMale, n = 6) {
   }));
 }
 
+/**
+ * AI 시기 근거(timing) — 앞으로 6개월 월운 표와 질문별 시기 신호.
+ * LLM 이 날짜를 지어내지 않도록, Worker 프롬프트에 넘기는 유일한 시기 화이트리스트다.
+ *  · upcomingMonths: 이번 달부터 6개월 — 연·월·간지·십성군(내부값)·일지 관계(육합/반합/충/원진)·절기·점수·좋은 달/주의 달 표시
+ *  · goodMonths / cautionMonths: 점수 상위 2달 / 하위 2달
+ *  · signals: 질문별 신호(관계가 움직이는 달 · 돈 들어오는 날 · 회복일/무리일 · 면접·이직에 힘이 실리는 달)
+ */
+export function timingPlan(saju, today = kstTodayString(), questionId = '') {
+  const base = upcomingMonths(saju, today, 6);
+  const enriched = base.map((m, i) => {
+    const ds = i === 0 ? today : `${m.year}-${pad2(m.month)}-15`;
+    const s = sajuOfDate(ds);
+    const branchKo = (s && s.pillars.month.branch.ko) || m.branch || '';
+    const stemEl = s && s.pillars.month.stem ? s.pillars.month.stem.el : '';
+    const branchEl = s && s.pillars.month.branch ? s.pillars.month.branch.el : '';
+    const fit = branchKo ? branchFit(saju, branchKo) : { score: 0 };
+    const el = stemEl && branchEl ? elementFit(saju, stemEl, branchEl) : { score: 0 };
+    const cheoneul = branchKo && (CHEONEUL_BRANCH[saju.dayMaster.ko] || []).includes(branchKo);
+    return {
+      year: m.year,
+      month: m.month,
+      label: m.label,
+      ganji: m.ganji,
+      hanja: m.hanja || '',
+      tenGod: m.tenGod,
+      group: m.group,
+      relation: m.relation || '',
+      jeol: m.jeol,
+      score: 50 + fit.score + el.score + (cheoneul ? 10 : 0),
+    };
+  });
+  const byScore = [...enriched].map((m, i) => ({ m, i })).sort((a, b) => b.m.score - a.m.score || a.i - b.i);
+  const goodIdx = new Set(enriched.length >= 4 ? byScore.slice(0, 2).map((x) => x.i) : []);
+  const cautionIdx = new Set(enriched.length >= 4 ? byScore.slice(-2).map((x) => x.i) : []);
+  const upcomingMonthsOut = enriched.map((m, i) => ({
+    ...m,
+    tag: goodIdx.has(i) ? '좋은 달' : cautionIdx.has(i) ? '주의 달' : '',
+    good: goodIdx.has(i),
+    caution: cautionIdx.has(i),
+  }));
+  const pickMonth = (m) => ({ year: m.year, month: m.month, label: m.label, ganji: m.ganji, tenGod: m.tenGod, group: m.group, relation: m.relation, tag: m.tag || '' });
+  const isMale = saju.gender !== '여';
+  const spouseGroup = isMale ? '재성' : '관성';
+  const signals = {};
+  if (questionId === 'love' || questionId === 'reunion') {
+    signals.openMonths = upcomingMonthsOut
+      .filter((m) => m.relation === '육합' || m.relation === '반합' || m.group === spouseGroup)
+      .map((m) => ({ ...pickMonth(m), reason: m.relation === '육합' ? '육합' : m.relation === '반합' ? '반합' : '배우자성' }));
+    signals.hardMonths = upcomingMonthsOut
+      .filter((m) => m.relation === '충' || m.relation === '원진')
+      .map((m) => ({ ...pickMonth(m), reason: m.relation }));
+  }
+  if (questionId === 'money') {
+    signals.moneyDays = flowingDays(saju, today, ['재성'], 5).map((d) => ({ date: d.date, day: d.day, ganji: d.ganji, tenGod: d.god, group: d.group }));
+    signals.moneyMonths = upcomingMonthsOut.filter((m) => m.group === '재성' || m.group === '식상').map(pickMonth);
+  }
+  if (questionId === 'health') {
+    signals.recoverDays = flowingDays(saju, today, ['비겁', '인성'], 4).map((d) => ({ date: d.date, day: d.day, ganji: d.ganji, tenGod: d.god, group: d.group }));
+    signals.drainDays = flowingDays(saju, today, ['관성', '재성'], 3).map((d) => ({ date: d.date, day: d.day, ganji: d.ganji, tenGod: d.god, group: d.group }));
+    signals.recoverMonths = upcomingMonthsOut.filter((m) => m.group === '비겁' || m.group === '인성').map(pickMonth);
+    signals.drainMonths = upcomingMonthsOut.filter((m) => m.group === '관성' || m.group === '재성').map(pickMonth);
+  }
+  if (questionId === 'career') {
+    signals.pushMonths = upcomingMonthsOut.filter((m) => m.group === '관성' || m.group === '인성').map(pickMonth);
+    signals.earnMonths = upcomingMonthsOut.filter((m) => m.group === '재성' || m.group === '식상').map(pickMonth);
+    signals.hardMonths = upcomingMonthsOut.filter((m) => m.relation === '충' || m.relation === '원진').map((m) => ({ ...pickMonth(m), reason: m.relation }));
+  }
+  return {
+    today,
+    upcomingMonths: upcomingMonthsOut,
+    goodMonths: upcomingMonthsOut.filter((m) => m.good).map((m) => m.month),
+    cautionMonths: upcomingMonthsOut.filter((m) => m.caution).map((m) => m.month),
+    signals,
+  };
+}
+
 /** 여러 달의 월운에서 가장 많은 십성군 */
 function dominantGroup(list) {
   const c = {};
@@ -1627,7 +1705,16 @@ function dominantGroup(list) {
 }
 
 export function buildReport(saju, questionId, opts = {}) {
-  return plainReport(buildReportRaw(saju, questionId, opts));
+  return withVoice(plainReport(buildReportRaw(saju, questionId, opts)));
+}
+
+/** 로컬 폴백 문체 1차 정렬 — A안(동네 단골 철학관) 화자의 끊어치기 도입부 */
+function withVoice(r) {
+  if (!r || r.needPartner) return r;
+  if (typeof r.oneLiner === 'string' && r.oneLiner && !/^(결론부터|여기서|이건 그냥)/.test(r.oneLiner)) {
+    r.oneLiner = `결론부터 말할게. ${r.oneLiner}`;
+  }
+  return r;
 }
 
 function buildReportRaw(saju, questionId, opts = {}) {
@@ -2316,6 +2403,43 @@ export function freeTeaser(saju, today = kstTodayString()) {
 
 /* ───────────────────────── 무료 풀이 v5 — 묵직한 기본 풀이 ───────────────────────── */
 
+/** A안 화자 '문 앞 한마디' — 일간별 한 줄 성격 (무료 티저 1문장) */
+const VOICE_TRAIT = {
+  갑: '한번 방향을 정하면 끝까지 밀고 가는 쪽이야',
+  을: '어디에 붙어도 끝까지 자라는 쪽이야',
+  병: '사람 앞에서 빛이 나는 쪽이야',
+  정: '한 우물을 조용히 파고드는 쪽이야',
+  무: '중심이 흔들리지 않는 쪽이야',
+  기: '사람을 키우고 판을 정리하는 쪽이야',
+  경: '칼같이 잘라야 할 때 정확한 쪽이야',
+  신: '작은 차이를 알아채는 쪽이야',
+  임: '물길을 먼저 읽는 쪽이야',
+  계: '조용히 스며들어 끝내 남기는 쪽이야',
+};
+
+/**
+ * 무료 화면 상단·하단의 '문 앞 한마디' — 같은 화자가 유료 리포트로 이어진다.
+ * 엔진이 계산한 앞으로 6개월 월운에서 밀어볼 달(좋은 달)과 누를 달(주의 달)을 골라 1~2문장으로 던진다.
+ */
+export function voiceTeaser(saju, today = kstTodayString()) {
+  const dm = saju.dayMaster;
+  const name = String((saju.input && saju.input.name) || '').trim();
+  const who = name ? `${josa(name, '아', '야')}, 넌` : '넌';
+  const trait = VOICE_TRAIT[dm.ko] || '제 속도로 가는 쪽이야';
+  const t = timingPlan(saju, today, 'teaser');
+  const good = t.upcomingMonths.find((m) => m.good);
+  const caution = t.upcomingMonths.find((m) => m.caution);
+  const year = (good && good.year) || (caution && caution.year) || new Date(today).getFullYear();
+  const timingLine = good && caution
+    ? `${year}년엔 ${good.month}월에 밀고 ${caution.month}월에 누르는 게 관건이야.`
+    : '앞으로 반년은 흐름을 타는 달과 누르는 달을 가려 쓰는 게 관건이야.';
+  return {
+    line: `${who} ${trait}. ${timingLine}`,
+    goodMonth: good ? { year: good.year, month: good.month, ganji: good.ganji } : null,
+    cautionMonth: caution ? { year: caution.year, month: caution.month, ganji: caution.ganji } : null,
+  };
+}
+
 /** 일간(10천간)별 강점 한 줄 — 무료 '성격' 섹션에 쓴다 */
 const DAY_MASTER_STRONG = {
   갑: '강점은 한번 정한 방향을 끝까지 밀고 가는 추진력이야. 앞에서 끌고 갈 자리라면 사람들이 따라와.',
@@ -2613,6 +2737,7 @@ export function freeGuide(saju, today = kstTodayString()) {
     trait,
     traitCaution: master.shadow,
     badges,
+    voiceLine: voiceTeaser(saju, today).line,
     personality,
     workMoney,
     workCaution: FREE_GROUP_SHADOW[dominant],
