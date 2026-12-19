@@ -131,6 +131,24 @@ function nearestSpotByGps(lat, lng, spots) {
   return best ? { spot: best, km: round1(bestKm * 100) / 100 } : null;
 }
 
+/**
+ * Spots within `maxKm` of a coordinate, nearest first. Returns [{ spot, km }].
+ * Used by the Worker prompt builder to put only nearby candidates in front of Gemini
+ * instead of the whole (1,000+ spot) database. Returns [] for invalid input.
+ */
+function spotsNearby(lat, lng, spots, maxKm, limit) {
+  if (typeof lat !== 'number' || typeof lng !== 'number' || !isFinite(lat) || !isFinite(lng)) return [];
+  const cap = typeof maxKm === 'number' && isFinite(maxKm) ? maxKm : Infinity;
+  const out = [];
+  (spots || []).forEach(function (s) {
+    if (!hasCoords(s)) return;
+    const km = haversineKm({ lat: lat, lng: lng }, s);
+    if (km <= cap) out.push({ spot: s, km: round1(km * 100) / 100 });
+  });
+  out.sort(function (a, b) { return a.km - b.km; });
+  return typeof limit === 'number' && limit >= 0 ? out.slice(0, limit) : out;
+}
+
 /* ------------------------------------------------------------------ */
 /* Name matching (AI output → curated seed DB)                         */
 /* ------------------------------------------------------------------ */
@@ -152,17 +170,49 @@ function spotKeys(spot) {
   return keys;
 }
 
-/** Find a curated spot whose name / alias matches a free-text name from the AI. */
-function findSpotByName(name, spots) {
-  const q = normalizeName(name);
-  if (!q || !Array.isArray(spots)) return null;
-  for (let i = 0; i < spots.length; i++) {
-    if (spotKeys(spots[i]).indexOf(q) !== -1) return spots[i];
-  }
-  let best = null;
-  let bestLen = 0;
+/** Per-array normalized-name index (WeakMap so the browser/Worker build it once for 1,000+ spots). */
+const NAME_INDEX_CACHE = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+function buildNameIndex(spots) {
+  const exact = new Map();
+  const entries = [];
   for (let i = 0; i < spots.length; i++) {
     const keys = spotKeys(spots[i]);
+    if (!keys.length) continue;
+    entries.push({ spot: spots[i], keys: keys });
+    for (let j = 0; j < keys.length; j++) {
+      if (!exact.has(keys[j])) exact.set(keys[j], spots[i]);
+    }
+  }
+  return { exact: exact, entries: entries };
+}
+
+function nameIndexFor(spots) {
+  if (!NAME_INDEX_CACHE) return buildNameIndex(spots);
+  let idx = NAME_INDEX_CACHE.get(spots);
+  if (!idx) {
+    idx = buildNameIndex(spots);
+    NAME_INDEX_CACHE.set(spots, idx);
+  }
+  return idx;
+}
+
+/**
+ * Find a curated spot whose name / Korean name / id / alias matches a free-text name.
+ * Works against the FULL database (1,000+ spots): O(1) exact lookup on the cached
+ * index first, then one cached-key fuzzy pass (substring + ratio rules) as fallback.
+ */
+function findSpotByName(name, spots) {
+  const q = normalizeName(name);
+  if (!q || !Array.isArray(spots) || !spots.length) return null;
+  const index = nameIndexFor(spots);
+  const exactHit = index.exact.get(q);
+  if (exactHit) return exactHit;
+  let best = null;
+  let bestLen = 0;
+  const entries = index.entries;
+  for (let i = 0; i < entries.length; i++) {
+    const keys = entries[i].keys;
     for (let j = 0; j < keys.length; j++) {
       const k = keys[j];
       let hit = false;
@@ -173,7 +223,7 @@ function findSpotByName(name, spots) {
         hit = k.length >= 4 && k.length / q.length >= 0.6 && q.indexOf(k) !== -1;
       }
       if (hit && k.length > bestLen) {
-        best = spots[i];
+        best = entries[i].spot;
         bestLen = k.length;
       }
     }
@@ -560,6 +610,7 @@ global.KPTEngine = Object.freeze({
   hasCoords,
   haversineKm,
   nearestSpotByGps,
+  spotsNearby,
   normalizeName,
   spotKeys,
   findSpotByName,

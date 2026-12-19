@@ -967,6 +967,23 @@ p {
   color: var(--accent-text);
 }
 
+/* Prominent demo-mode notice: the uploaded photo was NOT analyzed visually. */
+.notice.demo {
+  background: #fff7ed;
+  border: 2px solid #c8102e;
+  border-left-width: 8px;
+  color: #0f172a;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.55;
+  padding: 14px 16px;
+  box-shadow: 0 2px 12px rgba(200, 16, 46, 0.14);
+}
+
+.notice.demo::before {
+  content: "⚠️ ";
+}
+
 .results-head {
   display: flex;
   align-items: flex-end;
@@ -1262,6 +1279,47 @@ p {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: 4px;
+}
+
+/* Search filter above the 1,000+ spot selectors so they stay fast to use */
+.place-filter,
+.place-search {
+  width: 100%;
+  margin-bottom: 6px;
+  min-height: 42px;
+  font-size: 15px;
+}
+
+.add-place-controls {
+  display: grid;
+  gap: 6px;
+}
+
+.tour-info {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  background: var(--blue-soft, #eff6ff);
+  border: 1.5px solid var(--blue, #2563eb);
+  border-radius: 10px;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.tour-info-head {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--blue-text, #1d4ed8);
+}
+
+.tour-info-meta {
+  margin: 0 0 4px;
+  color: var(--ink);
+}
+
+.tour-info-overview {
+  margin: 0;
+  color: var(--ink-soft);
 }
 
 .alt-row {

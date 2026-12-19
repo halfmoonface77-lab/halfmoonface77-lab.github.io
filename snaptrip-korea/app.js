@@ -51,7 +51,10 @@
     food: { icon: '🍜', label: 'Food' },
     cafe: { icon: '☕', label: 'Café' },
     nature: { icon: '🌲', label: 'Nature' },
-    shopping: { icon: '🛍️', label: 'Shopping' }
+    shopping: { icon: '🛍️', label: 'Shopping' },
+    temple: { icon: '⛩️', label: 'Temple' },
+    theme_park: { icon: '🎢', label: 'Theme park' },
+    aquarium: { icon: '🐠', label: 'Aquarium' }
   };
   var CATEGORY_DEFAULT = { icon: '📍', label: 'Place' };
 
@@ -65,6 +68,7 @@
     spots: [],
     byId: new Map(),
     cityGroups: [],
+    searchText: new Map(),
     photos: [],
     places: [],
     mode: 'full_day',
@@ -560,7 +564,8 @@
         alternatives: altIds.slice(0, 3),
         suggestionId: suggested ? suggested.id : null,
         thumbnail: thumb,
-        gpsAssisted: !!p.gps_assisted
+        gpsAssisted: !!p.gps_assisted,
+        tourInfo: p.tour_info || null
       };
     });
   }
@@ -680,10 +685,10 @@
           state.source = 'demo';
           state.places = buildPlacesFromDemo();
           state.notice = {
-            type: 'info',
+            type: 'demo',
             text: state.apiBase
-              ? 'Live AI could not be reached just now, so we matched your photos against our built-in Korea spot database (demo). Tap Change on any card to correct it.'
-              : 'Demo mode — no live AI is connected on this page, so we matched your photos against our built-in Korea spot database. Tap Change on any card to correct it.'
+              ? 'Demo mode: Live AI could not be reached — your uploaded photo was not analyzed visually. Pick the right spot below or check your Worker in ⚙️ Settings.'
+              : 'Demo mode: Live AI is not connected yet — your uploaded photo was not analyzed visually. Pick the right spot below or connect your Worker in ⚙️ Settings.'
           };
         }
         state.shared = false;
@@ -862,16 +867,41 @@
     });
   }
 
-  function optionListHtml(selectedId, includePlaceholder) {
+  function optionListHtml(selectedId, placeholder, query, excludeIds) {
     var parts = [];
-    if (includePlaceholder) parts.push('<option value="">— Choose a place —</option>');
+    if (placeholder) parts.push('<option value="">' + esc(placeholder) + '</option>');
+    var tokens = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    var limit = tokens.length ? 200 : 0;
+    var shown = 0;
+    var truncated = false;
     (state.cityGroups || []).forEach(function (group) {
+      var matches = group.spots.filter(function (s) {
+        if (excludeIds && excludeIds[s.id]) return false;
+        if (!tokens.length) return true;
+        var hay = state.searchText.get(s.id) || ((s.name_en || '') + ' ' + (s.name_ko || '') + ' ' + (s.city || '') + ' ' + (s.category || '')).toLowerCase();
+        for (var i = 0; i < tokens.length; i++) {
+          if (hay.indexOf(tokens[i]) === -1) return false;
+        }
+        return true;
+      });
+      if (selectedId && tokens.length && state.byId.has(selectedId) && !matches.some(function (s) { return s.id === selectedId; })) {
+        var selectedSpot = state.byId.get(selectedId);
+        if (selectedSpot && (selectedSpot.city || 'Other') === group.city && !(excludeIds && excludeIds[selectedId])) {
+          matches = [selectedSpot].concat(matches);
+        }
+      }
+      if (!matches.length) return;
+      if (limit && shown >= limit) { truncated = true; return; }
+      var slice = limit ? matches.slice(0, limit - shown) : matches;
+      if (slice.length < matches.length) truncated = true;
+      shown += slice.length;
       parts.push('<optgroup label="' + esc(group.city) + '">');
-      group.spots.forEach(function (s) {
+      slice.forEach(function (s) {
         parts.push('<option value="' + esc(s.id) + '"' + (s.id === selectedId ? ' selected' : '') + '>' + esc(spotLabel(s)) + '</option>');
       });
       parts.push('</optgroup>');
     });
+    if (tokens.length && truncated) parts.push('<option value="" disabled>… type more to narrow (' + state.spots.length + ' places in total)</option>');
     return parts.join('');
   }
 
@@ -921,6 +951,21 @@
     var notInDb = !spot
       ? '<p class="place-tip"><strong>Not in our route database yet.</strong> Choose the closest place below to add it to your route and budget.</p>'
       : '';
+    var tour = place.tourInfo;
+    var tourHtml = '';
+    if (tour) {
+      var tourHead = '<p class="tour-info-head">🗺️ Korea Tourism Organization TourAPI</p>';
+      var tourMetaBits = [];
+      if (tour.title) tourMetaBits.push('<strong>' + esc(tour.title) + '</strong>');
+      if (tour.address) tourMetaBits.push('📍 ' + esc(tour.address));
+      if (tour.lat != null && tour.lng != null && isNumber(Number(tour.lat)) && isNumber(Number(tour.lng))) {
+        tourMetaBits.push('🧭 ' + Number(tour.lat).toFixed(4) + ', ' + Number(tour.lng).toFixed(4));
+      }
+      tourHtml = '<div class="tour-info">' + tourHead +
+        (tourMetaBits.length ? '<p class="tour-info-meta">' + tourMetaBits.join(' · ') + '</p>' : '') +
+        (tour.overview ? '<p class="tour-info-overview">' + esc(String(tour.overview).slice(0, 260)) + '</p>' : '') +
+        '</div>';
+    }
     var tip = spot && spot.tips_en ? '<p class="place-tip"><strong>Tip:</strong> ' + esc(spot.tips_en) + '</p>' : '';
 
     var altIds = (place.alternatives || []).filter(function (id) { return id !== place.spotId && state.byId.has(id); });
@@ -950,12 +995,13 @@
       '<div class="place-body">' +
         '<div class="place-badges">' + badges + '</div>' +
         '<h4 class="place-name">' + esc(place.name_en) + (place.name_ko ? '<span class="ko">' + esc(place.name_ko) + '</span>' : '') + '</h4>' +
-        note + meta + notInDb + tip +
+        note + meta + notInDb + tourHtml + tip +
         '<div class="place-actions">' +
           '<div class="swap-wrap">' +
             '<label for="swap-' + esc(place.key) + '">Change place</label>' +
+            '<input id="filter-' + esc(place.key) + '" class="place-filter text-input" type="search" data-key="' + esc(place.key) + '" placeholder="🔍 Filter ' + state.spots.length + ' places…" aria-label="Filter places for this card" autocomplete="off">' +
             '<select id="swap-' + esc(place.key) + '" class="select swap-select" data-key="' + esc(place.key) + '">' +
-              optionListHtml(place.spotId || '', !place.spotId) +
+              optionListHtml(place.spotId || '', place.spotId ? '' : '— Choose a place —') +
             '</select>' +
           '</div>' +
           guide +
@@ -984,18 +1030,24 @@
     if (!sel) return;
     var used = {};
     selectedSpots().forEach(function (s) { used[s.id] = true; });
-    var parts = ['<option value="">Select a place to add…</option>'];
-    (state.cityGroups || []).forEach(function (group) {
-      var options = group.spots.filter(function (s) { return !used[s.id]; });
-      if (!options.length) return;
-      parts.push('<optgroup label="' + esc(group.city) + '">');
-      options.forEach(function (s) {
-        parts.push('<option value="' + esc(s.id) + '">' + esc(spotLabel(s)) + '</option>');
-      });
-      parts.push('</optgroup>');
-    });
-    sel.innerHTML = parts.join('');
+    var searchEl = $('#add-place-search');
+    sel.innerHTML = optionListHtml('', 'Select a place to add…', searchEl ? searchEl.value : '', used);
     sel.disabled = state.places.length >= MAX_PLACES;
+  }
+
+  function applyCardFilter(input) {
+    var key = input.getAttribute('data-key');
+    var card = input.closest ? input.closest('.place-card') : null;
+    if (!card) return;
+    var sel = card.querySelector('select.swap-select');
+    if (!sel) return;
+    var place = null;
+    for (var i = 0; i < state.places.length; i++) {
+      if (state.places[i].key === key) { place = state.places[i]; break; }
+    }
+    var current = place ? (place.spotId || '') : sel.value;
+    sel.innerHTML = optionListHtml(current, current ? '' : '— Choose a place —', input.value);
+    if (current) sel.value = current;
   }
 
   function legHtml(leg) {
@@ -1154,6 +1206,7 @@
       place.note = 'Chosen by you.';
       place.suggestionId = null;
       place.alternatives = [];
+      place.tourInfo = null;
     }
     rebuildTrip();
     renderResults();
@@ -1422,6 +1475,12 @@
         setPlaceSpot(sel.getAttribute('data-key'), sel.value);
       }
     });
+    cards.addEventListener('input', function (ev) {
+      var input = ev.target;
+      if (input && input.classList && input.classList.contains('place-filter')) {
+        applyCardFilter(input);
+      }
+    });
     cards.addEventListener('click', function (ev) {
       var chip = ev.target.closest ? ev.target.closest('.alt-chip') : null;
       if (chip) setPlaceSpot(chip.getAttribute('data-key'), chip.getAttribute('data-spot'));
@@ -1429,9 +1488,18 @@
 
     $('#add-place').addEventListener('change', function (ev) {
       var id = ev.target.value;
-      if (id) addPlace(id);
+      if (id) {
+        var searchEl = $('#add-place-search');
+        if (searchEl) searchEl.value = '';
+        addPlace(id);
+      }
       ev.target.value = '';
     });
+
+    var addSearch = $('#add-place-search');
+    if (addSearch) {
+      addSearch.addEventListener('input', function () { renderAddPlace(); });
+    }
 
     $('#btn-share').addEventListener('click', copyShare);
     $('#btn-copy-text').addEventListener('click', copyForNotes);
@@ -1481,6 +1549,10 @@
         state.spots = list;
         state.byId = new Map(list.map(function (s) { return [s.id, s]; }));
         state.cityGroups = groupSpotsByCity(list);
+        state.searchText = new Map(list.map(function (s) {
+          var hay = (s.name_en || '') + ' ' + (s.name_ko || '') + ' ' + (s.city || '') + ' ' + (s.category || '') + ' ' + (Array.isArray(s.aliases) ? s.aliases.join(' ') : '') + ' ' + (s.id || '');
+          return [s.id, hay.toLowerCase()];
+        }));
         probeApi();
         var opened = openSharedFromHash();
         if (!opened) showScreen('upload');

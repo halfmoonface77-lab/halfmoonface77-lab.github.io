@@ -143,7 +143,10 @@
       <div id="place-cards" class="place-cards"></div>
       <div class="add-place-row">
         <label for="add-place" class="add-place-label">＋ Add another place to the route</label>
-        <select id="add-place" class="select"></select>
+        <div class="add-place-controls">
+          <input id="add-place-search" class="text-input place-search" type="search" placeholder="🔍 Search places by name, city or category…" aria-label="Search places to add" autocomplete="off">
+          <select id="add-place" class="select" aria-label="Add a place to the route"></select>
+        </div>
       </div>
 
       <div class="section-head">
