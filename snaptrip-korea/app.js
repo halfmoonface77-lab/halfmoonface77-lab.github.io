@@ -16,6 +16,10 @@
   var MAX_PLACES = 6;
   var FX = E ? E.FX_USD_KRW : 1450;
   var STORAGE_KEY = 'kpt_api_base_v1';
+  // Built-in live AI endpoint (Cloudflare Worker deployed by the owner). Used whenever the
+  // visitor has not saved a custom Worker address; '' (explicit Reset to demo) disables live AI.
+  var DEFAULT_API_BASE = 'https://snaptrip-korea-api.halfmoonface77.workers.dev';
+  var DEMO_STORAGE_VALUE = 'demo';
   var START_TIME = '09:30';
 
   var LINKS = {
@@ -214,16 +218,19 @@
 
   function readApiBase() {
     try {
-      return localStorage.getItem(STORAGE_KEY) || '';
+      var stored = localStorage.getItem(STORAGE_KEY);
+      if (stored === null) return DEFAULT_API_BASE; // never configured → built-in live endpoint
+      if (stored === DEMO_STORAGE_VALUE) return ''; // explicit Reset to demo → no live AI
+      return normalizeBase(stored) || DEFAULT_API_BASE;
     } catch (err) {
-      return '';
+      return DEFAULT_API_BASE;
     }
   }
 
   function writeApiBase(value) {
     try {
-      if (value) localStorage.setItem(STORAGE_KEY, value);
-      else localStorage.removeItem(STORAGE_KEY);
+      if (value === null) localStorage.removeItem(STORAGE_KEY);
+      else localStorage.setItem(STORAGE_KEY, value);
     } catch (err) {
       /* storage can be blocked in private mode */
     }
@@ -238,6 +245,11 @@
   }
 
   function probeApi() {
+    if (!state.apiBase) {
+      // Explicit demo mode: no live API is configured, so nothing is called.
+      setApiStatus('demo', 'Demo mode — built-in Korea spot database (no live AI connected).');
+      return Promise.resolve();
+    }
     setApiStatus('unknown', 'Checking connection…');
     return fetchWithTimeout(apiUrl(state.apiBase, '/api/health'), { method: 'GET' }, 3500)
       .then(function (res) {
@@ -641,7 +653,7 @@
         exif: hasExif ? { gps: p.exif.gps || null, takenAt: p.exif.takenAt || null } : null
       };
     });
-    if (!images.length) return Promise.resolve(null);
+    if (!state.apiBase || !images.length) return Promise.resolve(null); // demo mode sends nothing
     return fetchWithTimeout(
       apiUrl(state.apiBase, '/api/analyze'),
       {
@@ -1396,17 +1408,25 @@
 
     $('#btn-save-settings').addEventListener('click', function () {
       var v = normalizeBase($('#api-base-input').value);
-      state.apiBase = v;
-      writeApiBase(v);
-      $('#api-base-input').value = v;
+      if (v) {
+        state.apiBase = v;
+        writeApiBase(v);
+        $('#api-base-input').value = v;
+        toast('Live AI endpoint saved.', 'success');
+      } else {
+        // Empty field = back to the built-in live endpoint.
+        state.apiBase = DEFAULT_API_BASE;
+        writeApiBase(null);
+        $('#api-base-input').value = DEFAULT_API_BASE;
+        toast('Using the built-in live AI endpoint.', 'success');
+      }
       closeSettings();
-      toast(v ? 'Live AI endpoint saved.' : 'Using built-in API with demo fallback.', 'success');
       probeApi();
     });
 
     $('#btn-clear-settings').addEventListener('click', function () {
       state.apiBase = '';
-      writeApiBase('');
+      writeApiBase(DEMO_STORAGE_VALUE);
       $('#api-base-input').value = '';
       closeSettings();
       toast('Demo mode restored.', 'success');
