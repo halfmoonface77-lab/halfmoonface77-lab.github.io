@@ -203,6 +203,18 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script>
+    // When a newly deployed service worker takes over this page, reload once so the
+    // fresh styles and scripts replace any old cached ones immediately.
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      var swRefreshed = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (swRefreshed) return;
+        swRefreshed = true;
+        window.location.reload();
+      });
+    }
+  </script>
   <script src="./engine.js" defer></script>
   <script src="./exif.js" defer></script>
   <script src="./app.js" defer></script>
