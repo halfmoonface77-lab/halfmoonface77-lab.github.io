@@ -1836,6 +1836,394 @@ p {
   color: var(--ink-soft);
 }
 
+.footer-price {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+/* ------------------------------------------------------------------ */
+/* Free trial status bar (upload + results)                            */
+/* ------------------------------------------------------------------ */
+
+.trial-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+  padding: 9px 10px 9px 14px;
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.trial-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+.trial-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  background: transparent;
+}
+
+.trial-dot.on {
+  border-color: var(--crimson);
+  background: var(--crimson);
+}
+
+.trial-text {
+  flex: 1 1 150px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.trial-btn {
+  flex: none;
+  white-space: nowrap;
+  min-height: 44px;
+}
+
+.trial-bar.trial-empty {
+  border-color: var(--amber-border);
+  background: var(--amber-soft);
+}
+
+.trial-bar.trial-empty .trial-text {
+  color: var(--amber-text);
+}
+
+.trial-bar.trial-empty .trial-dot {
+  border-color: var(--amber-border);
+}
+
+.trial-bar.trial-unlocked {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.trial-bar.trial-unlocked .trial-text {
+  color: var(--green-text);
+}
+
+.trial-bar.trial-unlocked .trial-dot {
+  border-color: var(--green);
+  background: var(--green);
+}
+
+.trial-bar-results {
+  margin-top: 10px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Travel Pass sheet (paywall modal)                                   */
+/* ------------------------------------------------------------------ */
+
+body.modal-open {
+  overflow: hidden;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.62);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.pass-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-bottom: none;
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.4);
+  outline: none;
+  animation: sheet-up 0.24s ease both;
+}
+
+@keyframes sheet-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pass-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 12px 18px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  border-radius: 24px 24px 0 0;
+}
+
+.pass-head .eyebrow {
+  margin-bottom: 2px;
+}
+
+.pass-head h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.pass-body {
+  padding: 12px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+
+.pass-context {
+  margin: 0 0 12px;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.pass-context:empty {
+  display: none;
+}
+
+.pass-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 8px; /* room for the Most Popular badge */
+}
+
+.pass-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  text-align: left;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.pass-card:hover {
+  border-color: var(--line-strong);
+}
+
+.pass-card.selected {
+  border-color: var(--crimson-border);
+  background: var(--crimson-soft);
+  box-shadow: 0 6px 16px rgba(200, 16, 46, 0.16);
+}
+
+.pass-pop {
+  position: absolute;
+  top: -11px;
+  right: 12px;
+  padding: 1px 10px 2px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffd56b 0%, var(--gold) 55%, #e59a1c 100%);
+  color: #3a2600;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+}
+
+.pass-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pass-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.08rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.pass-check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  background: var(--card);
+  font-size: 13px;
+  line-height: 1;
+  color: transparent;
+}
+
+.pass-check::after {
+  content: "✓";
+}
+
+.pass-card.selected .pass-check {
+  border-color: var(--crimson);
+  background: var(--crimson);
+  color: #ffffff;
+}
+
+.pass-price {
+  flex: none;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.pass-meta {
+  display: block;
+  padding-left: 30px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.pass-perks {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.pass-perks-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.pass-perks-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pass-perks-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.pass-perks-list li strong {
+  color: var(--ink);
+}
+
+.pass-checkout {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pass-summary {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.pass-summary strong {
+  color: var(--ink);
+}
+
+.pass-beta-note {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--muted);
+  text-align: center;
+}
+
+.beta-notice {
+  margin-top: 12px;
+  padding: 14px 14px 12px;
+  background: var(--amber-soft);
+  border: 2px solid var(--amber-border);
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.beta-notice-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--amber-text);
+}
+
+.beta-notice-text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.beta-notice-micro {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  text-align: center;
+}
+
+.settings-pass {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.settings-pass .field-hint {
+  margin: 0 0 10px;
+}
+
 /* ------------------------------------------------------------------ */
 /* Toast                                                               */
 /* ------------------------------------------------------------------ */
@@ -1964,6 +2352,17 @@ p {
     flex: 1;
     min-height: 60px;
     border-radius: 16px;
+  }
+
+  .modal-backdrop {
+    align-items: center;
+    padding: 20px;
+  }
+
+  .pass-sheet {
+    border-radius: 24px;
+    border-bottom: 1px solid var(--line);
+    max-height: 88vh;
   }
 }
 

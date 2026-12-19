@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>SnapTrip Korea — Snap a photo. Get the spot, the cost, and the plan.</title>
-  <meta name="description" content="Upload any photo from your Korea trip — or one you want to recreate — and we’ll identify the place, estimate admission and meal costs, and build a smart one-day route around it. Free to try, no app download.">
+  <meta name="description" content="Upload any photo from your Korea trip — or one you want to recreate — and we’ll identify the place, estimate admission and meal costs, and build a smart route around it. Try 3 photos free, then unlock full multi-day Travel Passes. No app download.">
   <meta name="theme-color" content="#C8102E">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="SnapTrip Korea">
@@ -61,6 +61,14 @@
       <button id="btn-clear-settings" class="btn btn-ghost btn-small" type="button">Reset to demo</button>
     </div>
     <p class="privacy-note small">🔒 Photos are resized on your device to 768px before anything is sent. In live mode they are analyzed in memory and never stored. Demo mode sends nothing at all.</p>
+
+    <div class="settings-pass">
+      <p class="field-label">Trial &amp; Travel Pass</p>
+      <p id="settings-pass-status" class="field-hint">Free trial: 3 of 3 photos left</p>
+      <div class="settings-actions">
+        <button id="btn-reset-trial" class="btn btn-ghost btn-small" type="button">Reset trial &amp; beta pass (beta testers)</button>
+      </div>
+    </div>
   </section>
 
   <main id="main">
@@ -69,14 +77,20 @@
       <div class="hero">
         <p class="eyebrow">Korea travel planner</p>
         <h1>Snap a photo. Get the spot, cost &amp; <span class="hl">plan</span>.</h1>
-        <p class="hero-sub">One photo → the place, the costs and a ready-made day route. Free to try.</p>
+        <p class="hero-sub">One photo → the place, the costs and a ready-made day route. Try 3 photos free · Unlock full multi-day passes.</p>
+      </div>
+
+      <div id="trial-bar" class="trial-bar" role="status" aria-live="polite">
+        <span id="trial-dots" class="trial-dots" aria-hidden="true"><span class="trial-dot on"></span><span class="trial-dot on"></span><span class="trial-dot on"></span></span>
+        <span id="trial-text" class="trial-text">Free trial: 3 of 3 photos left</span>
+        <button id="btn-view-passes" class="btn btn-secondary btn-small trial-btn" type="button">🎫 View Passes</button>
       </div>
 
       <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload your Korea photos: drag and drop, or press Enter to choose files">
         <div class="dropzone-icon" aria-hidden="true">📷</div>
         <p class="dropzone-title">Upload Your Korea Photos</p>
         <p class="dropzone-cta">Tap to choose photos</p>
-        <p class="dropzone-sub">JPG, PNG or WebP · up to 5 photos · Resized on your device · Never stored</p>
+        <p class="dropzone-sub">JPG, PNG or WebP · up to 5 at a time · Resized on your device · Never stored</p>
         <input id="file-input" type="file" accept="image/*" multiple class="visually-hidden-input" tabindex="-1" aria-hidden="true">
       </div>
 
@@ -92,7 +106,7 @@
         <button id="btn-sample" class="btn btn-secondary btn-xl" type="button">
           <span aria-hidden="true">✨</span> Try Sample Korea Photos
         </button>
-        <p class="sample-caption">No photo handy? One tap — full trip plan in seconds.</p>
+        <p class="sample-caption">No photo handy? One tap for a free sample plan in seconds — it doesn’t use your trial photos.</p>
         <div class="sample-row" role="group" aria-label="Sample photo sets">
           <button class="chip sample-chip" type="button" data-sample="seoul-classics">🏯 Seoul Classics</button>
           <button class="chip sample-chip" type="button" data-sample="royal-night">🌃 Palace &amp; Night View</button>
@@ -122,6 +136,12 @@
     <!-- ============================ RESULTS SCREEN ============================ -->
     <section id="screen-results" class="screen hidden" aria-live="polite">
       <div id="results-banner" class="notice hidden" role="status"></div>
+
+      <div id="results-trial" class="trial-bar trial-bar-results">
+        <span id="results-trial-dots" class="trial-dots" aria-hidden="true"></span>
+        <span id="results-trial-text" class="trial-text"></span>
+        <button id="btn-results-passes" class="btn btn-secondary btn-small trial-btn" type="button">🎫 View Passes</button>
+      </div>
 
       <div class="results-head">
         <div>
@@ -200,9 +220,49 @@
       <footer class="app-footer">
         <p>Estimates only — admission fees, meal costs, opening hours, closed days and travel times are planning estimates based on 2026 data and can change without notice. Check official sites before you go. 1 USD ≈ ₩1,450.</p>
         <p class="footer-brand">Korea travel guides, food maps and cheat sheets by K-Culture Insider · SnapTrip Korea</p>
+        <p class="footer-price">SnapTrip Korea · Try 3 photos free — then Travel Passes from $2.99 to $14.99 USD (one-time).</p>
       </footer>
     </section>
   </main>
+
+  <!-- ============================ TRAVEL PASS SHEET ============================ -->
+  <div id="pass-modal" class="modal-backdrop hidden">
+    <section id="pass-sheet" class="pass-sheet" role="dialog" aria-modal="true" aria-labelledby="pass-modal-title" tabindex="-1">
+      <div class="pass-head">
+        <div>
+          <p class="eyebrow" id="pass-modal-eyebrow">SnapTrip Korea Travel Pass</p>
+          <h2 id="pass-modal-title">Choose your Travel Pass</h2>
+        </div>
+        <button id="btn-pass-close" class="icon-btn small" type="button" aria-label="Close Travel Pass options">✕</button>
+      </div>
+      <div class="pass-body">
+        <p id="pass-modal-context" class="pass-context"></p>
+        <div id="pass-cards" class="pass-cards" role="group" aria-label="Travel Pass options"></div>
+
+        <div class="pass-perks">
+          <p class="pass-perks-title"><span aria-hidden="true">✅</span> Every Travel Pass includes</p>
+          <ul class="pass-perks-list">
+            <li><span aria-hidden="true">🗺️</span><span><strong>Full multi-day route &amp; budget table</strong> — transit, admission and food</span></li>
+            <li><span aria-hidden="true">💾</span><span><strong>Save &amp; export itinerary</strong> — share link and copy-for-notes</span></li>
+            <li><span aria-hidden="true">📘</span><span><strong>Korea Travel Guide (KDP) integration</strong> — country guides &amp; cheat sheets</span></li>
+          </ul>
+        </div>
+
+        <div class="pass-checkout">
+          <p id="pass-selected-summary" class="pass-summary"></p>
+          <button id="btn-paypal" class="btn btn-primary btn-xl" type="button">Continue with PayPal (PortOne SPB)</button>
+          <p class="pass-beta-note">Beta build · one-time USD payment · no subscription · live checkout opens at public launch</p>
+        </div>
+
+        <div id="beta-notice" class="beta-notice hidden" role="status">
+          <p class="beta-notice-title">PayPal checkout opens at public launch — PortOne SPB integration ready</p>
+          <p class="beta-notice-text">Live PayPal payments aren’t switched on in this beta build yet. While PortOne review wraps up, you can test the whole app right now with a free <strong>Beta Preview Pass</strong> — unlimited photos and every pass feature on this device.</p>
+          <button id="btn-beta-pass" class="btn btn-gold btn-xl" type="button">✨ Activate Beta Preview Pass</button>
+          <p class="beta-notice-micro">Beta Preview Pass is for testing only and stays on this device. You can switch it off in ⚙️ Settings.</p>
+        </div>
+      </div>
+    </section>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 

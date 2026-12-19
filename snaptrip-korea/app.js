@@ -14,6 +14,22 @@
 
   var MAX_PHOTOS = 5;
   var MAX_PLACES = 6;
+
+  /* Free trial + paid Travel Passes (USD, one-time).
+   * SnapTrip Korea is not a free tool: the first 3 photos are free, then a pass unlocks more. */
+  var TRIAL_PHOTOS = 3;
+  var TRIAL_KEY = 'kpt_trial_v1'; // localStorage → { used: n }
+  var PASS_KEY = 'kpt_pass_v1'; // localStorage → { tier: 'beta' | pass id, activatedAt }
+  var BETA_TIER = 'beta';
+  var BETA_PASS_NAME = 'Beta Preview Pass';
+  var PASSES = [
+    { id: 'pass-3day', days: 3, name: '3-Day Pass', price: '$2.99', photos: 'Up to 15 photos', itinerary: 'Up to 3-day itinerary' },
+    { id: 'pass-5day', days: 5, name: '5-Day Pass', price: '$4.99', photos: 'Up to 30 photos', itinerary: 'Up to 5-day itinerary' },
+    { id: 'pass-7day', days: 7, name: '7-Day Pass', price: '$6.99', photos: 'Up to 50 photos', itinerary: 'Up to 7-day itinerary', popular: true },
+    { id: 'pass-15day', days: 15, name: '15-Day Pass', price: '$9.99', photos: 'Up to 100 photos', itinerary: 'Up to 15-day itinerary' },
+    { id: 'pass-30day', days: 30, name: '30-Day Pass', price: '$14.99', photos: 'Unlimited photos', itinerary: 'Up to 30-day itinerary' }
+  ];
+
   var FX = E ? E.FX_USD_KRW : 1450;
   var STORAGE_KEY = 'kpt_api_base_v1';
   // Built-in live AI endpoint (Cloudflare Worker deployed by the owner). Used whenever the
@@ -87,7 +103,14 @@
     placeSeq: 0,
     planSeq: 0,
     toastTimer: null,
-    installPrompt: null
+    installPrompt: null,
+    trialUsed: 0,
+    activePass: null,
+    selectedPassId: 'pass-7day',
+    modalCtx: null,
+    modalOpen: false,
+    pendingAnalysis: false,
+    lastFocus: null
   };
 
   /* ------------------------------------------------------------------ */
@@ -289,6 +312,322 @@
   function toggleSettings() {
     if ($('#settings-panel').classList.contains('hidden')) openSettings();
     else closeSettings();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Free trial & Travel Pass                                            */
+  /* ------------------------------------------------------------------ */
+
+  function findPass(id) {
+    for (var i = 0; i < PASSES.length; i++) {
+      if (PASSES[i].id === id) return PASSES[i];
+    }
+    return null;
+  }
+
+  function readTrialUsed() {
+    try {
+      var raw = localStorage.getItem(TRIAL_KEY);
+      if (!raw) return 0;
+      var data = JSON.parse(raw);
+      var n = Number(data && data.used);
+      if (!isFinite(n) || n <= 0) return 0;
+      return Math.min(TRIAL_PHOTOS, Math.floor(n));
+    } catch (err) {
+      return 0;
+    }
+  }
+
+  function writeTrialUsed(n) {
+    try {
+      localStorage.setItem(TRIAL_KEY, JSON.stringify({ used: n }));
+    } catch (err) {
+      /* storage can be blocked in private mode — the trial then lasts for this visit only */
+    }
+  }
+
+  function readActivePass() {
+    try {
+      var raw = localStorage.getItem(PASS_KEY);
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      if (!data || !data.tier) return null;
+      if (data.tier === BETA_TIER) {
+        return { tier: BETA_TIER, name: BETA_PASS_NAME, activatedAt: data.activatedAt || null };
+      }
+      var def = findPass(data.tier);
+      if (!def) return null;
+      return { tier: def.id, name: def.name, activatedAt: data.activatedAt || null };
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writeActivePass(tier) {
+    try {
+      localStorage.setItem(PASS_KEY, JSON.stringify({ tier: tier, activatedAt: new Date().toISOString() }));
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  function hasPass() {
+    return !!state.activePass;
+  }
+
+  function trialRemaining() {
+    return Math.max(0, TRIAL_PHOTOS - state.trialUsed);
+  }
+
+  /** Decide whether a batch of photos may be analyzed on the free trial. */
+  function checkTrialGate(count) {
+    if (hasPass()) return { ok: true, remaining: trialRemaining() };
+    var remaining = trialRemaining();
+    if (remaining <= 0) return { ok: false, reason: 'exhausted', remaining: 0, requested: count };
+    if (count > remaining) return { ok: false, reason: 'exceeds', remaining: remaining, requested: count };
+    return { ok: true, remaining: remaining };
+  }
+
+  function consumeTrial(count) {
+    if (hasPass()) return;
+    state.trialUsed = Math.min(TRIAL_PHOTOS, state.trialUsed + count);
+    writeTrialUsed(state.trialUsed);
+  }
+
+  function trialDotsHtml(filled, total) {
+    var out = [];
+    for (var i = 0; i < total; i++) out.push('<span class="trial-dot' + (i < filled ? ' on' : '') + '"></span>');
+    return out.join('');
+  }
+
+  function renderTrialStatus() {
+    var pass = state.activePass;
+    var left = trialRemaining();
+    var bar = $('#trial-bar');
+    var textEl = $('#trial-text');
+    var dots = $('#trial-dots');
+    var btn = $('#btn-view-passes');
+    if (bar && textEl) {
+      bar.classList.toggle('trial-unlocked', !!pass);
+      bar.classList.toggle('trial-empty', !pass && left === 0);
+      bar.setAttribute('data-state', pass ? 'active' : left === 0 ? 'used' : 'trial');
+      if (pass) {
+        textEl.textContent = pass.name + ' active · Unlimited photos';
+        if (dots) dots.innerHTML = trialDotsHtml(TRIAL_PHOTOS, TRIAL_PHOTOS);
+      } else {
+        textEl.textContent = 'Free trial: ' + left + ' of ' + TRIAL_PHOTOS + ' photos left';
+        if (dots) dots.innerHTML = trialDotsHtml(left, TRIAL_PHOTOS);
+      }
+      if (btn) {
+        btn.classList.toggle('btn-primary', !pass && left === 0);
+        btn.classList.toggle('btn-secondary', !!pass || left !== 0);
+      }
+    }
+
+    var rBar = $('#results-trial');
+    var rText = $('#results-trial-text');
+    var rDots = $('#results-trial-dots');
+    if (rBar && rText) {
+      rBar.classList.toggle('trial-unlocked', !!pass);
+      rBar.classList.toggle('trial-empty', !pass && left === 0);
+      rBar.setAttribute('data-state', pass ? 'active' : left === 0 ? 'used' : 'trial');
+      if (pass) {
+        rText.textContent = pass.name + ' active · Unlimited photos';
+        if (rDots) rDots.innerHTML = trialDotsHtml(TRIAL_PHOTOS, TRIAL_PHOTOS);
+      } else if (left > 0) {
+        rText.textContent = (state.shared ? 'Shared plan · ' : 'Free trial result · ') + left + ' of ' + TRIAL_PHOTOS + ' photos left';
+        if (rDots) rDots.innerHTML = trialDotsHtml(left, TRIAL_PHOTOS);
+      } else {
+        rText.textContent = 'Free trial used · 0 of ' + TRIAL_PHOTOS + ' photos left — unlock more photos with a Travel Pass';
+        if (rDots) rDots.innerHTML = trialDotsHtml(0, TRIAL_PHOTOS);
+      }
+    }
+
+    renderSettingsPassStatus();
+  }
+
+  function renderSettingsPassStatus() {
+    var el = $('#settings-pass-status');
+    if (!el) return;
+    if (state.activePass) {
+      el.textContent = state.activePass.name + ' active — unlimited photos & all pass features on this device.';
+    } else {
+      el.textContent = 'Free trial: ' + trialRemaining() + ' of ' + TRIAL_PHOTOS + ' photos left · Travel Passes from $2.99.';
+    }
+  }
+
+  function resetTrialAndPass() {
+    state.trialUsed = 0;
+    state.activePass = null;
+    try {
+      localStorage.removeItem(TRIAL_KEY);
+      localStorage.removeItem(PASS_KEY);
+    } catch (err) {
+      /* ignore */
+    }
+    renderTrialStatus();
+    toast('Trial reset — ' + TRIAL_PHOTOS + ' free photos available again.', 'success');
+  }
+
+  function passContextText(ctx) {
+    if (ctx && ctx.reason === 'exhausted') {
+      return 'You’ve used all ' + TRIAL_PHOTOS + ' free photos. Choose a Travel Pass to keep analyzing photos and unlock full multi-day routes & budgets.';
+    }
+    if (ctx && ctx.reason === 'exceeds') {
+      var left = ctx.remaining;
+      return 'Your free trial has ' + left + (left === 1 ? ' photo' : ' photos') + ' left, and you picked ' + ctx.requested + ' photos. ' +
+        'Choose a Travel Pass to analyze all ' + ctx.requested + ' photos and unlock full multi-day routes & budgets.';
+    }
+    return 'Pick the pass that fits your trip — more photos, full multi-day routes & budgets, and every Travel Pass perk.';
+  }
+
+  function renderPassModal() {
+    var cards = $('#pass-cards');
+    if (!cards) return;
+    cards.innerHTML = '';
+    PASSES.forEach(function (p) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      var selected = p.id === state.selectedPassId;
+      btn.className = 'pass-card' + (selected ? ' selected' : '') + (p.popular ? ' popular' : '');
+      btn.setAttribute('data-pass', p.id);
+      btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      btn.innerHTML =
+        (p.popular ? '<span class="pass-pop">Most Popular</span>' : '') +
+        '<span class="pass-row">' +
+          '<span class="pass-name"><span class="pass-check" aria-hidden="true"></span>' + esc(p.name) + '</span>' +
+          '<span class="pass-price">' + esc(p.price) + '</span>' +
+        '</span>' +
+        '<span class="pass-meta">' + esc(p.photos + ' · ' + p.itinerary) + '</span>';
+      cards.appendChild(btn);
+    });
+    var ctx = $('#pass-modal-context');
+    if (ctx) ctx.textContent = passContextText(state.modalCtx);
+    var sel = findPass(state.selectedPassId) || PASSES[0];
+    var sum = $('#pass-selected-summary');
+    if (sum) {
+      sum.innerHTML = 'Selected: <strong>' + esc(sel.name) + '</strong> · ' + esc(sel.price) + ' · ' + esc(sel.photos + ' · ' + sel.itinerary);
+    }
+  }
+
+  function selectPass(id) {
+    if (!findPass(id) || state.selectedPassId === id) return;
+    state.selectedPassId = id;
+    renderPassModal();
+  }
+
+  function openPassModal(ctx, triggerEl) {
+    var modal = $('#pass-modal');
+    if (!modal) return;
+    state.modalCtx = ctx || null;
+    if (!findPass(state.selectedPassId)) state.selectedPassId = 'pass-7day';
+    var notice = $('#beta-notice');
+    if (notice) notice.classList.add('hidden');
+    var paypal = $('#btn-paypal');
+    if (paypal) paypal.setAttribute('aria-expanded', 'false');
+    renderPassModal();
+    if (modal.classList.contains('hidden')) {
+      var active = document.activeElement;
+      state.lastFocus = triggerEl || (active && active !== document.body ? active : null);
+    }
+    modal.classList.remove('hidden');
+    document.body.classList.add('modal-open');
+    state.modalOpen = true;
+    var sheet = $('#pass-sheet');
+    if (sheet && sheet.focus) {
+      try { sheet.focus(); } catch (err) { /* ignore */ }
+    }
+  }
+
+  function closePassModal() {
+    var modal = $('#pass-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    modal.classList.add('hidden');
+    document.body.classList.remove('modal-open');
+    state.modalOpen = false;
+    state.modalCtx = null;
+    state.pendingAnalysis = false;
+    var focusEl = state.lastFocus;
+    state.lastFocus = null;
+    if (focusEl && typeof focusEl.focus === 'function') {
+      try { focusEl.focus(); } catch (err) { /* ignore */ }
+    }
+  }
+
+  function openPassesForUser(ev) {
+    state.pendingAnalysis = false;
+    openPassModal(null, ev && ev.currentTarget ? ev.currentTarget : null);
+  }
+
+  function showBetaCheckoutNotice() {
+    var notice = $('#beta-notice');
+    if (!notice) return;
+    notice.classList.remove('hidden');
+    var paypal = $('#btn-paypal');
+    if (paypal) paypal.setAttribute('aria-expanded', 'true');
+    if (notice.scrollIntoView) {
+      try { notice.scrollIntoView({ block: 'nearest' }); } catch (err) { /* ignore */ }
+    }
+    var betaBtn = $('#btn-beta-pass');
+    if (betaBtn && betaBtn.focus) {
+      try { betaBtn.focus(); } catch (err) { /* ignore */ }
+    }
+  }
+
+  function activateBetaPass(options) {
+    var o = options || {};
+    writeActivePass(BETA_TIER);
+    state.activePass = { tier: BETA_TIER, name: BETA_PASS_NAME, activatedAt: new Date().toISOString() };
+    var continuePending = state.pendingAnalysis && state.photos.length > 0;
+    closePassModal();
+    renderTrialStatus();
+    if (!o.silent) toast('Beta Preview Pass activated — all photos & passes unlocked on this device.', 'success');
+    if (continuePending) analyzePhotos();
+  }
+
+  function applyUrlParams() {
+    try {
+      var params = new URLSearchParams(location.search || '');
+      var beta = params.get('beta');
+      if (beta === '1' || beta === 'beta' || params.get('pass') === 'beta') {
+        if (!state.activePass || state.activePass.tier !== BETA_TIER) {
+          writeActivePass(BETA_TIER);
+          state.activePass = { tier: BETA_TIER, name: BETA_PASS_NAME, activatedAt: new Date().toISOString() };
+          toast('Beta Preview Pass activated — all photos & passes unlocked on this device.', 'success');
+        }
+        // Strip the testing parameter so it is never shared by accident.
+        params.delete('beta');
+        params.delete('pass');
+        var qs = params.toString();
+        try {
+          history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+        } catch (err2) { /* ignore */ }
+      }
+    } catch (err) {
+      /* URLSearchParams missing in very old browsers — ignore */
+    }
+  }
+
+  function trapModalFocus(ev) {
+    var sheet = $('#pass-sheet');
+    if (!sheet) return;
+    var items = $$('button', sheet).filter(function (el) {
+      return !el.disabled && !(el.closest && el.closest('.hidden'));
+    });
+    if (!items.length) return;
+    var first = items[0];
+    var last = items[items.length - 1];
+    var active = document.activeElement;
+    if (ev.shiftKey && (active === first || active === sheet)) {
+      ev.preventDefault();
+      last.focus();
+    } else if (!ev.shiftKey && active === last) {
+      ev.preventDefault();
+      first.focus();
+    } else if (!sheet.contains(active)) {
+      ev.preventDefault();
+      first.focus();
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -678,6 +1017,16 @@
 
   function analyzePhotos() {
     if (state.busy || !state.photos.length) return Promise.resolve();
+    var gate = checkTrialGate(state.photos.length);
+    if (!gate.ok) {
+      // Free trial used up or too many photos for it — show the 5 Travel Passes instead.
+      state.pendingAnalysis = true;
+      openPassModal({ reason: gate.reason, remaining: gate.remaining, requested: gate.requested }, $('#btn-analyze'));
+      return Promise.resolve();
+    }
+    state.pendingAnalysis = false;
+    consumeTrial(state.photos.length);
+    renderTrialStatus();
     var steps = [
       'Reading photo info & EXIF GPS…',
       'Identifying spot…',
@@ -755,6 +1104,7 @@
   function finishAnalysis() {
     rebuildTrip();
     renderResults();
+    renderTrialStatus();
     showScreen('results');
     try { window.scrollTo(0, 0); } catch (err) { /* ignore */ }
   }
@@ -1405,6 +1755,29 @@
   function wireEvents() {
     $('#btn-settings').addEventListener('click', toggleSettings);
     $('#btn-settings-close').addEventListener('click', closeSettings);
+    $('#btn-reset-trial').addEventListener('click', resetTrialAndPass);
+
+    $('#btn-view-passes').addEventListener('click', openPassesForUser);
+    $('#btn-results-passes').addEventListener('click', openPassesForUser);
+    $('#btn-pass-close').addEventListener('click', closePassModal);
+    $('#pass-modal').addEventListener('click', function (ev) {
+      if (ev.target === ev.currentTarget) closePassModal();
+    });
+    $('#pass-cards').addEventListener('click', function (ev) {
+      var card = ev.target.closest ? ev.target.closest('.pass-card') : null;
+      if (card) selectPass(card.getAttribute('data-pass'));
+    });
+    $('#btn-paypal').addEventListener('click', showBetaCheckoutNotice);
+    $('#btn-beta-pass').addEventListener('click', function () { activateBetaPass(); });
+    document.addEventListener('keydown', function (ev) {
+      if (!state.modalOpen) return;
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        closePassModal();
+        return;
+      }
+      if (ev.key === 'Tab') trapModalFocus(ev);
+    });
 
     $('#btn-save-settings').addEventListener('click', function () {
       var v = normalizeBase($('#api-base-input').value);
@@ -1556,7 +1929,11 @@
     wireEvents();
     setupStaticLinks();
     state.apiBase = readApiBase();
+    state.trialUsed = readTrialUsed();
+    state.activePass = readActivePass();
     $('#api-base-input').value = state.apiBase;
+    applyUrlParams();
+    renderTrialStatus();
     registerServiceWorker();
 
     fetch('./data/spots-seed.json', { cache: 'no-cache' })

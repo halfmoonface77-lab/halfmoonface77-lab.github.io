@@ -1,7 +1,7 @@
 {
   "name": "SnapTrip Korea — Photo Trip Planner & Budget",
   "short_name": "SnapTrip Korea",
-  "description": "Upload any photo from your Korea trip — or one you want to recreate — and SnapTrip Korea identifies the place, estimates admission and meal costs, and builds a smart one-day route in seconds.",
+  "description": "Upload any photo from your Korea trip — or one you want to recreate — and SnapTrip Korea identifies the place, estimates admission and meal costs, and builds a smart route in seconds. Try 3 photos free, then unlock full multi-day Travel Passes.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
