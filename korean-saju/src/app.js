@@ -1556,7 +1556,7 @@ function rxRadarHtml(timeline) {
           (m) => `<div class="rx-month${m.good ? ' good' : m.caution ? ' caution' : ''}${m.label === '이번 달' || m.label === 'this month' ? ' now' : ''}" role="listitem" aria-label="${esc(`${monthShort(m.month)} ${m.year} ${m.ganjiEn || ''}${m.good ? ' — good month' : m.caution ? ' — caution month' : ''}`)}">
         <span class="rx-bar-wrap"><span class="rx-bar" style="height:${pctOf(m.score)}%"></span></span>
         <b>${esc(monthShort(m.month))}</b>
-        <small>${esc(m.ganjiEn || '')}</small>
+        <small>${esc(m.ganjiEn ? String(m.ganjiEn).split(' ')[0] : '')}</small>
         <em>${m.good ? 'push' : m.caution ? 'rest' : ''}</em>
       </div>`,
         )

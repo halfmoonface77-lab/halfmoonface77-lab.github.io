@@ -115,6 +115,11 @@ function relationWord(rel) {
   return RELATION_WORD[rel] || 'no strong clash';
 }
 
+function cap(s) {
+  const t = String(s || '');
+  return t ? t[0].toUpperCase() + t.slice(1) : t;
+}
+
 function monthDates(year, month) {
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const out = [];
@@ -156,8 +161,8 @@ export function situationTimeline(saju, today = todayString()) {
     const relWord = relationWord(m.relation);
     const mon = monthName(m.month);
     const summary = isGood
-      ? `${mon} is one of your two strongest months in the next six. ${relWord} is in play and ${groupWord} energy is on — the message, application or decision you've been holding back will land better now.`
-      : `${mon} is one of the two heaviest months in the next six. ${relWord} is in play and ${groupWord} energy piles up, so tidy what you already have instead of starting something new.`;
+      ? `${mon} is one of your two strongest months in the next six. ${cap(relWord)} is in play and ${groupWord} energy is on — the message, application or decision you've been holding back will land better now.`
+      : `${mon} is one of the two heaviest months in the next six. ${cap(relWord)} is in play and ${groupWord} energy piles up, so tidy what you already have instead of starting something new.`;
     return {
       date: d,
       year: m.year,

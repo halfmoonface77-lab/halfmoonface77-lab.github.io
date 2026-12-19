@@ -3088,9 +3088,13 @@ html.large-text .guide-tip {
 }
 
 .rx-month small {
+  max-width: 100%;
   font-size: calc(13px * var(--fs));
+  line-height: 1.25;
   color: var(--ink-dim);
-  white-space: nowrap;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .rx-month em {
