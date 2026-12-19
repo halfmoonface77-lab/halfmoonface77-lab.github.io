@@ -33,13 +33,27 @@ import {
   makeOrderId,
   hasUnlock,
   getUnlock,
+  saveUnlock,
   isTestMode,
   singlePrice,
   bundlePrice,
 } from './payment.js';
 import { captureRef, track, initTrack, screenOf, questionOf, REF_KEY } from './track.js';
-import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText, aiRetryHelpful } from './ai.js';
+import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText, aiRetryHelpful, fetchSituationReport, getRxCache, clearRxEntry, rxCacheId as rxAiCacheId, fetchSituationFollowUp } from './ai.js';
 import { todayPicks, pickShareText } from './todayPicks.js';
+import {
+  RX_PRODUCT,
+  RX_PRIVACY_NOTE,
+  RX_TEXT_STORAGE_KEY,
+  checkSituation,
+  normalizeSituation,
+  situationTimeline,
+  buildIcs,
+  getFollowUp,
+  rxUnlockId,
+  localPrescription,
+  rxShareText,
+} from './prescription.js';
 import {
   ELEMENT_EN,
   TEN_GOD_EN,
@@ -87,6 +101,9 @@ const state = {
   lastQuestion: null,
   picks: [],
   ref: loadJSON(REF_KEY),
+  /** Saju Prescription — last one-line situation + follow-up progress */
+  rxText: loadJSON(RX_TEXT_STORAGE_KEY) || '',
+  rx: { followPending: false, followError: null },
 };
 
 /* ───────────────────────── 유틸 ───────────────────────── */
@@ -287,6 +304,8 @@ function render() {
   else if (path.startsWith('q/')) html = questionView(path.slice(2));
   else if (path === 'share') html = state.saju ? shareView() : homeView();
   else if (path === 'pick') html = state.saju ? pickView() : homeView();
+  else if (path === 'rx') html = state.saju ? rxView() : homeView();
+  else if (path === 'rx/result') html = state.saju ? rxResultView() : homeView();
   else html = homeView();
 
   appEl.innerHTML = html;
@@ -1062,6 +1081,7 @@ function chartView() {
         <h2>Ask one question</h2>
         <span class="hint">unlock once</span>
       </div>
+      ${rxEntryCard()}
       ${
         lockedCount >= BUNDLE.size
           ? `<button class="bundle-banner" data-action="open-bundle">
@@ -1086,6 +1106,18 @@ function chartView() {
 
     <p class="footer">Everything above is free. One deeper question is ${singlePrice()}, three are ${bundlePrice()}.</p>
     ${legalFooter()}`;
+}
+
+/** Saju Prescription entry card — sits beside the 8-question grid */
+function rxEntryCard() {
+  return `<button class="rx-entry" data-action="open-rx">
+    <span class="rx-entry-emoji" aria-hidden="true">${RX_PRODUCT.emoji}</span>
+    <span class="rx-entry-body">
+      <b>${esc(RX_PRODUCT.title)} · Ask about your situation</b>
+      <small>One line like “Should I accept the job offer this month?” → prescription note + 1 follow-up + 6-month calendar (.ics)</small>
+    </span>
+    <span class="rx-entry-price">${singlePrice()}</span>
+  </button>`;
 }
 
 /* ───────── 3개 묶음 ($6.99) ───────── */
@@ -1408,6 +1440,422 @@ function reportView(q, id, report, saju, unlock, ai = {}) {
     ${legalFooter()}`;
 }
 
+/* ───────── Saju Prescription (one-line situation) ───────── */
+
+function rxFailKey(saju, situation) {
+  return rxAiCacheId(saju, situation);
+}
+
+function updateRxInputUi(input) {
+  if (!input) return;
+  const check = checkSituation(input.value);
+  const len = normalizeSituation(input.value).length;
+  const count = document.getElementById('rx-count');
+  if (count) count.textContent = `${len} / ${RX_PRODUCT.maxLen} chars · under ${RX_PRODUCT.recommendedLen} reads sharpest`;
+  const guard = document.getElementById('rx-guard');
+  if (guard) {
+    guard.textContent = check.blocked ? check.notice : check.ok || check.kind === 'empty' ? RX_PRIVACY_NOTE : check.notice;
+    guard.classList.toggle('warn', !!check.blocked);
+  }
+  const btn = document.getElementById('rx-submit');
+  if (btn) {
+    const key = state.saju ? sajuKeyOf(state.saju) : '';
+    const unlocked = check.ok && hasUnlock(key, rxUnlockId(check.text));
+    btn.disabled = !check.ok;
+    btn.textContent = unlocked ? 'Open the prescription already unlocked' : `Get my prescription · ${singlePrice()}`;
+  }
+}
+
+function rxView() {
+  const key = sajuKeyOf(state.saju);
+  const text = normalizeSituation(state.rxText || '');
+  const check = checkSituation(text);
+  const unlocked = check.ok && hasUnlock(key, rxUnlockId(check.text));
+  const guardText = check.blocked ? check.notice : check.kind === 'empty' || check.ok ? RX_PRIVACY_NOTE : check.notice;
+  return `
+    ${brandBar(true, 'Back')}
+    <div class="report-hero rx-hero stagger">
+      <span class="kicker">${RX_PRODUCT.emoji} ${esc(RX_PRODUCT.title)} · ${singlePrice()}</span>
+      <h1>Your situation, in one line</h1>
+      <p class="one">Your Korean saju reader checks your 6-month month table and daily pillars, then writes <b>when to push and when to wait</b>. One follow-up and a .ics calendar included.</p>
+    </div>
+
+    <div class="card rx-input-card stagger">
+      <div class="card-head">
+        <h2>My situation</h2>
+        <span class="hint">max ${RX_PRODUCT.maxLen} chars</span>
+      </div>
+      <label class="sr-only" for="rx-input">My situation in one line</label>
+      <textarea id="rx-input" class="rx-textarea" rows="3" maxlength="${RX_PRODUCT.maxLen}" placeholder="e.g., Should I accept the job offer this month?">${esc(text)}</textarea>
+      <div class="rx-count-row"><span id="rx-count" class="tiny">${text.length} / ${RX_PRODUCT.maxLen} chars · under ${RX_PRODUCT.recommendedLen} reads sharpest</span></div>
+      <div class="rx-examples" role="group" aria-label="Example situations">
+        ${RX_PRODUCT.examples.map((ex) => `<button type="button" class="rx-chip" data-action="rx-example" data-text="${esc(ex)}">${esc(ex)}</button>`).join('')}
+      </div>
+      <p id="rx-guard" class="rx-guard${check.blocked ? ' warn' : ''}" aria-live="polite">${esc(guardText)}</p>
+      ${unlocked ? '<p class="rx-unlocked-note">This situation is already unlocked — no need to pay again.</p>' : ''}
+    </div>
+
+    <div class="card rx-include-card">
+      <div class="card-head">
+        <h2>What ${singlePrice()} includes</h2>
+        <span class="hint">unlock once</span>
+      </div>
+      <ul class="rx-include-list">
+        <li><b>Prescription note</b> — core diagnosis → caution month · push month → one thing to do today</li>
+        <li><b>One follow-up</b> — “Why did it come out this way?” / “Then when is the best time?” / your own line</li>
+        <li><b>6-month timing radar</b> — 4 key days: 2 opportunity, 2 caution</li>
+        <li><b>Send to my calendar (.ics)</b> — add straight to Google or Apple Calendar</li>
+      </ul>
+      <div class="mode-note" style="font-size:calc(14px * var(--fs));margin-top:16px;border-left:3px solid #ddd8fa;padding-left:12px;color:var(--ink-dim)">${
+        isTestMode()
+          ? `Currently in <b>test checkout</b> mode (${singlePrice()}). No real money is charged and the reading opens immediately.`
+          : 'Checkout is handled by our payment partner.'
+      }</div>
+    </div>
+
+    <div class="sticky-cta">
+      <button id="rx-submit" class="btn btn-primary" data-action="rx-pay" ${check.ok ? '' : 'disabled'}>
+        ${unlocked ? 'Open the prescription already unlocked' : `Get my prescription · ${singlePrice()}`}
+      </button>
+    </div>
+    <p class="footer">Same chart + same situation is unlocked forever. A different situation is a new reading.</p>
+    ${legalFooter()}`;
+}
+
+function rxLoadingView(local, situation) {
+  return `
+    ${brandBar(true, 'Back')}
+    <div class="sum-card stagger">
+      <span class="kicker">${RX_PRODUCT.emoji} ${esc(RX_PRODUCT.title)}</span>
+      <p class="rx-situation">“${esc(situation)}”</p>
+      <h1 class="headline">${mdLite(local.oneLiner)}</h1>
+    </div>
+    <div class="card" style="margin-top:16px;text-align:center">
+      <div class="spinner" style="margin:26px auto;width:26px;height:26px;border-width:3px;border-color:#eadcc0;border-top-color:#b8862f"></div>
+      <p class="ai-loading-title">Reading your situation against the 6-month table…</p>
+      <p class="tiny" style="margin-top:10px">Usually 5–20 seconds. Thank you for waiting.</p>
+    </div>
+    <p class="footer">The chart is calculated on your device; the words are written by AI.</p>`;
+}
+
+function rxRadarHtml(timeline) {
+  const months = timeline.months || [];
+  const events = timeline.events || [];
+  const scores = months.map((m) => m.score);
+  const mn = Math.min(...scores, 50);
+  const mx = Math.max(...scores, 60);
+  const pctOf = (s) => Math.round(18 + ((s - mn) / Math.max(1, mx - mn)) * 82);
+  return `<div class="card rx-radar" style="margin-top:16px">
+    <div class="card-head">
+      <h2>6-Month Timing Radar</h2>
+      <span class="hint">push · caution</span>
+    </div>
+    <div class="rx-months" role="list" aria-label="Month-by-month score for the next 6 months">
+      ${months
+        .map(
+          (m) => `<div class="rx-month${m.good ? ' good' : m.caution ? ' caution' : ''}${m.label === '이번 달' || m.label === 'this month' ? ' now' : ''}" role="listitem" aria-label="${esc(`${monthShort(m.month)} ${m.year} ${m.ganjiEn || ''}${m.good ? ' — good month' : m.caution ? ' — caution month' : ''}`)}">
+        <span class="rx-bar-wrap"><span class="rx-bar" style="height:${pctOf(m.score)}%"></span></span>
+        <b>${esc(monthShort(m.month))}</b>
+        <small>${esc(m.ganjiEn || '')}</small>
+        <em>${m.good ? 'push' : m.caution ? 'rest' : ''}</em>
+      </div>`,
+        )
+        .join('')}
+    </div>
+    <div class="rx-events">
+      ${events
+        .map(
+          (e) => `<div class="rx-event ${e.kind}">
+        <span class="rx-date"><b>${esc(dateLabelEn(e.date))}</b><small>${esc(e.ganjiEn || '')} day · ${e.kind === 'good' ? 'opportunity' : 'caution'}</small></span>
+        <span class="rx-desc">${esc(e.summary)}</span>
+      </div>`,
+        )
+        .join('')}
+    </div>
+    <button class="btn btn-primary btn-small rx-ics-btn" data-action="download-ics">📅 Send to my calendar (.ics)</button>
+    <p class="rx-ics-note">Tap to get a calendar file with <b>${events.length}</b> all-day events — open it and tap Add to drop them into Google or Apple Calendar.</p>
+  </div>`;
+}
+
+function rxFollowCard(saju, situation) {
+  const fu = getFollowUp(saju, situation);
+  if (fu.used) {
+    const e = fu.entry;
+    return `<div class="card rx-follow used" style="margin-top:16px">
+      <div class="card-head">
+        <h2>Follow-up</h2>
+        <span class="hint">used · 1 of 1</span>
+      </div>
+      <div class="rx-fu-q"><b>Q.</b> ${esc(e.question)}</div>
+      <div class="rx-fu-a"><b>A.</b> ${mdLite(e.answer)}</div>
+      <p class="tiny" style="margin-top:8px">Each prescription includes one follow-up. For a different situation, write a new one.</p>
+    </div>`;
+  }
+  const pending = !!state.rx.followPending;
+  const err = state.rx.followError;
+  return `<div class="card rx-follow" style="margin-top:16px">
+    <div class="card-head">
+      <h2>One follow-up</h2>
+      <span class="hint">included</span>
+    </div>
+    <p class="tiny" style="margin-bottom:10px">If the note was short, ask one more thing — <b>one</b> follow-up per prescription.</p>
+    ${
+      pending
+        ? `<div class="rx-fu-loading"><span class="spinner"></span> Writing the answer…</div>`
+        : `<div class="rx-fu-btns">
+        ${RX_PRODUCT.followUps.map((f) => `<button class="btn btn-ghost btn-small" data-action="rx-follow" data-kind="${f.id}" data-q="${esc(f.text)}" ${err ? 'disabled' : ''}>${esc(f.text)}</button>`).join('')}
+      </div>
+      <div class="rx-fu-custom">
+        <label class="sr-only" for="rx-follow-input">Write your own follow-up</label>
+        <input id="rx-follow-input" type="text" maxlength="${RX_PRODUCT.followMaxLen}" placeholder="Ask one more line (e.g., should I move the interview?)" ${err ? 'disabled' : ''} />
+        <button class="btn btn-violet btn-small" data-action="rx-follow-custom" ${err ? 'disabled' : ''}>Ask</button>
+      </div>
+      ${err ? `<p class="rx-guard warn">${esc(aiErrorText(err))} — tap once more to try again.</p>` : ''}`
+    }
+  </div>`;
+}
+
+function renderRxResult(saju, situation, report, timeline, unlock, ai) {
+  const sections = report.sections
+    .map(
+      (s) => `<section>
+        <h3>${esc(s.heading)}</h3>
+        ${s.paragraphs.map((p) => `<p>${mdLite(p)}</p>`).join('')}
+      </section>`,
+    )
+    .join('');
+  const tags = reportTags(saju, report);
+  return `
+    ${brandBar(true, 'Back')}
+    <div class="sum-card stagger rx-sum">
+      <span class="kicker">${RX_PRODUCT.emoji} ${esc(RX_PRODUCT.title)} · prescription note</span>
+      <p class="rx-situation">“${esc(situation)}”</p>
+      <h1 class="headline">${mdLite(report.oneLiner)}</h1>
+      <div class="kw-tags">${tags.map((t) => `<span class="kw-tag">${esc(t)}</span>`).join('')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px">
+        ${unlock ? `<div class="paid-badge" style="margin:0">${unlock.mode === 'test' ? 'Test payment · ' : 'Paid · '}${new Date(unlock.paidAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>` : ''}
+        ${
+          ai.source === 'ai'
+            ? `<div class="ai-badge" style="margin:0">✦ AI prescription${ai.aiAt ? ` · saved ${new Date(ai.aiAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}</div>`
+            : ai.aiError
+              ? `<div class="ai-badge local" style="margin:0">${esc(aiErrorText(ai.aiError))}</div>`
+              : `<div class="ai-badge local" style="margin:0">Showing the built-in prescription</div>`
+        }
+      </div>
+    </div>
+
+    <div class="card rx-note-card" style="margin-top:16px">
+      <div class="card-head">
+        <h2>Prescription note</h2>
+        <span class="hint">${report.sections.length} parts</span>
+      </div>
+      <div class="report">${sections}</div>
+    </div>
+
+    ${
+      report.actions && report.actions.length
+        ? `<div class="action-list">
+            <h4>${report.actions.length} things to do today</h4>
+            <ul>${report.actions.map((a, i) => `<li${i === 0 ? ' class="rx-first-action"' : ''}>${mdLite(a)}</li>`).join('')}</ul>
+          </div>`
+        : ''
+    }
+    ${report.caution ? `<div class="caution-box"><h4>Watch out for</h4>${mdLite(report.caution)}</div>` : ''}
+    ${report.closing ? `<div class="closing">${mdLite(report.closing)}</div>` : ''}
+
+    ${rxRadarHtml(timeline)}
+    ${rxFollowCard(saju, situation)}
+
+    <div class="btn-row">
+      <button class="btn btn-violet btn-small" data-action="share-rx">Share prescription</button>
+      <button class="btn btn-ghost btn-small" data-action="rx-edit">Change situation</button>
+      <button class="btn btn-ghost btn-small" data-action="open-chart">Back to my chart</button>
+    </div>
+    ${
+      ai.source === 'ai'
+        ? `<div class="btn-row"><button class="btn btn-ghost btn-small" data-action="rx-refresh">Get a fresh AI prescription</button></div>`
+        : ai.aiError && aiRetryHelpful(ai.aiError) && isAiEnabled()
+          ? `<div class="card" style="text-align:center;padding:18px;margin-top:16px">
+              <p class="tiny" style="margin:0 0 12px">The AI prescription did not come through this time — the text above is the built-in reading from your chart.</p>
+              <button class="btn btn-violet btn-small" data-action="rx-refresh">Try the AI prescription again</button>
+            </div>`
+          : ''
+    }
+    <div class="card" style="margin-top:16px;padding:16px 18px">
+      <p class="tiny" style="margin:0;line-height:1.65">Disclaimer: Korean Saju readings are a traditional practice offered <b>for entertainment and self-reflection</b> only. They are not medical, legal, financial or psychological advice, and they do not predict facts. You decide what to do with them.</p>
+    </div>
+    ${expertDetailsHtml(saju)}
+    <p class="footer">Payment records are stored on this device only. Open it again to read it right away.</p>
+    ${legalFooter()}`;
+}
+
+function rxResultView() {
+  const saju = state.saju;
+  const key = sajuKeyOf(saju);
+  const situation = normalizeSituation(state.rxText || '');
+  const check = checkSituation(situation);
+  if (!situation || !check.ok) return rxView();
+  const pid = rxUnlockId(situation);
+  if (!hasUnlock(key, pid)) return rxView();
+  const unlock = getUnlock(key, pid);
+  const today = todayString();
+  const timeline = situationTimeline(saju, today);
+  const local = localPrescription(saju, situation, today);
+  const failKey = rxFailKey(saju, situation);
+  const cached = getRxCache(saju, situation, today);
+  let report;
+  let ai;
+  if (cached) {
+    report = mergeAi(local, cached.report);
+    ai = { source: 'ai', aiAt: cached.createdAt, aiModel: cached.model };
+  } else if (!isAiEnabled()) {
+    report = local;
+    ai = { source: 'local' };
+  } else if (state.ai.failed[failKey]) {
+    report = local;
+    ai = { source: 'local', aiError: state.ai.error[failKey] };
+  } else {
+    if (!state.ai.pending[failKey]) startRxLoad(saju, situation, failKey, today);
+    return rxLoadingView(local, situation);
+  }
+  return renderRxResult(saju, situation, report, timeline, unlock, ai);
+}
+
+function startRxLoad(saju, situation, failKey, today) {
+  state.ai.pending[failKey] = true;
+  fetchSituationReport(saju, situation, { today, timeline: situationTimeline(saju, today) })
+    .then((res) => {
+      delete state.ai.pending[failKey];
+      if (!res.ok) {
+        state.ai.failed[failKey] = true;
+        state.ai.error[failKey] = res.error || 'unknown';
+        render();
+        return;
+      }
+      delete state.ai.autoRetry[failKey];
+      if (state.route.path === 'rx/result') render();
+    })
+    .catch(() => {
+      delete state.ai.pending[failKey];
+      state.ai.failed[failKey] = true;
+      state.ai.error[failKey] = 'exception';
+      render();
+    });
+}
+
+function startRxFollow(saju, situation, followUp) {
+  if (state.rx.followPending) return;
+  state.rx.followPending = true;
+  state.rx.followError = null;
+  render();
+  const today = todayString();
+  const timeline = situationTimeline(saju, today);
+  const local = localPrescription(saju, situation, today);
+  const cached = getRxCache(saju, situation, today);
+  const previous = cached ? mergeAi(local, cached.report) : local;
+  fetchSituationFollowUp(saju, situation, followUp, { today, timeline, previous })
+    .then((res) => {
+      state.rx.followPending = false;
+      if (!res.ok) {
+        state.rx.followError = res.error || 'unknown';
+        render();
+        return;
+      }
+      state.rx.followError = null;
+      if (state.route.path === 'rx/result') render();
+    })
+    .catch(() => {
+      state.rx.followPending = false;
+      state.rx.followError = 'exception';
+      render();
+    });
+}
+
+function downloadTextFile(filename, text, type) {
+  const blob = new Blob([text], { type: type || 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    try {
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      /* ignore */
+    }
+  }, 1500);
+}
+
+function openRxSheet(text) {
+  const check = checkSituation(text);
+  if (!check.ok) return toast(check.notice);
+  const pid = rxUnlockId(check.text);
+  const key = sajuKeyOf(state.saju);
+  if (hasUnlock(key, pid)) {
+    state.rxText = check.text;
+    saveJSON(RX_TEXT_STORAGE_KEY, check.text);
+    go('rx/result');
+    return;
+  }
+  track('pay_open', { product: 'situation', amount_cents: PAYMENT_CONFIG.priceCents, mode: isTestMode() ? 'test' : 'live' });
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" data-modal="backdrop">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Saju Prescription checkout">
+        <h3>${RX_PRODUCT.emoji} ${esc(RX_PRODUCT.title)}</h3>
+        <p class="sub">Unlock once and it stays open for this chart and this situation on this device.</p>
+        <p class="rx-sheet-quote">“${esc(check.text)}”</p>
+        <div class="amount">
+          <span>Total <em style="font-style:normal;color:#8f88a3;font-size:calc(12px * var(--fs))">note + 1 follow-up + .ics calendar</em></span>
+          <b>${singlePrice()}</b>
+        </div>
+        <p class="mode-note">${
+          isTestMode()
+            ? 'Test checkout — no real charge. Live PayPal checkout (USD) is coming soon.'
+            : 'You will be taken to our payment partner to finish checkout.'
+        }</p>
+        <p class="tiny" style="margin:8px 0 0">By paying you ask us to give you immediate access to this digital reading, and you acknowledge that once it is opened you lose your right to withdraw from the purchase.</p>
+        <div class="btn-row">
+          <button class="btn btn-ghost" data-modal-close>Cancel</button>
+          <button class="btn btn-primary" data-modal-pay="rx">${isTestMode() ? `Pay ${singlePrice()} (test) & unlock` : `Pay ${singlePrice()}`}</button>
+        </div>
+      </div>
+    </div>`;
+  modalRoot.querySelector('[data-modal-close]').addEventListener('click', closeModal);
+  modalRoot.querySelector('[data-modal="backdrop"]').addEventListener('click', (e) => {
+    if (e.target.dataset.modal === 'backdrop') closeModal();
+  });
+  const payBtn = modalRoot.querySelector('[data-modal-pay]');
+  payBtn.addEventListener('click', async () => {
+    payBtn.disabled = true;
+    payBtn.innerHTML = `<span class="spinner"></span>Processing…`;
+    track('pay_start', { product: 'situation', amount_cents: PAYMENT_CONFIG.priceCents, mode: isTestMode() ? 'test' : 'live' });
+    const res = await requestPayment({
+      productId: pid,
+      productName: `Korean Saju · ${RX_PRODUCT.title}`,
+      sajuKey: key,
+    });
+    if (!res.ok) {
+      payBtn.disabled = false;
+      payBtn.textContent = 'Try again';
+      toast(res.error || 'Payment could not be completed.');
+      return;
+    }
+    const rec = getUnlock(key, pid) || {};
+    saveUnlock(key, pid, { ...rec, situation: check.text });
+    closeModal();
+    track('pay_complete', { product: 'situation', amount_cents: res.amountCents || PAYMENT_CONFIG.priceCents, mode: res.mode || 'test' });
+    state.rxText = check.text;
+    saveJSON(RX_TEXT_STORAGE_KEY, check.text);
+    toast(res.mode === 'test' ? 'Test payment complete — prescription unlocked' : 'Payment complete — prescription unlocked');
+    go('rx/result');
+    render();
+  });
+}
+
 /* ───────── 공유 화면 ───────── */
 
 function shareView() {
@@ -1525,6 +1973,22 @@ function bind() {
     btn.addEventListener('click', (e) => handleAction(btn.dataset.action, btn, e));
   });
 
+  const rxInput = appEl.querySelector('#rx-input');
+  if (rxInput) {
+    rxInput.addEventListener('input', () => updateRxInputUi(rxInput));
+    updateRxInputUi(rxInput);
+  }
+  const rxFollowInput = appEl.querySelector('#rx-follow-input');
+  if (rxFollowInput) {
+    rxFollowInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const btn = appEl.querySelector('[data-action="rx-follow-custom"]');
+        if (btn) handleAction('rx-follow-custom', btn, e);
+      }
+    });
+  }
+
   if (state.route.path === 'share' && state.saju) renderShareCard();
   if (state.route.path === 'pick' && state.saju) renderPickCard();
 
@@ -1630,6 +2094,10 @@ function handleAction(action, btn) {
       state.resetArmed = false;
       state.saju = null;
       state.input = null;
+      state.rxText = '';
+      state.rx.followPending = false;
+      state.rx.followError = null;
+      saveJSON(RX_TEXT_STORAGE_KEY, '');
       saveJSON(LAST_INPUT_KEY, null);
       state.lastQuestion = null;
       go('');
@@ -1717,6 +2185,88 @@ function handleAction(action, btn) {
       track('share_click', { channel: 'pick_open' });
       go('pick');
       break;
+    case 'open-rx':
+      track('question_click', { question: 'situation' });
+      go('rx');
+      break;
+    case 'rx-example': {
+      const input = appEl.querySelector('#rx-input');
+      if (input) {
+        input.value = btn.dataset.text || '';
+        updateRxInputUi(input);
+        input.focus();
+      }
+      break;
+    }
+    case 'rx-pay': {
+      const input = appEl.querySelector('#rx-input');
+      const raw = input ? input.value : state.rxText;
+      const check = checkSituation(raw);
+      if (!check.ok) return toast(check.notice);
+      const key = sajuKeyOf(state.saju);
+      if (hasUnlock(key, rxUnlockId(check.text))) {
+        state.rxText = check.text;
+        saveJSON(RX_TEXT_STORAGE_KEY, check.text);
+        go('rx/result');
+        return;
+      }
+      openRxSheet(check.text);
+      break;
+    }
+    case 'rx-edit':
+      go('rx');
+      break;
+    case 'download-ics': {
+      const saju = state.saju;
+      const situation = normalizeSituation(state.rxText || '');
+      if (!saju || !situation) break;
+      const today = todayString();
+      const timeline = situationTimeline(saju, today);
+      const cached = getRxCache(saju, situation, today);
+      const report = cached ? mergeAi(localPrescription(saju, situation, today), cached.report) : localPrescription(saju, situation, today);
+      const ics = buildIcs(timeline, {
+        today,
+        url: siteUrl('share'),
+        note: report.oneLiner || '',
+        name: (saju.input && saju.input.name) || '',
+      });
+      downloadTextFile(`korean-saju-timing-${today}.ics`, ics, 'text/calendar;charset=utf-8');
+      track('share_click', { channel: 'ics', question: 'situation' });
+      toast('Calendar file (.ics) ready — open it to add the dates');
+      break;
+    }
+    case 'rx-follow': {
+      const kind = btn.dataset.kind || 'custom';
+      const q = btn.dataset.q || '';
+      startRxFollow(state.saju, normalizeSituation(state.rxText || ''), { kind, question: q });
+      break;
+    }
+    case 'rx-follow-custom': {
+      const input = appEl.querySelector('#rx-follow-input');
+      const raw = input ? input.value : '';
+      const check = checkSituation(raw);
+      if (!check.ok) return toast(check.kind === 'empty' || check.kind === 'short' ? 'Write your question in one line.' : check.notice);
+      startRxFollow(state.saju, normalizeSituation(state.rxText || ''), { kind: 'custom', question: check.text.slice(0, RX_PRODUCT.followMaxLen) });
+      break;
+    }
+    case 'rx-refresh': {
+      const situation = normalizeSituation(state.rxText || '');
+      clearRxEntry(state.saju, situation);
+      const fk = rxFailKey(state.saju, situation);
+      delete state.ai.failed[fk];
+      delete state.ai.error[fk];
+      render();
+      break;
+    }
+    case 'share-rx': {
+      const situation = normalizeSituation(state.rxText || '');
+      const today = todayString();
+      const cached = getRxCache(state.saju, situation, today);
+      const report = cached ? mergeAi(localPrescription(state.saju, situation, today), cached.report) : localPrescription(state.saju, situation, today);
+      track('share_click', { channel: 'rx', question: 'situation' });
+      shareNative('Saju Prescription', rxShareText(state.saju, situation, report));
+      break;
+    }
     case 'scroll-questions': {
       const target = document.getElementById('questions');
       if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });

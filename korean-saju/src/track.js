@@ -236,13 +236,14 @@ export function screenOf(path) {
   const p = String(path || '').replace(/^#\/?/, '').split('?')[0];
   if (!p) return 'home';
   if (p.startsWith('q/')) return 'question';
-  if (p === 'chart' || p === 'bundle' || p === 'share' || p === 'pick') return p;
+  if (p === 'chart' || p === 'bundle' || p === 'share' || p === 'pick' || p === 'rx' || p.startsWith('rx/')) return p === 'rx' || p.startsWith('rx/') ? 'rx' : p;
   return 'home';
 }
 
 /** 해시 경로 → 질문 id (#/q/health → health) */
 export function questionOf(path) {
   const p = String(path || '').replace(/^#\/?/, '').split('?')[0];
+  if (p === 'rx' || p.startsWith('rx/')) return 'situation';
   return p.startsWith('q/') ? p.slice(2) : '';
 }
 

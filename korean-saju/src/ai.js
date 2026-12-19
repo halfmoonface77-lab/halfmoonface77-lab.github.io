@@ -21,6 +21,7 @@ import {
 } from './report.js';
 import { ganjiEn, ganjiRoman, tenGodEn, formatTime12 } from './english.js';
 import { utcOffsetLabel } from './cities.js';
+import { situationTimeline, normalizeSituation, hashText, getFollowUp, saveFollowUp } from './prescription.js';
 
 /** Worker가 요구하는 앱 전용 헤더 — 없으면 403 client_required */
 export const CLIENT_HEADER = { 'x-saju-client': 'saju500-web/2' };
@@ -193,6 +194,24 @@ export function buildAiPayload(saju, questionId, opts = {}) {
   if (questionId === 'newyear') payload.newyear = newyearPayload(newyearPlan(saju));
   // 시기(timing) — 앞으로 6개월 월운 표 + 질문별 신호. Worker 는 이 표에 있는 달만 시기로 쓴다.
   payload.timing = timingPlan(saju, today, questionId);
+  // Saju Prescription — one-line situation + engine-picked 6-month dates (+ one follow-up)
+  if (questionId === 'situation') {
+    payload.situation = { text: normalizeSituation(opts.situation || '') };
+    const tl = opts.timeline || situationTimeline(saju, today);
+    payload.timeline = (tl.events || []).map((e) => ({
+      date: e.date,
+      kind: e.kind,
+      month: e.month,
+      day: e.day,
+      weekday: e.weekday,
+      ganji: e.ganji,
+      monthGanji: e.monthGanji,
+      tag: e.tag,
+      relation: e.relation,
+      score: e.monthScore,
+    }));
+    if (opts.followUp) payload.followUp = opts.followUp;
+  }
   return payload;
 }
 
@@ -267,6 +286,33 @@ export function aiCacheId(saju, questionId, today = todayString()) {
   return `${sajuKeyOf(saju)}|${name}|${questionId}|${period}`;
 }
 
+/** Prescription cache id — chart + name + situation hash + this month */
+export function rxCacheId(saju, situation, today = todayString()) {
+  const name = String((saju && saju.input && saju.input.name) || '').trim();
+  return `${sajuKeyOf(saju)}|${name}|situation:${hashText(normalizeSituation(situation))}|${monthKey(today)}`;
+}
+
+export function getRxCache(saju, situation, today = todayString()) {
+  const all = readCache();
+  const entry = all[rxCacheId(saju, situation, today)];
+  return entry && entry.report ? entry : null;
+}
+
+export function setRxCache(saju, situation, report, meta = {}, today = todayString()) {
+  const all = readCache();
+  all[rxCacheId(saju, situation, today)] = { report, createdAt: new Date().toISOString(), ...meta };
+  writeCache(all);
+}
+
+export function clearRxEntry(saju, situation, today = todayString()) {
+  const all = readCache();
+  const id = rxCacheId(saju, situation, today);
+  if (all[id]) {
+    delete all[id];
+    writeCache(all);
+  }
+}
+
 export function getAiCache(saju, questionId, today = todayString()) {
   const all = readCache();
   const entry = all[aiCacheId(saju, questionId, today)];
@@ -331,8 +377,9 @@ export function aiRetryHelpful(error) {
   return !!error && error !== 'network' && error !== 'no_endpoint';
 }
 
-async function attemptAiReport(url, saju, questionId, opts, today) {
-  const payload = buildAiPayload(saju, questionId, { ...opts, today });
+const RX_FOLLOW_MAX = 60;
+
+async function postAi(url, payload) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AI_CONFIG.timeoutMs);
   try {
@@ -347,13 +394,10 @@ async function attemptAiReport(url, saju, questionId, opts, today) {
       signal: controller.signal,
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok || !data || !data.ok || !data.report) {
+    if (!res.ok || !data || !data.ok) {
       return { ok: false, error: (data && (data.error || data.message)) || `http_${res.status}`, status: res.status };
     }
-    const report = normalizeClientReport(data.report);
-    if (!report) return { ok: false, error: 'ai_output_invalid', status: res.status };
-    setAiCache(saju, questionId, report, { provider: data.provider, model: data.model }, today);
-    return { ok: true, report, provider: data.provider, model: data.model, elapsedMs: data.elapsedMs, tries: data.tries };
+    return { ok: true, data, status: res.status };
   } catch (err) {
     const aborted = err && err.name === 'AbortError';
     const network = err && (err.name === 'TypeError' || /failed to fetch|networkerror|load failed/i.test(String(err.message || '')));
@@ -361,6 +405,84 @@ async function attemptAiReport(url, saju, questionId, opts, today) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function attemptAiReport(url, saju, questionId, opts, today) {
+  const payload = buildAiPayload(saju, questionId, { ...opts, today });
+  const posted = await postAi(url, payload);
+  if (!posted.ok) return posted;
+  const { data, status } = posted;
+  if (!data.report) return { ok: false, error: (data && (data.error || data.message)) || `http_${status}`, status };
+  const report = normalizeClientReport(data.report);
+  if (!report) return { ok: false, error: 'ai_output_invalid', status };
+  if (questionId === 'situation') {
+    setRxCache(saju, opts.situation || '', report, { provider: data.provider, model: data.model }, today);
+  } else {
+    setAiCache(saju, questionId, report, { provider: data.provider, model: data.model }, today);
+  }
+  return { ok: true, report, provider: data.provider, model: data.model, elapsedMs: data.elapsedMs, tries: data.tries };
+}
+
+/** Saju Prescription — one-line situation → prescription note (cached per chart·situation·month) */
+export async function fetchSituationReport(saju, situation, opts = {}) {
+  const today = opts.today || todayString();
+  const cached = getRxCache(saju, situation, today);
+  if (cached && !opts.force) return { ok: true, report: cached.report, cached: true, model: cached.model };
+  const url = endpoint();
+  if (!url) return { ok: false, error: 'no_endpoint' };
+  const nextOpts = { ...opts, situation, today };
+  const first = await attemptAiReport(url, saju, 'situation', nextOpts, today);
+  if (first.ok || !retryableAiError(first)) return first;
+  await new Promise((r) => setTimeout(r, AI_CONFIG.retryDelayMs));
+  const second = await attemptAiReport(url, saju, 'situation', nextOpts, today);
+  return second.ok ? { ...second, retried: true } : { ...second, retried: true, firstError: first.error };
+}
+
+function compactRxPrevious(report) {
+  if (!report || typeof report !== 'object') return {};
+  return {
+    oneLiner: String(report.oneLiner || '').slice(0, 180),
+    sections: (report.sections || []).slice(0, 3).map((s) => ({
+      heading: String(s.heading || '').slice(0, 40),
+      paragraphs: (s.paragraphs || []).slice(0, 2).map((p) => String(p).slice(0, 260)),
+    })),
+    actions: (report.actions || []).slice(0, 3).map((a) => String(a).slice(0, 120)),
+  };
+}
+
+/** One follow-up — saves the answer and marks the prescription's single follow-up as used */
+export async function fetchSituationFollowUp(saju, situation, followUp, opts = {}) {
+  const today = opts.today || todayString();
+  const cachedFollow = getFollowUp(saju, situation);
+  if (cachedFollow.used && !opts.force) return { ok: true, cached: true, answer: cachedFollow.entry.answer, entry: cachedFollow.entry };
+  const url = endpoint();
+  if (!url) return { ok: false, error: 'no_endpoint' };
+  const question = String((followUp && followUp.question) || '').trim().slice(0, RX_FOLLOW_MAX);
+  if (!question) return { ok: false, error: 'followup_empty' };
+  const payload = buildAiPayload(saju, 'situation', {
+    today,
+    situation,
+    timeline: opts.timeline,
+    followUp: {
+      kind: (followUp && followUp.kind) || 'custom',
+      question,
+      previous: compactRxPrevious(opts.previous),
+    },
+  });
+  const first = await postAi(url, payload);
+  let res = first;
+  if (!res.ok && retryableAiError(res)) {
+    await new Promise((r) => setTimeout(r, AI_CONFIG.retryDelayMs));
+    res = await postAi(url, payload);
+  }
+  if (!res.ok) return res;
+  const data = res.data || {};
+  const raw = (data.followUp && data.followUp.answer) || data.answer || '';
+  const answer = String(raw).replace(/\s+/g, ' ').trim().slice(0, 700);
+  if (answer.length < 15) return { ok: false, error: 'ai_output_invalid', status: res.status };
+  const entry = { question, kind: payload.followUp.kind, answer, at: new Date().toISOString() };
+  saveFollowUp(saju, situation, entry);
+  return { ok: true, answer, entry, provider: data.provider, model: data.model, elapsedMs: data.elapsedMs };
 }
 
 /** 서버 응답을 화면이 쓰는 형태로 한 번 더 다듬는다 */

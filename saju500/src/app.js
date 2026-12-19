@@ -32,11 +32,26 @@ import {
   requestBundlePayment,
   hasUnlock,
   getUnlock,
+  saveUnlock,
   isTestMode,
   confirmRedirectPayment,
 } from './payment.js';
-import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText, aiRetryHelpful } from './ai.js';
+import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText, aiRetryHelpful, fetchSituationReport, getRxCache, clearRxEntry, rxCacheId as rxAiCacheId, fetchSituationFollowUp } from './ai.js';
 import { todayPicks, pickShareText } from './todayPicks.js';
+import {
+  RX_PRODUCT,
+  RX_PRIVACY_NOTE,
+  RX_TEXT_STORAGE_KEY,
+  checkSituation,
+  normalizeSituation,
+  situationTimeline,
+  buildIcs,
+  getFollowUp,
+  rxIdOf,
+  rxUnlockId,
+  localPrescription,
+  rxShareText,
+} from './prescription.js';
 import { BUSINESS, BUSINESS_ROWS, LEGAL_DOCS } from './legal.js';
 import { captureRef, buildShareUrl, track, initTrack, screenOf, questionOf } from './track.js';
 import {
@@ -76,6 +91,9 @@ const state = {
   picks: [],
   /** 첫 화면의 '3문제 1,200원' 카드를 눌러 사주를 먼저 넣은 경우 — 계산 후 바로 묶음 고르기로 보낸다 */
   pendingBundle: false,
+  /** 사주 처방전 — 마지막으로 적은 상황 한 줄 + 꼬리질문 진행 상태 */
+  rxText: loadJSON(RX_TEXT_STORAGE_KEY) || '',
+  rx: { followPending: false, followError: null },
 };
 
 /* ───────────────────────── 유틸 ───────────────────────── */
@@ -253,6 +271,8 @@ function render() {
   else if (path === 'match') html = matchView();
   else if (path === 'share') html = state.saju ? shareView() : homeView();
   else if (path === 'pick') html = state.saju ? pickView() : homeView();
+  else if (path === 'rx') html = state.saju ? rxView() : homeView();
+  else if (path === 'rx/result') html = state.saju ? rxResultView() : homeView();
   else html = homeView();
 
   appEl.innerHTML = html;
@@ -978,6 +998,7 @@ function chartView() {
         <h2>더 궁금한 것 하나</h2>
         <span class="hint">한 번 열면 계속</span>
       </div>
+      ${rxEntryCard(key)}
       ${
         lockedCount >= BUNDLE.size
           ? bundlePromoCard('chart')
@@ -995,6 +1016,19 @@ function chartView() {
 
     <p class="footer">위까지가 무료 풀이야. 궁금한 그 한 가지는 500원이야.</p>
     ${legalFooter()}`;
+}
+
+/** 사주 처방전 진입 카드 — 8종 정형 질문 그리드 위에 나란히 둔다 */
+function rxEntryCard(key) {
+  void key;
+  return `<button class="rx-entry" data-action="open-rx">
+    <span class="rx-entry-emoji" aria-hidden="true">${RX_PRODUCT.emoji}</span>
+    <span class="rx-entry-body">
+      <b>${esc(RX_PRODUCT.title)} · 내 상황 직접 적기</b>
+      <small>“다음 주 면접 어떨까?”처럼 궁금한 상황을 한 줄로 → 처방 쪽지 + 꼬리질문 1회 + 6개월 캘린더(.ics)</small>
+    </span>
+    <span class="rx-entry-price">${PRICE.toLocaleString('ko-KR')}원</span>
+  </button>`;
 }
 
 /* ───────── 3개 묶음 (1,200원) ───────── */
@@ -1349,6 +1383,422 @@ function reportView(q, report, saju, unlock, ai = {}) {
     ${legalFooter()}`;
 }
 
+/* ───────── 사주 처방전 (내 상황 한 줄) ───────── */
+
+function rxFailKey(saju, situation) {
+  return rxAiCacheId(saju, situation);
+}
+
+/** 입력 화면의 글자 수·가드 문구·버튼 상태를 갱신한다 */
+function updateRxInputUi(input) {
+  if (!input) return;
+  const check = checkSituation(input.value);
+  const len = normalizeSituation(input.value).length;
+  const count = document.getElementById('rx-count');
+  if (count) {
+    count.textContent = `${len} / ${RX_PRODUCT.maxLen}자 · ${RX_PRODUCT.recommendedLen}자 안에 쓰면 더 또렷해`;
+  }
+  const guard = document.getElementById('rx-guard');
+  if (guard) {
+    guard.textContent = check.blocked ? check.notice : check.ok ? RX_PRIVACY_NOTE : check.kind === 'empty' ? RX_PRIVACY_NOTE : check.notice;
+    guard.classList.toggle('warn', !!check.blocked);
+  }
+  const btn = document.getElementById('rx-submit');
+  if (btn) {
+    const key = state.saju ? sajuKeyOf(state.saju) : '';
+    const unlocked = check.ok && hasUnlock(key, rxUnlockId(check.text));
+    btn.disabled = !check.ok;
+    btn.textContent = unlocked ? '열려 있는 처방 쪽지 보기' : '500원으로 처방 받기';
+  }
+}
+
+function rxView() {
+  const key = sajuKeyOf(state.saju);
+  const text = normalizeSituation(state.rxText || '');
+  const check = checkSituation(text);
+  const unlocked = check.ok && hasUnlock(key, rxUnlockId(check.text));
+  const guardText = check.blocked ? check.notice : check.kind === 'empty' || check.ok ? RX_PRIVACY_NOTE : check.notice;
+  return `
+    ${brandBar(true, '뒤로')}
+    <div class="report-hero rx-hero stagger">
+      <span class="kicker">${RX_PRODUCT.emoji} ${esc(RX_PRODUCT.title)} · ${PRICE.toLocaleString('ko-KR')}원</span>
+      <h1>궁금한 상황, 한 줄로 적어 봐</h1>
+      <p class="one">동네 철학관이 6개월 월운과 일진을 훑어서 <b>언제 밀고 언제 쉴지</b> 처방 쪽지로 써 줘. 꼬리질문 1회, 6개월 캘린더(.ics)까지.</p>
+    </div>
+
+    <div class="card rx-input-card stagger">
+      <div class="card-head">
+        <h2>내 상황 한 줄</h2>
+        <span class="hint">최대 ${RX_PRODUCT.maxLen}자</span>
+      </div>
+      <label class="sr-only" for="rx-input">내 상황 한 줄</label>
+      <textarea id="rx-input" class="rx-textarea" rows="3" maxlength="${RX_PRODUCT.maxLen}" placeholder="예: 다음 주 이직 면접, 밀고 나갈까 미룰까?">${esc(text)}</textarea>
+      <div class="rx-count-row"><span id="rx-count" class="tiny">${text.length} / ${RX_PRODUCT.maxLen}자 · ${RX_PRODUCT.recommendedLen}자 안에 쓰면 더 또렷해</span></div>
+      <div class="rx-examples" role="group" aria-label="예시 상황">
+        ${RX_PRODUCT.examples.map((ex) => `<button type="button" class="rx-chip" data-action="rx-example" data-text="${esc(ex)}">${esc(ex)}</button>`).join('')}
+      </div>
+      <p id="rx-guard" class="rx-guard${check.blocked ? ' warn' : ''}" aria-live="polite">${esc(guardText)}</p>
+      ${unlocked ? '<p class="rx-unlocked-note">이 상황은 이미 결제해서 열려 있어. 다시 결제하지 않아도 돼.</p>' : ''}
+    </div>
+
+    <div class="card rx-include-card">
+      <div class="card-head">
+        <h2>${PRICE.toLocaleString('ko-KR')}원에 담기는 것</h2>
+        <span class="hint">한 번 열면 계속</span>
+      </div>
+      <ul class="rx-include-list">
+        <li><b>처방 쪽지</b> — 상황 핵심 진단 → 조심할 달·밀어붙일 달 → 오늘 바로 할 한 줄 행동</li>
+        <li><b>꼬리질문 1회</b> — “왜 이렇게 나왔어?” / “그럼 언제가 제일 나아?” / 한 줄 직접 질문</li>
+        <li><b>6개월 타이밍 레이더</b> — 기회 달·주의 달 핵심 날 4건</li>
+        <li><b>내 캘린더에 심기 (.ics)</b> — 구글·애플 캘린더에 바로 추가</li>
+      </ul>
+      <div class="mode-note" style="font-size:calc(14.5px * var(--fs));margin-top:16px;border-left:3px solid #ddd8fa;padding-left:12px;color:#64748b">${isTestMode() ? '지금은 <b>500원 테스트 결제(체험)</b> 모드예요. 실제 돈은 나가지 않고 바로 열람돼요.' : '토스페이먼츠로 결제돼요.'}</div>
+    </div>
+
+    <div class="sticky-cta">
+      <button id="rx-submit" class="btn btn-primary" data-action="rx-pay" ${check.ok ? '' : 'disabled'}>
+        ${unlocked ? '열려 있는 처방 쪽지 보기' : '500원으로 처방 받기'}
+      </button>
+    </div>
+    <p class="footer">같은 사주·같은 상황이면 다시 결제하지 않아도 돼요. 상황이 다르면 새로 500원이에요.</p>
+    ${legalFooter()}`;
+}
+
+function rxLoadingView(saju, situation, local) {
+  return `
+    ${brandBar(true, '뒤로')}
+    <div class="sum-card stagger">
+      <span class="kicker">${RX_PRODUCT.emoji} ${esc(RX_PRODUCT.title)}</span>
+      <p class="rx-situation">“${esc(situation)}”</p>
+      <h1 class="headline">${mdLite(local.oneLiner)}</h1>
+    </div>
+    <div class="card" style="margin-top:16px;text-align:center">
+      <div class="spinner" style="margin:26px auto;width:26px;height:26px;border-width:3px;border-color:#eadcc0;border-top-color:#b8862f"></div>
+      <p class="ai-loading-title">상황 한 줄을 6개월 월운에 대고 처방 쪽지를 쓰고 있어요…</p>
+      <p class="tiny" style="margin-top:10px">보통 5~20초 걸려요. 잠시만 기다려 주세요.</p>
+    </div>
+    <p class="footer">계산은 앱이 직접 하고, 글은 AI가 씁니다.</p>`;
+  void saju;
+}
+
+function rxRadarHtml(timeline) {
+  const months = timeline.months || [];
+  const events = timeline.events || [];
+  const scores = months.map((m) => m.score);
+  const mn = Math.min(...scores, 50);
+  const mx = Math.max(...scores, 60);
+  const pctOf = (s) => Math.round(18 + ((s - mn) / Math.max(1, mx - mn)) * 82);
+  return `<div class="card rx-radar" style="margin-top:16px">
+    <div class="card-head">
+      <h2>6개월 타이밍 레이더</h2>
+      <span class="hint">기회 달 · 주의 달</span>
+    </div>
+    <div class="rx-months" role="list" aria-label="앞으로 6개월 월운 점수">
+      ${months
+        .map(
+          (m) => `<div class="rx-month${m.good ? ' good' : m.caution ? ' caution' : ''}${m.label === '이번 달' ? ' now' : ''}" role="listitem" aria-label="${esc(`${m.year}년 ${m.month}월 ${m.ganji}월${m.good ? ' 기회 달' : m.caution ? ' 주의 달' : ''}`)}">
+        <span class="rx-bar-wrap"><span class="rx-bar" style="height:${pctOf(m.score)}%"></span></span>
+        <b>${m.month}월</b>
+        <small>${esc(m.ganji)}</small>
+        <em>${m.good ? '기회' : m.caution ? '주의' : ''}</em>
+      </div>`,
+        )
+        .join('')}
+    </div>
+    <div class="rx-events">
+      ${events
+        .map(
+          (e) => `<div class="rx-event ${e.kind}">
+        <span class="rx-date"><b>${e.month}월 ${e.day}일(${esc(e.weekday)})</b><small>${esc(e.ganji)}일 · ${e.kind === 'good' ? '기회' : '주의'}</small></span>
+        <span class="rx-desc">${esc(e.summary)}</span>
+      </div>`,
+        )
+        .join('')}
+    </div>
+    <button class="btn btn-primary btn-small rx-ics-btn" data-action="download-ics">📅 내 캘린더에 심기 (.ics)</button>
+    <p class="rx-ics-note">버튼을 누르면 <b>${events.length}개</b> 일정이 담긴 캘린더 파일(.ics)이 바로 받아져. 열어서 '추가'하면 구글·애플 캘린더에 박혀.</p>
+  </div>`;
+}
+
+function rxFollowCard(saju, situation) {
+  const fu = getFollowUp(saju, situation);
+  if (fu.used) {
+    const e = fu.entry;
+    return `<div class="card rx-follow used" style="margin-top:16px">
+      <div class="card-head">
+        <h2>꼬리 질문</h2>
+        <span class="hint">1회 사용 완료</span>
+      </div>
+      <div class="rx-fu-q"><b>Q.</b> ${esc(e.question)}</div>
+      <div class="rx-fu-a"><b>A.</b> ${mdLite(e.answer)}</div>
+      <p class="tiny" style="margin-top:8px">꼬리 질문은 처방전마다 1회까지야. 다른 상황이 궁금하면 새 상황으로 물어봐.</p>
+    </div>`;
+  }
+  const pending = !!state.rx.followPending;
+  const err = state.rx.followError;
+  return `<div class="card rx-follow" style="margin-top:16px">
+    <div class="card-head">
+      <h2>꼬리 질문 1회</h2>
+      <span class="hint">결제에 포함</span>
+    </div>
+    <p class="tiny" style="margin-bottom:10px">처방 쪽지가 짧아서 아쉬우면 한 가지만 더 물어봐. <b>1회</b>까지야.</p>
+    ${
+      pending
+        ? `<div class="rx-fu-loading"><span class="spinner"></span> 답을 쓰고 있어요…</div>`
+        : `<div class="rx-fu-btns">
+        ${RX_PRODUCT.followUps.map((f) => `<button class="btn btn-ghost btn-small" data-action="rx-follow" data-kind="${f.id}" data-q="${esc(f.text)}" ${err ? 'disabled' : ''}>${esc(f.text)}</button>`).join('')}
+      </div>
+      <div class="rx-fu-custom">
+        <label class="sr-only" for="rx-follow-input">꼬리 질문 직접 쓰기</label>
+        <input id="rx-follow-input" type="text" maxlength="${RX_PRODUCT.followMaxLen}" placeholder="직접 한 줄로 더 묻기 (예: 면접을 미룰까?)" ${err ? 'disabled' : ''} />
+        <button class="btn btn-violet btn-small" data-action="rx-follow-custom" ${err ? 'disabled' : ''}>묻기</button>
+      </div>
+      ${err ? `<p class="rx-guard warn">${esc(aiErrorText(err))} — 한 번 더 눌러 다시 시도해 봐.</p>` : ''}`
+    }
+  </div>`;
+}
+
+function renderRxResult(saju, situation, check, report, timeline, unlock, ai, today) {
+  const sections = report.sections
+    .map(
+      (s) => `<section>
+        <h3>${esc(s.heading)}</h3>
+        ${s.paragraphs
+          .flatMap((p) => splitParagraph(p))
+          .map((p) => `<p>${mdLite(p)}</p>`)
+          .join('')}
+      </section>`,
+    )
+    .join('');
+  const tags = reportTags(saju, report);
+  const good = timeline.events.find((e) => e.kind === 'good');
+  const caution = timeline.events.find((e) => e.kind === 'caution');
+  void check;
+  void today;
+  return `
+    ${brandBar(true, '뒤로')}
+    <div class="sum-card stagger rx-sum">
+      <span class="kicker">${RX_PRODUCT.emoji} ${esc(RX_PRODUCT.title)} · 처방 쪽지</span>
+      <p class="rx-situation">“${esc(situation)}”</p>
+      <h1 class="headline">${mdLite(report.oneLiner)}</h1>
+      <div class="kw-tags">${tags.map((t) => `<span class="kw-tag">${esc(t)}</span>`).join('')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px">
+        ${unlock ? `<div class="paid-badge" style="margin:0">${unlock.mode === 'test' ? '테스트 결제(체험) · ' : '결제 완료 · '}${new Date(unlock.paidAt || Date.now()).toLocaleDateString('ko-KR')}</div>` : ''}
+        ${
+          ai.source === 'ai'
+            ? `<div class="ai-badge" style="margin:0">✦ AI 처방${ai.aiAt ? ` · ${new Date(ai.aiAt).toLocaleDateString('ko-KR')} 저장` : ''}</div>`
+            : ai.aiError
+              ? `<div class="ai-badge local" style="margin:0">${esc(aiErrorText(ai.aiError))}</div>`
+              : `<div class="ai-badge local" style="margin:0">지금은 기본 처방으로 보여드려요</div>`
+        }
+      </div>
+    </div>
+
+    <div class="card rx-note-card" style="margin-top:16px">
+      <div class="card-head">
+        <h2>처방 쪽지</h2>
+        <span class="hint">${report.sections.length}개 이야기</span>
+      </div>
+      <div class="report">${sections}</div>
+    </div>
+
+    ${
+      report.actions && report.actions.length
+        ? `<div class="action-list">
+            <h4>오늘 바로 할 ${report.actions.length}가지</h4>
+            <ul>${report.actions.map((a, i) => `<li${i === 0 ? ' class="rx-first-action"' : ''}>${mdLite(a)}</li>`).join('')}</ul>
+          </div>`
+        : ''
+    }
+    ${report.caution ? `<div class="caution-box"><h4>조심할 것</h4>${mdLite(report.caution)}</div>` : ''}
+    ${report.closing ? `<div class="closing">${mdLite(report.closing)}</div>` : ''}
+
+    ${rxRadarHtml(timeline)}
+    ${rxFollowCard(saju, situation)}
+
+    <div class="btn-row">
+      <button class="btn btn-violet btn-small" data-action="share-rx">처방 쪽지 공유</button>
+      <button class="btn btn-ghost btn-small" data-action="rx-edit">상황 바꾸기</button>
+      <button class="btn btn-ghost btn-small" data-action="open-chart">내 사주로</button>
+    </div>
+    ${
+      ai.source === 'ai'
+        ? `<div class="btn-row"><button class="btn btn-ghost btn-small" data-action="rx-refresh">AI 처방 새로 받기</button></div>`
+        : ai.aiError && aiRetryHelpful(ai.aiError) && isAiEnabled()
+          ? `<div class="card" style="text-align:center;padding:18px;margin-top:16px">
+              <p class="tiny" style="margin:0 0 12px">AI 처방을 받지 못했지만, 위 글은 앱이 직접 계산한 사주로 쓴 기본 처방이에요.</p>
+              <button class="btn btn-violet btn-small" data-action="rx-refresh">AI 처방 다시 받기</button>
+            </div>`
+          : ''
+    }
+    <p class="footer">${good ? `기회 달 ${good.month}월 · ` : ''}${caution ? `주의 달 ${caution.month}월 · ` : ''}재미·참고용이지 의료·법률·투자 판단 근거가 아니에요.</p>
+    ${legalFooter()}`;
+}
+
+function rxResultView() {
+  const saju = state.saju;
+  const key = sajuKeyOf(saju);
+  const situation = normalizeSituation(state.rxText || '');
+  const check = checkSituation(situation);
+  if (!situation || !check.ok) return rxView();
+  const pid = rxUnlockId(situation);
+  if (!hasUnlock(key, pid)) return rxView();
+  const unlock = getUnlock(key, pid);
+  const today = kstTodayString();
+  const timeline = situationTimeline(saju, today);
+  const local = localPrescription(saju, situation, today);
+  const failKey = rxFailKey(saju, situation);
+  const cached = getRxCache(saju, situation, today);
+  let report;
+  let ai;
+  if (cached) {
+    report = mergeAi(local, cached.report);
+    ai = { source: 'ai', aiAt: cached.createdAt, aiModel: cached.model };
+  } else if (!isAiEnabled()) {
+    report = local;
+    ai = { source: 'local' };
+  } else if (state.ai.failed[failKey]) {
+    report = local;
+    ai = { source: 'local', aiError: state.ai.error[failKey] };
+  } else {
+    if (!state.ai.pending[failKey]) startRxLoad(saju, situation, failKey, today);
+    return rxLoadingView(saju, situation, local);
+  }
+  return renderRxResult(saju, situation, check, report, timeline, unlock, ai, today);
+}
+
+function startRxLoad(saju, situation, failKey, today) {
+  state.ai.pending[failKey] = true;
+  fetchSituationReport(saju, situation, { today, timeline: situationTimeline(saju, today) })
+    .then((res) => {
+      delete state.ai.pending[failKey];
+      if (!res.ok) {
+        state.ai.failed[failKey] = true;
+        state.ai.error[failKey] = res.error || 'unknown';
+        render();
+        return;
+      }
+      delete state.ai.autoRetry[failKey];
+      if (state.route.path === 'rx/result') render();
+    })
+    .catch(() => {
+      delete state.ai.pending[failKey];
+      state.ai.failed[failKey] = true;
+      state.ai.error[failKey] = 'exception';
+      render();
+    });
+}
+
+function startRxFollow(saju, situation, followUp) {
+  if (state.rx.followPending) return;
+  state.rx.followPending = true;
+  state.rx.followError = null;
+  render();
+  const today = kstTodayString();
+  const timeline = situationTimeline(saju, today);
+  const local = localPrescription(saju, situation, today);
+  const cached = getRxCache(saju, situation, today);
+  const previous = cached ? mergeAi(local, cached.report) : local;
+  fetchSituationFollowUp(saju, situation, followUp, { today, timeline, previous })
+    .then((res) => {
+      state.rx.followPending = false;
+      if (!res.ok) {
+        state.rx.followError = res.error || 'unknown';
+        render();
+        return;
+      }
+      state.rx.followError = null;
+      if (state.route.path === 'rx/result') render();
+    })
+    .catch(() => {
+      state.rx.followPending = false;
+      state.rx.followError = 'exception';
+      render();
+    });
+}
+
+/** .ics 파일을 바로 내려받게 한다 (블롭 URL + a[download]) */
+function downloadTextFile(filename, text, type) {
+  const blob = new Blob([text], { type: type || 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    try {
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      /* 무시 */
+    }
+  }, 1500);
+}
+
+/** 처방전 결제 시트 — 상황 한 줄을 다시 보여 주고 500원을 확인한다 */
+function openRxSheet(text) {
+  const check = checkSituation(text);
+  if (!check.ok) return toast(check.notice);
+  const pid = rxUnlockId(check.text);
+  const key = sajuKeyOf(state.saju);
+  if (hasUnlock(key, pid)) {
+    state.rxText = check.text;
+    saveJSON(RX_TEXT_STORAGE_KEY, check.text);
+    go('rx/result');
+    return;
+  }
+  track('pay_open', { product: 'situation', amount: PAYMENT_CONFIG.price });
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" data-modal="backdrop">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="사주 처방전 결제">
+        <h3>${RX_PRODUCT.emoji} ${esc(RX_PRODUCT.title)}</h3>
+        <p class="sub">한 번 열면 이 사주·이 상황에서는 계속 볼 수 있어요.</p>
+        <p class="rx-sheet-quote">“${esc(check.text)}”</p>
+        <div class="amount">
+          <span>결제 금액 <em style="font-style:normal;color:#8f88a3;font-size:calc(12px * var(--fs))">처방 쪽지 + 꼬리질문 1회 + .ics 캘린더</em></span>
+          <b>${PAYMENT_CONFIG.price.toLocaleString('ko-KR')}원</b>
+        </div>
+        <p class="mode-note">${isTestMode() ? '지금은 체험용 결제예요. 실제 결제는 곧 열려요.' : `${PAYMENT_CONFIG.provider === 'toss' ? '토스페이먼츠' : '포트원'} 결제창으로 이동합니다.`}</p>
+        <div class="btn-row">
+          <button class="btn btn-ghost" data-modal-close>취소</button>
+          <button class="btn btn-primary" data-modal-pay="rx">${isTestMode() ? '500원 테스트 결제하고 열기' : '500원 결제하기'}</button>
+        </div>
+      </div>
+    </div>`;
+  modalRoot.querySelector('[data-modal-close]').addEventListener('click', closeModal);
+  modalRoot.querySelector('[data-modal="backdrop"]').addEventListener('click', (e) => {
+    if (e.target.dataset.modal === 'backdrop') closeModal();
+  });
+  const payBtn = modalRoot.querySelector('[data-modal-pay]');
+  payBtn.addEventListener('click', async () => {
+    payBtn.disabled = true;
+    payBtn.innerHTML = `<span class="spinner"></span>결제 중…`;
+    track('pay_start', { product: 'situation', amount: PAYMENT_CONFIG.price });
+    const res = await requestPayment({
+      productId: pid,
+      productName: `궁금하면 500원 · ${RX_PRODUCT.title}`,
+      sajuKey: key,
+    });
+    if (!res.ok) {
+      payBtn.disabled = false;
+      payBtn.textContent = '다시 시도';
+      toast(res.error || '결제를 완료하지 못했어요');
+      return;
+    }
+    const rec = getUnlock(key, pid) || {};
+    saveUnlock(key, pid, { ...rec, situation: check.text });
+    closeModal();
+    track('pay_complete', { product: 'situation', amount: res.amount || PAYMENT_CONFIG.price, mode: res.mode || 'test' });
+    state.rxText = check.text;
+    saveJSON(RX_TEXT_STORAGE_KEY, check.text);
+    toast(res.mode === 'test' ? '테스트 결제 완료 — 처방 쪽지를 열었어요' : '결제 완료 — 처방 쪽지를 열었어요');
+    go('rx/result');
+    render();
+  });
+}
+
 /** 택일 리포트 위에 붙는 "실제 날짜" 카드 — 앱이 만세력으로 계산한 값만 보여준다 */
 function auspiciousCard(plan) {
   if (!plan || !plan.days || !plan.days.length) return '';
@@ -1557,6 +2007,22 @@ function bind() {
     btn.addEventListener('click', (e) => handleAction(btn.dataset.action, btn, e));
   });
 
+  const rxInput = appEl.querySelector('#rx-input');
+  if (rxInput) {
+    rxInput.addEventListener('input', () => updateRxInputUi(rxInput));
+    updateRxInputUi(rxInput);
+  }
+  const rxFollowInput = appEl.querySelector('#rx-follow-input');
+  if (rxFollowInput) {
+    rxFollowInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const btn = appEl.querySelector('[data-action="rx-follow-custom"]');
+        if (btn) handleAction('rx-follow-custom', btn, e);
+      }
+    });
+  }
+
   if (state.route.path === 'share' && state.saju) renderShareCard();
   if (state.route.path === 'pick' && state.saju) renderPickCard();
 
@@ -1720,6 +2186,10 @@ function handleAction(action, btn, event) {
       state.partner = null;
       state.input = null;
       state.pendingBundle = false;
+      state.rxText = '';
+      state.rx.followPending = false;
+      state.rx.followError = null;
+      saveJSON(RX_TEXT_STORAGE_KEY, '');
       saveJSON(LAST_INPUT_KEY, null);
       saveJSON(PARTNER_KEY, null);
       go('');
@@ -1806,6 +2276,89 @@ function handleAction(action, btn, event) {
       track('share_click', { type: 'pick_open' });
       go('pick');
       break;
+    case 'open-rx':
+      track('question_click', { question: 'situation' });
+      go('rx');
+      break;
+    case 'rx-example': {
+      const input = appEl.querySelector('#rx-input');
+      if (input) {
+        input.value = btn.dataset.text || '';
+        updateRxInputUi(input);
+        input.focus();
+      }
+      break;
+    }
+    case 'rx-pay': {
+      const input = appEl.querySelector('#rx-input');
+      const raw = input ? input.value : state.rxText;
+      const check = checkSituation(raw);
+      if (!check.ok) return toast(check.notice);
+      const key = sajuKeyOf(state.saju);
+      if (hasUnlock(key, rxUnlockId(check.text))) {
+        state.rxText = check.text;
+        saveJSON(RX_TEXT_STORAGE_KEY, check.text);
+        go('rx/result');
+        return;
+      }
+      openRxSheet(check.text);
+      break;
+    }
+    case 'rx-edit':
+      go('rx');
+      break;
+    case 'download-ics': {
+      const saju = state.saju;
+      const situation = normalizeSituation(state.rxText || '');
+      if (!saju || !situation) break;
+      const today = kstTodayString();
+      const timeline = situationTimeline(saju, today);
+      const cached = getRxCache(saju, situation, today);
+      const report = cached ? mergeAi(localPrescription(saju, situation, today), cached.report) : localPrescription(saju, situation, today);
+      const ics = buildIcs(timeline, {
+        lang: 'ko',
+        today,
+        url: buildShareUrl(location.href, 'share'),
+        note: report.oneLiner || '',
+        name: (saju.input && saju.input.name) || '',
+      });
+      downloadTextFile(`saju500-timing-${today}.ics`, ics, 'text/calendar;charset=utf-8');
+      track('share_click', { type: 'ics' });
+      toast('캘린더 파일(.ics)을 만들었어요 — 열면 캘린더에 추가돼요');
+      break;
+    }
+    case 'rx-follow': {
+      const kind = btn.dataset.kind || 'custom';
+      const q = btn.dataset.q || '';
+      startRxFollow(state.saju, normalizeSituation(state.rxText || ''), { kind, question: q });
+      break;
+    }
+    case 'rx-follow-custom': {
+      const input = appEl.querySelector('#rx-follow-input');
+      const raw = input ? input.value : '';
+      const check = checkSituation(raw);
+      if (!check.ok) return toast(check.kind === 'empty' || check.kind === 'short' ? '궁금한 걸 한 줄로 적어 줘.' : check.notice);
+      startRxFollow(state.saju, normalizeSituation(state.rxText || ''), { kind: 'custom', question: check.text.slice(0, RX_PRODUCT.followMaxLen) });
+      break;
+    }
+    case 'rx-refresh': {
+      const situation = normalizeSituation(state.rxText || '');
+      clearRxEntry(state.saju, situation);
+      const fk = rxFailKey(state.saju, situation);
+      delete state.ai.failed[fk];
+      delete state.ai.error[fk];
+      render();
+      break;
+    }
+    case 'share-rx': {
+      const situation = normalizeSituation(state.rxText || '');
+      const today = kstTodayString();
+      const cached = getRxCache(state.saju, situation, today);
+      const report = cached ? mergeAi(localPrescription(state.saju, situation, today), cached.report) : localPrescription(state.saju, situation, today);
+      track('share_click', { type: 'rx', question: 'situation' });
+      shareNative('사주 처방전', rxShareText(state.saju, situation, report));
+      break;
+    }
     case 'scroll-questions': {
       const target = document.getElementById('questions');
       if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });

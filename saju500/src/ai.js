@@ -24,6 +24,13 @@ import {
   newyearPlan,
   timingPlan,
 } from './report.js';
+import {
+  situationTimeline,
+  normalizeSituation,
+  hashText,
+  getFollowUp,
+  saveFollowUp,
+} from './prescription.js';
 
 /** Worker가 요구하는 앱 전용 헤더 — 없으면 403 client_required */
 export const CLIENT_HEADER = { 'x-saju-client': 'saju500-web/1' };
@@ -203,6 +210,24 @@ export function buildAiPayload(saju, questionId, opts = {}) {
   if (questionId === 'newyear') payload.newyear = newyearPayload(newyearPlan(saju));
   // 시기(timing) — 앞으로 6개월 월운 표와 질문별 신호. AI 는 이 표에 있는 달만 시기로 쓸 수 있다.
   payload.timing = timingPlan(saju, today, questionId);
+  // 사주 처방전 — 내 상황 한 줄 + 엔진이 고른 6개월 기회/주의 날 (+ 꼬리질문 1회)
+  if (questionId === 'situation') {
+    payload.situation = { text: normalizeSituation(opts.situation || '') };
+    const tl = opts.timeline || situationTimeline(saju, today);
+    payload.timeline = (tl.events || []).map((e) => ({
+      date: e.date,
+      kind: e.kind,
+      month: e.month,
+      day: e.day,
+      weekday: e.weekday,
+      ganji: e.ganji,
+      monthGanji: e.monthGanji,
+      tag: e.tag,
+      relation: e.relation,
+      score: e.monthScore,
+    }));
+    if (opts.followUp) payload.followUp = opts.followUp;
+  }
   return payload;
 }
 
@@ -287,6 +312,37 @@ export function aiCacheId(saju, questionId, today = kstTodayString()) {
   return `${sajuKeyOf(saju)}|${name}|${questionId}|${period}`;
 }
 
+/** 사주 처방전 캐시 id — 사주 + 이름 + 상황 한 줄 해시 + 이번 달 */
+export function rxCacheId(saju, situation, today = kstTodayString()) {
+  const name = String((saju && saju.input && saju.input.name) || '').trim();
+  return `${sajuKeyOf(saju)}|${name}|situation:${hashText(normalizeSituation(situation))}|${monthKey(today)}`;
+}
+
+export function getRxCache(saju, situation, today = kstTodayString()) {
+  const all = readCache();
+  const entry = all[rxCacheId(saju, situation, today)];
+  return entry && entry.report ? entry : null;
+}
+
+export function setRxCache(saju, situation, report, meta = {}, today = kstTodayString()) {
+  const all = readCache();
+  all[rxCacheId(saju, situation, today)] = {
+    report,
+    createdAt: new Date().toISOString(),
+    ...meta,
+  };
+  writeCache(all);
+}
+
+export function clearRxEntry(saju, situation, today = kstTodayString()) {
+  const all = readCache();
+  const id = rxCacheId(saju, situation, today);
+  if (all[id]) {
+    delete all[id];
+    writeCache(all);
+  }
+}
+
 export function getAiCache(saju, questionId, today = kstTodayString()) {
   const all = readCache();
   const entry = all[aiCacheId(saju, questionId, today)];
@@ -364,8 +420,9 @@ export function aiRetryHelpful(error) {
   return !!error && error !== 'network' && error !== 'no_endpoint';
 }
 
-async function attemptAiReport(url, saju, questionId, opts, today) {
-  const payload = buildAiPayload(saju, questionId, { ...opts, today });
+const RX_FOLLOW_MAX = 60;
+
+async function postAi(url, payload) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AI_CONFIG.timeoutMs);
   try {
@@ -380,13 +437,10 @@ async function attemptAiReport(url, saju, questionId, opts, today) {
       signal: controller.signal,
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok || !data || !data.ok || !data.report) {
+    if (!res.ok || !data || !data.ok) {
       return { ok: false, error: (data && (data.error || data.message)) || `http_${res.status}`, status: res.status };
     }
-    const report = normalizeClientReport(data.report);
-    if (!report) return { ok: false, error: 'ai_output_invalid', status: res.status };
-    setAiCache(saju, questionId, report, { provider: data.provider, model: data.model }, today);
-    return { ok: true, report, provider: data.provider, model: data.model, elapsedMs: data.elapsedMs };
+    return { ok: true, data, status: res.status };
   } catch (err) {
     const aborted = err && err.name === 'AbortError';
     // 브라우저 fetch 는 연결 자체가 막히면 TypeError('Failed to fetch')를 낸다.
@@ -396,6 +450,93 @@ async function attemptAiReport(url, saju, questionId, opts, today) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function attemptAiReport(url, saju, questionId, opts, today) {
+  const payload = buildAiPayload(saju, questionId, { ...opts, today });
+  const posted = await postAi(url, payload);
+  if (!posted.ok) return posted;
+  const { data, status } = posted;
+  if (!data.report) return { ok: false, error: (data && (data.error || data.message)) || `http_${status}`, status };
+  const report = normalizeClientReport(data.report);
+  if (!report) return { ok: false, error: 'ai_output_invalid', status };
+  if (questionId === 'situation') {
+    setRxCache(saju, opts.situation || '', report, { provider: data.provider, model: data.model }, today);
+  } else {
+    setAiCache(saju, questionId, report, { provider: data.provider, model: data.model }, today);
+  }
+  return { ok: true, report, provider: data.provider, model: data.model, elapsedMs: data.elapsedMs };
+}
+
+/**
+ * 사주 처방전 — 상황 한 줄로 처방 쪽지를 받는다.
+ * 캐시(사주·이름·상황·이번 달)가 있으면 네트워크를 쓰지 않는다.
+ */
+export async function fetchSituationReport(saju, situation, opts = {}) {
+  const today = opts.today || kstTodayString();
+  const cached = getRxCache(saju, situation, today);
+  if (cached && !opts.force) return { ok: true, report: cached.report, cached: true, model: cached.model };
+  const url = endpoint();
+  if (!url) return { ok: false, error: 'no_endpoint' };
+  const nextOpts = { ...opts, situation, today };
+  const first = await attemptAiReport(url, saju, 'situation', nextOpts, today);
+  if (first.ok || !retryableAiError(first)) return first;
+  await new Promise((r) => setTimeout(r, AI_CONFIG.retryDelayMs));
+  const second = await attemptAiReport(url, saju, 'situation', nextOpts, today);
+  return second.ok ? { ...second, retried: true } : { ...second, retried: true, firstError: first.error };
+}
+
+/** 앞선 처방 쪽지 요약 — 꼬리질문 워커에 넘길 만큼만 담는다 */
+function compactRxPrevious(report) {
+  if (!report || typeof report !== 'object') return {};
+  return {
+    oneLiner: String(report.oneLiner || '').slice(0, 140),
+    sections: (report.sections || []).slice(0, 3).map((s) => ({
+      heading: String(s.heading || '').slice(0, 30),
+      paragraphs: (s.paragraphs || []).slice(0, 2).map((p) => String(p).slice(0, 180)),
+    })),
+    actions: (report.actions || []).slice(0, 3).map((a) => String(a).slice(0, 90)),
+  };
+}
+
+/**
+ * 꼬리질문 1회 — 답변이 오면 캐시에 저장하고, 그 처방전에서는 다시 묻지 못하게 한다.
+ * 실패(네트워크·타임아웃)는 사용 횟수를 차감하지 않는다.
+ */
+export async function fetchSituationFollowUp(saju, situation, followUp, opts = {}) {
+  const today = opts.today || kstTodayString();
+  const cachedFollow = getFollowUp(saju, situation);
+  if (cachedFollow.used && !opts.force) {
+    return { ok: true, cached: true, answer: cachedFollow.entry.answer, entry: cachedFollow.entry };
+  }
+  const url = endpoint();
+  if (!url) return { ok: false, error: 'no_endpoint' };
+  const question = String((followUp && followUp.question) || '').trim().slice(0, RX_FOLLOW_MAX);
+  if (!question) return { ok: false, error: 'followup_empty' };
+  const payload = buildAiPayload(saju, 'situation', {
+    today,
+    situation,
+    timeline: opts.timeline,
+    followUp: {
+      kind: (followUp && followUp.kind) || 'custom',
+      question,
+      previous: compactRxPrevious(opts.previous),
+    },
+  });
+  const first = await postAi(url, payload);
+  let res = first;
+  if (!res.ok && retryableAiError(res)) {
+    await new Promise((r) => setTimeout(r, AI_CONFIG.retryDelayMs));
+    res = await postAi(url, payload);
+  }
+  if (!res.ok) return res;
+  const data = res.data || {};
+  const raw = (data.followUp && data.followUp.answer) || data.answer || '';
+  const answer = String(raw).replace(/\s+/g, ' ').trim().slice(0, 600);
+  if (answer.length < 15) return { ok: false, error: 'ai_output_invalid', status: res.status };
+  const entry = { question, kind: payload.followUp.kind, answer, at: new Date().toISOString() };
+  saveFollowUp(saju, situation, entry);
+  return { ok: true, answer, entry, provider: data.provider, model: data.model, elapsedMs: data.elapsedMs };
 }
 
 /** 서버 응답을 화면이 쓰는 형태로 한 번 더 다듬는다 */
