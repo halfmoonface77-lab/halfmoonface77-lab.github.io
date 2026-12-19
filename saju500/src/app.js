@@ -36,6 +36,7 @@ import {
   confirmRedirectPayment,
 } from './payment.js';
 import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText, aiRetryHelpful } from './ai.js';
+import { todayPicks, pickShareText } from './todayPicks.js';
 import { BUSINESS, BUSINESS_ROWS, LEGAL_DOCS } from './legal.js';
 import { captureRef, buildShareUrl, track, initTrack, screenOf, questionOf } from './track.js';
 import {
@@ -251,6 +252,7 @@ function render() {
   else if (path.startsWith('q/')) html = questionView(path.slice(2));
   else if (path === 'match') html = matchView();
   else if (path === 'share') html = state.saju ? shareView() : homeView();
+  else if (path === 'pick') html = state.saju ? pickView() : homeView();
   else html = homeView();
 
   appEl.innerHTML = html;
@@ -723,10 +725,100 @@ function expertDetailsHtml(saju) {
   </details>`;
 }
 
+/* ───────── 오늘의 사주 PICK (무료 재미 카드) ───────── */
+
+/** 무료 화면 상단 카드 — 오늘의 행운 컬러·성씨·숫자를 큰 3개로, 나머지 5개는 아래 타일로 */
+function pickCardHtml(p) {
+  if (!p) return '';
+  const lucky = p.color.lucky;
+  const avoid = p.color.avoid;
+  const goodTxt = p.surname.good.map((x) => `${esc(x.name)}(${esc(x.hanja)})씨`).join(' · ');
+  const cautionTxt = p.surname.caution.map((x) => `${esc(x.name)}(${esc(x.hanja)})씨`).join(' · ');
+  const timeRow = (label, slot) => `<div class="pick-time"><span>${label}</span><b>${esc(slot.label)}</b></div>`;
+  const firstGood = p.surname.good[0] ? p.surname.good[0].name : '';
+  return `
+    <section class="pick-card stagger" id="daily-pick" aria-labelledby="pick-title" style="margin-top:16px">
+      <div class="pick-head">
+        <div>
+          <span class="pick-kicker">오늘의 사주 PICK · ${esc(p.dateLabel)} · ${esc(p.dayGanji)}일</span>
+          <h2 id="pick-title">오늘은 무슨 색이 나에게 좋을까?</h2>
+        </div>
+        <span class="pick-free">무료</span>
+      </div>
+
+      <div class="pick-hero">
+        <div class="pick-hero-item">
+          <span class="pick-swatch" style="background:${esc(lucky.hex)}" aria-hidden="true"></span>
+          <div class="pick-hero-txt">
+            <span class="pick-label">오늘의 행운 컬러</span>
+            <b class="pick-big">${esc(lucky.name)}</b>
+            <span class="pick-sub">${esc(lucky.match)} · ${esc(lucky.tip)}</span>
+            <span class="pick-avoid">피할 색은 <b>${esc(avoid.name)}</b> · 보조 색 ${esc(p.color.sub.name)}</span>
+          </div>
+        </div>
+        <div class="pick-hero-item">
+          <div class="pick-hero-txt">
+            <span class="pick-label">오늘 찰떡인 성씨</span>
+            <b class="pick-big">${goodTxt}</b>
+            <span class="pick-sub">오늘 내 편! 먼저 연락해 봐</span>
+            <span class="pick-avoid">조심: <b>${cautionTxt}</b></span>
+          </div>
+        </div>
+        <div class="pick-hero-item">
+          <div class="pick-hero-txt">
+            <span class="pick-label">오늘의 행운 숫자</span>
+            <b class="pick-big pick-num">${p.number.main}</b>
+            <span class="pick-sub">보조 ${p.number.sub.join(', ')}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pick-grid">
+        <div class="pick-tile pick-wide">
+          <span class="pick-label">오늘의 음식</span>
+          <b class="pick-tile-big">${esc(p.food.dish)}</b>
+          <span class="pick-sub">${esc(p.food.label)}</span>
+        </div>
+        <div class="pick-tile pick-wide">
+          <span class="pick-label">좋은 시간대</span>
+          <div class="pick-times">
+            ${timeRow('집중', p.times.focus)}${timeRow('대화', p.times.talk)}${timeRow('외출', p.times.go)}${timeRow('휴식', p.times.rest)}
+          </div>
+        </div>
+        <div class="pick-tile pick-wide">
+          <span class="pick-label">오늘의 금기 행동</span>
+          <b class="pick-tile-big">${esc(p.avoidAction.text)}</b>
+          <span class="pick-sub">조심 시간 ${esc(p.avoidAction.time)}</span>
+        </div>
+        <div class="pick-tile">
+          <span class="pick-label">오늘의 케미 상대</span>
+          <b>${esc(p.chemi.title)}</b>
+          <span class="pick-sub">${esc(p.chemi.text)}</span>
+        </div>
+        <div class="pick-tile">
+          <span class="pick-label">오늘의 미션</span>
+          <b>${esc(p.mission.text)}</b>
+          <span class="pick-sub">${esc(p.mission.label)}</span>
+        </div>
+      </div>
+
+      <div class="pick-actions">
+        <button class="btn btn-primary btn-small" data-action="open-pick">오늘 PICK 카드 저장·공유</button>
+        <button class="btn btn-ghost btn-small" data-action="open-question" data-q="match">${esc(firstGood)}씨와 진짜 궁합은?</button>
+      </div>
+      <div class="pick-cta">
+        <span>이 색이 왜 좋은지 · 이번 달 흐름까지 궁금하면</span>
+        <button class="btn btn-ghost btn-small" data-action="scroll-questions">500원 질문 보기 ↓</button>
+      </div>
+      <p class="pick-note">${esc(p.funNote)}<br />${esc(p.surname.note)}</p>
+    </section>`;
+}
+
 function chartView() {
   const s = state.saju;
   const teaser = freeTeaser(s);
   const guide = freeGuide(s);
+  const picks = todayPicks(s);
   const dm = dayMasterPlain(s);
   const st = strengthPlain(s);
   const key = sajuKeyOf(s);
@@ -783,6 +875,8 @@ function chartView() {
       <span class="kicker">선생님 한마디</span>
       <p>${mdLite(guide.voiceLine)}</p>
     </div>
+
+    ${pickCardHtml(picks)}
 
     <div class="sum-card stagger" style="margin-top:16px">
       <span class="kicker">타고난 성격</span>
@@ -879,7 +973,7 @@ function chartView() {
       ${guide.today.caution ? `<div class="note caution"><b>오늘 조심할 기운</b> ${mdLite(guide.today.caution)}</div>` : ''}
     </div>
 
-    <div class="card" style="margin-top:16px">
+    <div class="card" id="questions" style="margin-top:16px">
       <div class="card-head">
         <h2>더 궁금한 것 하나</h2>
         <span class="hint">한 번 열면 계속</span>
@@ -1401,6 +1495,34 @@ function shareView() {
     ${legalFooter()}`;
 }
 
+/* ───────── 오늘의 PICK 공유 화면 ───────── */
+
+function pickView() {
+  const s = state.saju;
+  const p = todayPicks(s);
+  if (!p) return homeView();
+  return `
+    ${brandBar(true, '뒤로')}
+    <div class="report-hero">
+      <span class="kicker">오늘의 사주 PICK 카드</span>
+      <h1>오늘의 PICK, 한 장으로</h1>
+      <p class="one">카톡·인스타에 올리기 좋게 이미지로 저장하거나 바로 공유해.</p>
+    </div>
+    <div class="card" style="margin-top:14px;padding:14px">
+      <img id="pick-preview" alt="오늘의 사주 PICK 카드 미리보기" style="width:100%;border-radius:14px;display:block" />
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-small" data-action="download-pick">이미지 저장</button>
+      <button class="btn btn-ghost btn-small" data-action="share-pick">공유하기</button>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="card-head"><h2>텍스트로 복사</h2></div>
+      <pre class="pick-share-pre">${esc(pickShareText(p))}</pre>
+      <div class="btn-row"><button class="btn btn-ghost btn-small" data-action="copy-pick-text">문구 복사</button></div>
+    </div>
+    ${legalFooter()}`;
+}
+
 /* ───────── 이벤트 바인딩 ───────── */
 
 function bind() {
@@ -1436,6 +1558,7 @@ function bind() {
   });
 
   if (state.route.path === 'share' && state.saju) renderShareCard();
+  if (state.route.path === 'pick' && state.saju) renderPickCard();
 
   // 대운 띠에서 지금 대운이 가운데 오게 맞춘다
   const strip = document.querySelector('.daeun-scroll');
@@ -1679,6 +1802,55 @@ function handleAction(action, btn, event) {
       }
       break;
     }
+    case 'open-pick':
+      track('share_click', { type: 'pick_open' });
+      go('pick');
+      break;
+    case 'scroll-questions': {
+      const target = document.getElementById('questions');
+      if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      track('pick_click', { target: 'questions' });
+      break;
+    }
+    case 'download-pick': {
+      track('share_click', { type: 'pick_download' });
+      const canvas = document.getElementById('pick-canvas');
+      if (!canvas) return;
+      const p = todayPicks(state.saju);
+      const a = document.createElement('a');
+      a.download = `saju500-today-pick-${p ? p.date : 'today'}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      toast('오늘의 PICK 이미지를 저장했어요');
+      break;
+    }
+    case 'share-pick': {
+      track('share_click', { type: 'pick_card' });
+      const canvas = document.getElementById('pick-canvas');
+      const p = todayPicks(state.saju);
+      const text = pickShareText(p);
+      if (canvas && canvas.toBlob && navigator.canShare) {
+        canvas.toBlob(async (blob) => {
+          const file = new File([blob], `saju500-today-pick-${p ? p.date : 'today'}.png`, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({ files: [file], text, url: buildShareUrl(location.href, 'share') });
+              return;
+            } catch {
+              /* 사용자가 취소 */
+            }
+          }
+          shareNative('오늘의 사주 PICK', text);
+        });
+      } else {
+        shareNative('오늘의 사주 PICK', text);
+      }
+      break;
+    }
+    case 'copy-pick-text':
+      track('share_click', { type: 'pick_text' });
+      copyText(pickShareText(todayPicks(state.saju)), '문구를 복사했어요');
+      break;
     default:
       break;
   }
@@ -2076,6 +2248,211 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
     }
   }
   if (line) ctx.fillText(line, x, curY);
+}
+
+/* ───────── 오늘의 사주 PICK 카드 캔버스 (1080×1350) ───────── */
+
+/** 오늘의 PICK을 세로 1장 PNG로 그린다 — 브라우저에서 바로 생성, 서버 왕복 없음 */
+function buildPickCardCanvas(saju, p) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1350;
+  const ctx = canvas.getContext('2d');
+  const font = (size, weight = 600) => `${weight} ${size}px -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
+
+  const g = ctx.createLinearGradient(0, 0, 1080, 1350);
+  g.addColorStop(0, '#fffdf7');
+  g.addColorStop(0.55, '#faf8f5');
+  g.addColorStop(1, '#f3eee5');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1080, 1350);
+
+  const glow = ctx.createRadialGradient(880, 120, 40, 880, 120, 560);
+  glow.addColorStop(0, 'rgba(79,70,184,0.10)');
+  glow.addColorStop(1, 'rgba(79,70,184,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 1080, 1350);
+
+  const glow2 = ctx.createRadialGradient(160, 1180, 30, 160, 1180, 480);
+  glow2.addColorStop(0, 'rgba(184,134,47,0.16)');
+  glow2.addColorStop(1, 'rgba(184,134,47,0)');
+  ctx.fillStyle = glow2;
+  ctx.fillRect(0, 0, 1080, 1350);
+
+  const panel = (x, y, w, h, r = 28) => {
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    roundRect(ctx, x, y, w, h, r);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(30,41,59,0.10)';
+    ctx.lineWidth = 2;
+    roundRect(ctx, x, y, w, h, r);
+    ctx.stroke();
+  };
+
+  // 머리
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(30,41,59,0.55)';
+  ctx.font = font(30, 700);
+  ctx.fillText('🔮 궁금하면 500원', 80, 96);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#8f6620';
+  ctx.font = font(26, 800);
+  ctx.fillText('오늘의 사주 PICK', 1000, 96);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#1e293b';
+  ctx.font = font(62, 800);
+  ctx.fillText('오늘의 사주 PICK', 80, 186);
+  ctx.fillStyle = '#8f6620';
+  ctx.font = font(28, 600);
+  const who = saju && saju.input && saju.input.name ? ` · ${saju.input.name}님` : '';
+  ctx.fillText(`${p.dateLabel} · ${p.dayGanji}일${who}`, 80, 236);
+
+  // 3개 히어로 카드 — 행운 컬러 · 찰떡 성씨 · 행운 숫자
+  const y1 = 276;
+  const h1 = 262;
+  const w3 = 296;
+  const gap3 = 16;
+  const xs = [80, 80 + w3 + gap3, 80 + (w3 + gap3) * 2];
+
+  panel(xs[0], y1, w3, h1);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(30,41,59,0.55)';
+  ctx.font = font(22, 700);
+  ctx.fillText('오늘의 행운 컬러', xs[0] + w3 / 2, y1 + 44);
+  ctx.beginPath();
+  ctx.arc(xs[0] + w3 / 2, y1 + 122, 50, 0, Math.PI * 2);
+  ctx.fillStyle = p.color.lucky.hex;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(30,41,59,0.14)';
+  ctx.stroke();
+  ctx.fillStyle = '#1e293b';
+  ctx.font = font(34, 800);
+  ctx.fillText(p.color.lucky.name, xs[0] + w3 / 2, y1 + 208);
+  ctx.fillStyle = '#b4453d';
+  ctx.font = font(21, 600);
+  ctx.fillText(`피할 색: ${p.color.avoid.name}`, xs[0] + w3 / 2, y1 + 244);
+
+  panel(xs[1], y1, w3, h1);
+  ctx.fillStyle = 'rgba(30,41,59,0.55)';
+  ctx.font = font(22, 700);
+  ctx.fillText('오늘 찰떡인 성씨', xs[1] + w3 / 2, y1 + 44);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = font(38, 800);
+  const good = p.surname.good;
+  ctx.fillText(good[0] ? `${good[0].name}(${good[0].hanja})씨` : '', xs[1] + w3 / 2, y1 + 108);
+  if (good[1]) ctx.fillText(`${good[1].name}(${good[1].hanja})씨`, xs[1] + w3 / 2, y1 + 160);
+  ctx.fillStyle = '#b4453d';
+  ctx.font = font(22, 600);
+  ctx.fillText(`조심: ${p.surname.caution.map((x) => `${x.name}(${x.hanja})씨`).join(' · ')}`, xs[1] + w3 / 2, y1 + 226);
+
+  panel(xs[2], y1, w3, h1);
+  ctx.fillStyle = 'rgba(30,41,59,0.55)';
+  ctx.font = font(22, 700);
+  ctx.fillText('오늘의 행운 숫자', xs[2] + w3 / 2, y1 + 44);
+  ctx.fillStyle = '#b8862f';
+  ctx.font = font(96, 800);
+  ctx.fillText(String(p.number.main), xs[2] + w3 / 2, y1 + 164);
+  ctx.fillStyle = 'rgba(30,41,59,0.55)';
+  ctx.font = font(24, 600);
+  ctx.fillText(`보조 ${p.number.sub.join(' · ')}`, xs[2] + w3 / 2, y1 + 226);
+  ctx.textAlign = 'left';
+
+  // 음식 · 좋은 시간대
+  const y2 = 558;
+  const h2 = 148;
+  const wA = 448;
+  const xB = 80 + wA + 24;
+  const wB = 920 - wA - 24;
+  panel(80, y2, wA, h2);
+  ctx.fillStyle = 'rgba(30,41,59,0.55)';
+  ctx.font = font(22, 700);
+  ctx.fillText('오늘의 음식', 112, y2 + 44);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = font(34, 800);
+  ctx.fillText(p.food.dish, 112, y2 + 96);
+  ctx.fillStyle = 'rgba(30,41,59,0.55)';
+  ctx.font = font(21, 600);
+  ctx.fillText(p.food.label, 112, y2 + 132);
+
+  panel(xB, y2, wB, h2);
+  ctx.fillStyle = 'rgba(30,41,59,0.55)';
+  ctx.font = font(22, 700);
+  ctx.fillText('좋은 시간대', xB + 30, y2 + 44);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = font(23, 700);
+  ctx.fillText(`집중 ${p.times.focus.label} · 대화 ${p.times.talk.label}`, xB + 30, y2 + 88);
+  ctx.fillText(`외출 ${p.times.go.label} · 휴식 ${p.times.rest.label}`, xB + 30, y2 + 124);
+
+  // 오늘의 금기 행동
+  const y3 = 726;
+  const h3 = 160;
+  panel(80, y3, 920, h3);
+  ctx.fillStyle = 'rgba(30,41,59,0.55)';
+  ctx.font = font(22, 700);
+  ctx.fillText('오늘의 금기 행동', 112, y3 + 44);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#b4453d';
+  ctx.font = font(21, 700);
+  ctx.fillText(`조심 시간 ${p.avoidAction.time}`, 968, y3 + 44);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#1e293b';
+  ctx.font = font(31, 800);
+  wrapText(ctx, p.avoidAction.text, 112, y3 + 100, 856, 44);
+
+  // 오늘의 케미 상대 · 오늘의 미션
+  const y4 = 906;
+  const h4 = 190;
+  panel(80, y4, wA, h4);
+  ctx.fillStyle = 'rgba(30,41,59,0.55)';
+  ctx.font = font(22, 700);
+  ctx.fillText('오늘의 케미 상대', 112, y4 + 44);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = font(25, 800);
+  wrapText(ctx, p.chemi.title, 112, y4 + 88, wA - 64, 32);
+  ctx.fillStyle = 'rgba(30,41,59,0.72)';
+  ctx.font = font(20, 600);
+  wrapText(ctx, p.chemi.text, 112, y4 + 148, wA - 64, 26);
+
+  panel(xB, y4, wB, h4);
+  ctx.fillStyle = 'rgba(30,41,59,0.55)';
+  ctx.font = font(22, 700);
+  ctx.fillText('오늘의 미션', xB + 30, y4 + 44);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = font(27, 800);
+  wrapText(ctx, p.mission.text, xB + 30, y4 + 92, wB - 60, 36);
+  ctx.fillStyle = 'rgba(30,41,59,0.55)';
+  ctx.font = font(21, 600);
+  ctx.fillText(p.mission.label, xB + 30, y4 + 166);
+
+  // 아래 — 안내 문구 + 브랜드 워터마크
+  ctx.fillStyle = 'rgba(30,41,59,0.5)';
+  ctx.font = font(21, 600);
+  ctx.fillText(p.funNote, 80, 1146);
+  ctx.fillStyle = '#8f6620';
+  ctx.font = font(30, 800);
+  ctx.fillText('궁금하면 500원 · 사주 500원', 80, 1284);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(30,41,59,0.45)';
+  ctx.font = font(21, 600);
+  ctx.fillText('halfmoonface77-lab.github.io/saju500', 1000, 1284);
+  ctx.textAlign = 'left';
+  return canvas;
+}
+
+function renderPickCard() {
+  const s = state.saju;
+  if (!s) return;
+  const old = document.getElementById('pick-canvas');
+  if (old) old.remove();
+  const p = todayPicks(s);
+  if (!p) return;
+  const canvas = buildPickCardCanvas(s, p);
+  canvas.id = 'pick-canvas';
+  canvas.style.display = 'none';
+  document.body.appendChild(canvas);
+  const img = document.getElementById('pick-preview');
+  if (img) img.src = canvas.toDataURL('image/png');
 }
 
 /* ───────── 공유 헬퍼 ───────── */

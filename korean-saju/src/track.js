@@ -236,7 +236,7 @@ export function screenOf(path) {
   const p = String(path || '').replace(/^#\/?/, '').split('?')[0];
   if (!p) return 'home';
   if (p.startsWith('q/')) return 'question';
-  if (p === 'chart' || p === 'bundle' || p === 'share') return p;
+  if (p === 'chart' || p === 'bundle' || p === 'share' || p === 'pick') return p;
   return 'home';
 }
 

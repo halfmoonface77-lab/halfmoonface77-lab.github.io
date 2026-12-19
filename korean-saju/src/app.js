@@ -39,6 +39,7 @@ import {
 } from './payment.js';
 import { captureRef, track, initTrack, screenOf, questionOf, REF_KEY } from './track.js';
 import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText, aiRetryHelpful } from './ai.js';
+import { todayPicks, pickShareText } from './todayPicks.js';
 import {
   ELEMENT_EN,
   TEN_GOD_EN,
@@ -285,6 +286,7 @@ function render() {
   else if (path === 'bundle') html = state.saju ? bundleView() : homeView();
   else if (path.startsWith('q/')) html = questionView(path.slice(2));
   else if (path === 'share') html = state.saju ? shareView() : homeView();
+  else if (path === 'pick') html = state.saju ? pickView() : homeView();
   else html = homeView();
 
   appEl.innerHTML = html;
@@ -843,10 +845,100 @@ function expertDetailsHtml(saju) {
   </details>`;
 }
 
+/* ───────── Today's Saju Pick (free fun card) ───────── */
+
+/** Free-chart top card — lucky colour, initial and number as three big rows, the rest as tiles */
+function pickCardHtml(p) {
+  if (!p) return '';
+  const lucky = p.color.lucky;
+  const avoid = p.color.avoid;
+  const goodTxt = p.initial.good.map((x) => x.letter).join(' · ');
+  const cautionTxt = p.initial.caution.map((x) => x.letter).join(' · ');
+  const timeRow = (label, slot) => `<div class="pick-time"><span>${label}</span><b>${esc(slot.label)}</b></div>`;
+  const firstInitial = p.initial.good[0] ? p.initial.good[0].letter : '';
+  return `
+    <section class="pick-card stagger" id="daily-pick" aria-labelledby="pick-title" style="margin-top:16px">
+      <div class="pick-head">
+        <div>
+          <span class="pick-kicker">TODAY'S SAJU PICK · ${esc(p.dateLabel)} · ${esc(p.dayGanji)} day</span>
+          <h2 id="pick-title">What colour is lucky for me today?</h2>
+        </div>
+        <span class="pick-free">Free</span>
+      </div>
+
+      <div class="pick-hero">
+        <div class="pick-hero-item">
+          <span class="pick-swatch" style="background:${esc(lucky.hex)}" aria-hidden="true"></span>
+          <div class="pick-hero-txt">
+            <span class="pick-label">Lucky colour today</span>
+            <b class="pick-big">${esc(lucky.name)}</b>
+            <span class="pick-sub">${esc(lucky.match)} · ${esc(lucky.tip)}</span>
+            <span class="pick-avoid">Avoid today: <b>${esc(avoid.name)}</b> · Second colour ${esc(p.color.sub.name)}</span>
+          </div>
+        </div>
+        <div class="pick-hero-item">
+          <div class="pick-hero-txt">
+            <span class="pick-label">Lucky initial today</span>
+            <b class="pick-big">Initial ${goodTxt}</b>
+            <span class="pick-sub">Someone with this initial has your back — text them first</span>
+            <span class="pick-avoid">Caution: <b>Initial ${cautionTxt}</b></span>
+          </div>
+        </div>
+        <div class="pick-hero-item">
+          <div class="pick-hero-txt">
+            <span class="pick-label">Lucky number today</span>
+            <b class="pick-big pick-num">${p.number.main}</b>
+            <span class="pick-sub">Also ${p.number.sub.join(', ')}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pick-grid">
+        <div class="pick-tile pick-wide">
+          <span class="pick-label">Food pick</span>
+          <b class="pick-tile-big">${esc(p.food.dish)}</b>
+          <span class="pick-sub">${esc(p.food.label)}</span>
+        </div>
+        <div class="pick-tile pick-wide">
+          <span class="pick-label">Best hours</span>
+          <div class="pick-times">
+            ${timeRow('Focus', p.times.focus)}${timeRow('Talk', p.times.talk)}${timeRow('Out', p.times.go)}${timeRow('Rest', p.times.rest)}
+          </div>
+        </div>
+        <div class="pick-tile pick-wide">
+          <span class="pick-label">Avoid today</span>
+          <b class="pick-tile-big">${esc(p.avoidAction.text)}</b>
+          <span class="pick-sub">Careful hour ${esc(p.avoidAction.time)}</span>
+        </div>
+        <div class="pick-tile">
+          <span class="pick-label">Today's chemistry</span>
+          <b>${esc(p.chemi.title)}</b>
+          <span class="pick-sub">${esc(p.chemi.text)}</span>
+        </div>
+        <div class="pick-tile">
+          <span class="pick-label">Daily mission</span>
+          <b>${esc(p.mission.text)}</b>
+          <span class="pick-sub">${esc(p.mission.label)}</span>
+        </div>
+      </div>
+
+      <div class="pick-actions">
+        <button class="btn btn-primary btn-small" data-action="open-pick">Save &amp; share today's Pick card</button>
+        <button class="btn btn-ghost btn-small" data-action="open-question" data-q="love">Real compatibility with ${esc(firstInitial)}?</button>
+      </div>
+      <div class="pick-cta">
+        <span>Why this colour? What about this month?</span>
+        <button class="btn btn-ghost btn-small" data-action="scroll-questions">See ${singlePrice()} questions ↓</button>
+      </div>
+      <p class="pick-note">${esc(p.funNote)}<br />${esc(p.initial.note)}</p>
+    </section>`;
+}
+
 function chartView() {
   const s = state.saju;
   const teaser = freeTeaser(s);
   const guide = freeGuide(s);
+  const picks = todayPicks(s);
   const dm = dayMasterSummary(s);
   const key = sajuKeyOf(s);
   const lockedCount = QUESTIONS.filter((q) => !hasUnlock(key, q.id)).length;
@@ -900,6 +992,8 @@ function chartView() {
       <span class="kicker">A word from your reader</span>
       <p>${mdLite(guide.voiceLine)}</p>
     </div>
+
+    ${pickCardHtml(picks)}
 
     <div class="sum-card stagger" style="margin-top:16px">
       <span class="kicker">Your Day Master · ${esc(ganjiEn(s.dayMaster.ko + s.pillars.day.branch.ko))}</span>
@@ -963,7 +1057,7 @@ function chartView() {
       ${guide.today.caution ? `<div class="note caution"><b>Watch today</b> ${mdLite(guide.today.caution)}</div>` : ''}
     </div>
 
-    <div class="card" style="margin-top:16px">
+    <div class="card" id="questions" style="margin-top:16px">
       <div class="card-head">
         <h2>Ask one question</h2>
         <span class="hint">unlock once</span>
@@ -1349,6 +1443,34 @@ function shareView() {
     ${legalFooter()}`;
 }
 
+/* ───────── Today's Pick share view ───────── */
+
+function pickView() {
+  const s = state.saju;
+  const p = todayPicks(s);
+  if (!p) return homeView();
+  return `
+    ${brandBar(true, 'Back')}
+    <div class="report-hero">
+      <span class="kicker">Today's Saju Pick card</span>
+      <h1>Today's Pick, in one image</h1>
+      <p class="one">Save it as a PNG or share straight to X, WhatsApp or Instagram.</p>
+    </div>
+    <div class="card" style="margin-top:14px;padding:14px">
+      <img id="pick-preview" alt="Today's Saju Pick card preview" style="width:100%;border-radius:14px;display:block" />
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-small" data-action="download-pick">Save image (PNG)</button>
+      <button class="btn btn-ghost btn-small" data-action="share-pick">Share…</button>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="card-head"><h2>Copy the text</h2></div>
+      <pre class="pick-share-pre">${esc(pickShareText(p))}</pre>
+      <div class="btn-row"><button class="btn btn-ghost btn-small" data-action="copy-pick-text">Copy text</button></div>
+    </div>
+    ${legalFooter()}`;
+}
+
 /* ───────── 이벤트 바인딩 ───────── */
 
 function bind() {
@@ -1404,6 +1526,7 @@ function bind() {
   });
 
   if (state.route.path === 'share' && state.saju) renderShareCard();
+  if (state.route.path === 'pick' && state.saju) renderPickCard();
 
   const strip = document.querySelector('.daeun-scroll');
   const curItem = strip && strip.querySelector('.daeun-item.current');
@@ -1590,6 +1713,55 @@ function handleAction(action, btn) {
       }
       break;
     }
+    case 'open-pick':
+      track('share_click', { channel: 'pick_open' });
+      go('pick');
+      break;
+    case 'scroll-questions': {
+      const target = document.getElementById('questions');
+      if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      track('share_click', { channel: 'pick_to_questions' });
+      break;
+    }
+    case 'download-pick': {
+      track('share_click', { channel: 'pick_save_png' });
+      const canvas = document.getElementById('pick-canvas');
+      if (!canvas) return;
+      const p = todayPicks(state.saju);
+      const a = document.createElement('a');
+      a.download = `korean-saju-today-pick-${p ? p.date : 'today'}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      toast('Pick card saved');
+      break;
+    }
+    case 'share-pick': {
+      track('share_click', { channel: 'pick_card' });
+      const canvas = document.getElementById('pick-canvas');
+      const p = todayPicks(state.saju);
+      const text = pickShareText(p);
+      if (canvas && canvas.toBlob && navigator.canShare) {
+        canvas.toBlob(async (blob) => {
+          const file = new File([blob], `korean-saju-today-pick-${p ? p.date : 'today'}.png`, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({ files: [file], text, url: siteUrl('share') });
+              return;
+            } catch {
+              /* user cancelled */
+            }
+          }
+          shareNative("Today's Saju Pick", text);
+        });
+      } else {
+        shareNative("Today's Saju Pick", text);
+      }
+      break;
+    }
+    case 'copy-pick-text':
+      track('share_click', { channel: 'pick_text' });
+      copyText(pickShareText(todayPicks(state.saju)), 'Text copied');
+      break;
     default:
       break;
   }
@@ -2010,6 +2182,216 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
     }
   }
   if (line) ctx.fillText(line, x, curY);
+}
+
+/* ───────── Today's Saju Pick card canvas (1080×1350) ───────── */
+
+/** Draw today's Pick as one portrait PNG — made in the browser, no server round trip */
+function buildPickCardCanvas(saju, p) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1350;
+  const ctx = canvas.getContext('2d');
+  const font = (size, weight = 600) => `${weight} ${size}px -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif`;
+
+  const g = ctx.createLinearGradient(0, 0, 1080, 1350);
+  g.addColorStop(0, '#fffdf8');
+  g.addColorStop(0.55, '#faf7f2');
+  g.addColorStop(1, '#f2ece1');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1080, 1350);
+
+  const glow = ctx.createRadialGradient(880, 120, 40, 880, 120, 560);
+  glow.addColorStop(0, 'rgba(79,70,184,0.10)');
+  glow.addColorStop(1, 'rgba(79,70,184,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 1080, 1350);
+
+  const glow2 = ctx.createRadialGradient(160, 1180, 30, 160, 1180, 480);
+  glow2.addColorStop(0, 'rgba(184,134,47,0.16)');
+  glow2.addColorStop(1, 'rgba(184,134,47,0)');
+  ctx.fillStyle = glow2;
+  ctx.fillRect(0, 0, 1080, 1350);
+
+  const panel = (x, y, w, h, r = 28) => {
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    roundRect(ctx, x, y, w, h, r);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(43,41,39,0.10)';
+    ctx.lineWidth = 2;
+    roundRect(ctx, x, y, w, h, r);
+    ctx.stroke();
+  };
+
+  const INK = '#2b2927';
+  const MUTED = 'rgba(43,41,39,0.58)';
+  const GOLD = '#8f6620';
+
+  // header
+  ctx.textAlign = 'left';
+  ctx.fillStyle = MUTED;
+  ctx.font = font(30, 700);
+  ctx.fillText('🔮 Korean Saju', 80, 96);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = GOLD;
+  ctx.font = font(26, 800);
+  ctx.fillText("TODAY'S SAJU PICK", 1000, 96);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = INK;
+  ctx.font = font(62, 800);
+  ctx.fillText("Today's Saju Pick", 80, 186);
+  ctx.fillStyle = GOLD;
+  ctx.font = font(28, 600);
+  const who = saju && saju.input && saju.input.name ? ` · ${saju.input.name}` : '';
+  ctx.fillText(`${p.dateLabel} · ${p.dayGanji} day${who}`, 80, 236);
+
+  // three hero cards — lucky colour · lucky initial · lucky number
+  const y1 = 276;
+  const h1 = 262;
+  const w3 = 296;
+  const gap3 = 16;
+  const xs = [80, 80 + w3 + gap3, 80 + (w3 + gap3) * 2];
+
+  panel(xs[0], y1, w3, h1);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = MUTED;
+  ctx.font = font(22, 700);
+  ctx.fillText('LUCKY COLOUR', xs[0] + w3 / 2, y1 + 44);
+  ctx.beginPath();
+  ctx.arc(xs[0] + w3 / 2, y1 + 122, 50, 0, Math.PI * 2);
+  ctx.fillStyle = p.color.lucky.hex;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(43,41,39,0.14)';
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.font = font(33, 800);
+  ctx.fillText(p.color.lucky.name, xs[0] + w3 / 2, y1 + 206);
+  ctx.fillStyle = '#b4453d';
+  ctx.font = font(21, 600);
+  ctx.fillText(`Avoid: ${p.color.avoid.name}`, xs[0] + w3 / 2, y1 + 244);
+
+  panel(xs[1], y1, w3, h1);
+  ctx.fillStyle = MUTED;
+  ctx.font = font(22, 700);
+  ctx.fillText('LUCKY INITIAL', xs[1] + w3 / 2, y1 + 44);
+  ctx.fillStyle = INK;
+  ctx.font = font(36, 800);
+  ctx.fillText(`Initial ${p.initial.good.map((x) => x.letter).join(' · ')}`, xs[1] + w3 / 2, y1 + 132);
+  ctx.fillStyle = MUTED;
+  ctx.font = font(21, 600);
+  ctx.fillText('has your back today', xs[1] + w3 / 2, y1 + 178);
+  ctx.fillStyle = '#b4453d';
+  ctx.font = font(22, 600);
+  ctx.fillText(`Caution: ${p.initial.caution.map((x) => x.letter).join(' · ')}`, xs[1] + w3 / 2, y1 + 232);
+
+  panel(xs[2], y1, w3, h1);
+  ctx.fillStyle = MUTED;
+  ctx.font = font(22, 700);
+  ctx.fillText('LUCKY NUMBER', xs[2] + w3 / 2, y1 + 44);
+  ctx.fillStyle = '#b8862f';
+  ctx.font = font(96, 800);
+  ctx.fillText(String(p.number.main), xs[2] + w3 / 2, y1 + 164);
+  ctx.fillStyle = MUTED;
+  ctx.font = font(24, 600);
+  ctx.fillText(`also ${p.number.sub.join(' · ')}`, xs[2] + w3 / 2, y1 + 226);
+  ctx.textAlign = 'left';
+
+  // food pick · best hours
+  const y2 = 558;
+  const h2 = 148;
+  const wA = 448;
+  const xB = 80 + wA + 24;
+  const wB = 920 - wA - 24;
+  panel(80, y2, wA, h2);
+  ctx.fillStyle = MUTED;
+  ctx.font = font(22, 700);
+  ctx.fillText('FOOD PICK', 112, y2 + 44);
+  ctx.fillStyle = INK;
+  ctx.font = font(30, 800);
+  wrapText(ctx, p.food.dish, 112, y2 + 92, wA - 64, 36);
+  ctx.fillStyle = MUTED;
+  ctx.font = font(21, 600);
+  ctx.fillText(p.food.label, 112, y2 + 132);
+
+  panel(xB, y2, wB, h2);
+  ctx.fillStyle = MUTED;
+  ctx.font = font(22, 700);
+  ctx.fillText('BEST HOURS', xB + 30, y2 + 44);
+  ctx.fillStyle = INK;
+  ctx.font = font(21, 700);
+  ctx.fillText(`Focus ${p.times.focus.label} · Talk ${p.times.talk.label}`, xB + 30, y2 + 88);
+  ctx.fillText(`Out ${p.times.go.label} · Rest ${p.times.rest.label}`, xB + 30, y2 + 124);
+
+  // avoid today
+  const y3 = 726;
+  const h3 = 160;
+  panel(80, y3, 920, h3);
+  ctx.fillStyle = MUTED;
+  ctx.font = font(22, 700);
+  ctx.fillText('AVOID TODAY', 112, y3 + 44);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#b4453d';
+  ctx.font = font(21, 700);
+  ctx.fillText(`Careful hour ${p.avoidAction.time}`, 968, y3 + 44);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = INK;
+  ctx.font = font(29, 800);
+  wrapText(ctx, p.avoidAction.text, 112, y3 + 98, 856, 42);
+
+  // chemistry · daily mission
+  const y4 = 906;
+  const h4 = 190;
+  panel(80, y4, wA, h4);
+  ctx.fillStyle = MUTED;
+  ctx.font = font(22, 700);
+  ctx.fillText("TODAY'S CHEMISTRY", 112, y4 + 44);
+  ctx.fillStyle = INK;
+  ctx.font = font(27, 800);
+  ctx.fillText(p.chemi.title, 112, y4 + 92);
+  ctx.fillStyle = 'rgba(43,41,39,0.75)';
+  ctx.font = font(20, 600);
+  wrapText(ctx, p.chemi.text, 112, y4 + 130, wA - 64, 27);
+
+  panel(xB, y4, wB, h4);
+  ctx.fillStyle = MUTED;
+  ctx.font = font(22, 700);
+  ctx.fillText('DAILY MISSION', xB + 30, y4 + 44);
+  ctx.fillStyle = INK;
+  ctx.font = font(26, 800);
+  wrapText(ctx, p.mission.text, xB + 30, y4 + 92, wB - 60, 34);
+  ctx.fillStyle = MUTED;
+  ctx.font = font(21, 600);
+  ctx.fillText(p.mission.label, xB + 30, y4 + 166);
+
+  // footer — note + watermark
+  ctx.fillStyle = 'rgba(43,41,39,0.52)';
+  ctx.font = font(20, 600);
+  ctx.fillText(p.funNote, 80, 1146);
+  ctx.fillStyle = GOLD;
+  ctx.font = font(30, 800);
+  ctx.fillText('Korean Saju · Four Pillars of Destiny', 80, 1284);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(43,41,39,0.45)';
+  ctx.font = font(21, 600);
+  ctx.fillText('halfmoonface77-lab.github.io/korean-saju', 1000, 1284);
+  ctx.textAlign = 'left';
+  return canvas;
+}
+
+function renderPickCard() {
+  const s = state.saju;
+  if (!s) return;
+  const old = document.getElementById('pick-canvas');
+  if (old) old.remove();
+  const p = todayPicks(s);
+  if (!p) return;
+  const canvas = buildPickCardCanvas(s, p);
+  canvas.id = 'pick-canvas';
+  canvas.style.display = 'none';
+  document.body.appendChild(canvas);
+  const img = document.getElementById('pick-preview');
+  if (img) img.src = canvas.toDataURL('image/png');
 }
 
 /* ───────── 공유 헬퍼 ───────── */

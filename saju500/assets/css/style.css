@@ -2555,3 +2555,258 @@ html.large-text .guide-tip {
   color: var(--ink);
   word-break: keep-all;
 }
+
+/* ───────── 오늘의 사주 PICK (무료 재미 카드) ───────── */
+
+.pick-card {
+  border-radius: var(--radius);
+  border: 1px solid var(--gold-line);
+  background:
+    radial-gradient(120% 100% at 0% 0%, #fff8e8, transparent 60%),
+    radial-gradient(100% 100% at 100% 6%, #f4f2fd, transparent 60%),
+    var(--paper);
+  padding: 22px 20px;
+  box-shadow: var(--shadow);
+}
+
+.pick-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pick-kicker {
+  display: block;
+  font-size: calc(13.5px * var(--fs));
+  font-weight: 800;
+  color: var(--gold-deep);
+  letter-spacing: -0.01em;
+}
+
+.pick-head h2 {
+  margin: 6px 0 0;
+  font-size: calc(21px * var(--fs));
+  line-height: 1.45;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.pick-free {
+  flex: none;
+  font-size: calc(13px * var(--fs));
+  font-weight: 800;
+  color: var(--emerald);
+  background: var(--emerald-soft);
+  border: 1px solid #bfe8dc;
+  border-radius: 99px;
+  padding: 5px 11px;
+}
+
+.pick-hero {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.pick-hero-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+}
+
+.pick-swatch {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2px solid rgba(30, 41, 59, 0.14);
+  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.55);
+}
+
+.pick-hero-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pick-label {
+  font-size: calc(13.5px * var(--fs));
+  font-weight: 800;
+  color: var(--gold-deep);
+  letter-spacing: -0.01em;
+}
+
+.pick-big {
+  font-size: calc(20px * var(--fs));
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.pick-num {
+  font-size: calc(30px * var(--fs));
+  line-height: 1.2;
+  color: var(--gold);
+}
+
+.pick-sub {
+  font-size: calc(14px * var(--fs));
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--ink-dim);
+  word-break: keep-all;
+}
+
+.pick-avoid {
+  font-size: calc(14px * var(--fs));
+  font-weight: 600;
+  color: var(--ink-mid);
+}
+
+.pick-avoid b {
+  color: var(--rose);
+  font-weight: 800;
+}
+
+.pick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.pick-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: var(--radius-sm);
+  padding: 13px 14px;
+}
+
+.pick-tile b {
+  font-size: calc(16px * var(--fs));
+  font-weight: 800;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.pick-tile .pick-tile-big {
+  font-size: calc(17.5px * var(--fs));
+}
+
+.pick-wide {
+  grid-column: 1 / -1;
+}
+
+.pick-wide .pick-tile-big {
+  font-size: calc(18px * var(--fs));
+  line-height: 1.55;
+}
+
+.pick-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+  margin-top: 2px;
+}
+
+.pick-time {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pick-time span {
+  font-size: calc(13.5px * var(--fs));
+  font-weight: 700;
+  color: var(--ink-dim);
+}
+
+.pick-time b {
+  font-size: calc(15.5px * var(--fs));
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.pick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.pick-actions .btn {
+  flex: 1 1 150px;
+}
+
+.pick-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-line);
+}
+
+.pick-cta span {
+  font-size: calc(14px * var(--fs));
+  font-weight: 700;
+  color: #5c4310;
+  word-break: keep-all;
+}
+
+.pick-cta .btn {
+  flex: none;
+}
+
+.pick-note {
+  margin-top: 12px;
+  font-size: calc(13px * var(--fs));
+  line-height: 1.6;
+  color: var(--ink-dim);
+  word-break: keep-all;
+}
+
+.pick-share-pre {
+  white-space: pre-wrap;
+  font: inherit;
+  font-size: calc(14px * var(--fs));
+  line-height: 1.75;
+  color: var(--ink-mid);
+  margin: 0;
+  word-break: keep-all;
+}
+
+@media (max-width: 350px) {
+  .pick-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pick-times {
+    grid-template-columns: 1fr;
+  }
+}
