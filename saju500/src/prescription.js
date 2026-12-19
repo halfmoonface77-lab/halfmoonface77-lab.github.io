@@ -114,6 +114,15 @@ export const RX_PRIVACY_NOTE =
 /* ───────────────────────── 6개월 타이밍 레이더 ───────────────────────── */
 
 const GROUP_WORD = { 비겁: '내 힘', 인성: '배움', 식상: '표현', 재성: '돈', 관성: '책임' };
+
+/** 기회 달의 기운 종류별 — 그 달에 먼저 해보면 좋은 일 (구체 행동) */
+const GOOD_MONTH_TODO = {
+  비겁: '새로 시작하는 일이나 사람 만나는 약속을',
+  인성: '공부·자격 준비나 계약서 검토를',
+  식상: '만들어서 내놓는 일이나 발표를',
+  재성: '돈이 걸린 결정이나 계약 조건을',
+  관성: '면접·시험처럼 평가받는 일을',
+};
 const RELATION_WORD = { 육합: '잘 맞는 짝', 반합: '느슨한 짝', 충: '부딪힘', 원진: '서운해지는 자리', 같은글자: '같은 글자 겹침' };
 
 function relationWord(rel) {
@@ -183,7 +192,7 @@ export function situationTimeline(saju, today = kstTodayString()) {
       relation: m.relation || '',
       group: m.group,
       title: isGood
-        ? `기회 — ${m.month}월에 밀어붙일 날`
+        ? `기회 — ${m.month}월에 힘이 실리는 날`
         : `주의 — ${m.month}월엔 한 박자 쉬어 갈 날`,
       summary,
     };
@@ -285,7 +294,7 @@ function eventSummary(e, lang) {
       : `[Korean Saju] Caution — ${mon} ${e.day}: pace yourself`;
   }
   return e.kind === 'good'
-    ? `[사주 500원] 기회 — ${e.month}월 ${e.day}일에 밀어붙일 날`
+    ? `[사주 500원] 기회 — ${e.month}월 ${e.day}일에 힘이 실리는 날`
     : `[사주 500원] 주의 — ${e.month}월 ${e.day}일엔 한 박자 쉬어 갈 날`;
 }
 
@@ -435,23 +444,24 @@ export function localPrescription(saju, situation, today = kstTodayString()) {
   const dayGanji = saju.pillars.day.ko;
   const gGroup = GROUP_WORD[g.group] || g.group;
   const cGroup = GROUP_WORD[c.group] || c.group;
+  const gTodo = GOOD_MONTH_TODO[g.group] || '새 일';
 
   return {
     kicker: `상황 한 줄, 6개월 월운으로 본 처방`,
-    oneLiner: `결론부터 말할게. 이 상황은 ${g.month}월에 한 번 밀어 보고, ${c.month}월엔 한 박자 쉬는 게 나아.`,
-    keywords: [`${g.month}월에 밀기`, `${c.month}월은 쉬어`, '오늘 한 줄'],
+    oneLiner: `결론부터 말할게. ${g.month}월엔 ${gTodo} 먼저 해보고, ${c.month}월엔 큰 결정·큰 지출을 한 템포 미뤄.`,
+    keywords: [`${g.month}월에 기회`, `${c.month}월은 조심`, '오늘 한 줄'],
     sections: [
       {
         heading: '상황 핵심 진단',
         paragraphs: [
-          `"${text}" — 이 고민을 너의 타고난 기운(${dm}, ${dmEl})과 태어난 계절(${season})에 대 보면, 결론은 ${g.month}월에 한 번 밀어 보고 ${c.month}월엔 한 박자 쉬는 거야.`,
+          `"${text}" — 이 고민을 너의 타고난 기운(${dm}, ${dmEl})과 태어난 계절(${season})에 대 보면, 결론은 ${g.month}월에 ${gTodo} 먼저 해보고 ${c.month}월엔 큰 결정을 미루는 거야.`,
           `기운의 세기는 ${strength}이고 채워 주면 좋은 기운은 ${yong}이야. 그래서 결정을 6개월에 걸쳐 나눠 하면 ${c.month}월에 크게 흔들려도 다시 일어설 수 있어. 타고난 성격 ${dayGanji}의 결이 이미 답을 갖고 있어.`,
         ],
       },
       {
-        heading: '조심할 달 · 밀어붙일 달',
+        heading: '기회 달 · 조심할 달',
         paragraphs: [
-          `밀어붙일 달은 ${g.month}월(${g.monthGanji}월)이야. ${relationWord(g.relation)}이고 ${gGroup} 기운이 도는 달이라, 연락·지원서·결정을 이 달에 꺼내면 힘이 실려.`,
+          `기회 달은 ${g.month}월(${g.monthGanji}월)이야. ${relationWord(g.relation)}이고 ${gGroup} 기운이 도는 달이라, ${gTodo} 이 달에 꺼내면 힘이 실려.`,
           `조심할 달은 ${c.month}월이야. ${relationWord(c.relation)}이고 ${cGroup} 기운이 몰리는 달이라, 새로 벌이기보다 이미 잡은 일을 정리하고 결제 버튼은 하루 묵혔다 눌러.`,
         ],
       },
@@ -468,7 +478,7 @@ export function localPrescription(saju, situation, today = kstTodayString()) {
       `${c.month}월엔 지출·약속을 하나 줄이기`,
     ],
     caution: `${c.month}월엔 기분이 앞서서 결제하거나 말을 꺼내지 말고 하루 묵혔다 눌러.`,
-    closing: `${g.month}월에 밀고 ${c.month}월에 쉬어. 그 사이에 답이 있어.`,
+    closing: `결정은 ${g.month}월에 꺼내고 ${c.month}월엔 보류해. 그 사이에 답이 있어.`,
     aiGenerated: false,
     timeline,
   };

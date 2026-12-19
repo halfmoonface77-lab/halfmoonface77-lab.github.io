@@ -15,7 +15,7 @@ export const RX_PRODUCT = {
   id: 'situation',
   emoji: '💊',
   title: 'Saju Prescription',
-  sub: 'One line about your situation → when to push, when to wait',
+  sub: 'One line about your situation → which month to act, which to hold back in',
   teaser: 'Prescription note + 1 follow-up + 6-month timing calendar (.ics)',
   priceCents: 299,
   maxLen: 120,
@@ -109,6 +109,14 @@ export const RX_PRIVACY_NOTE =
 /* ───────────────────────── 6-month timing radar ───────────────────────── */
 
 const GROUP_WORD = { 비겁: 'self-drive', 인성: 'learning', 식상: 'expression', 재성: 'money', 관성: 'responsibility' };
+/** Best-month energy type → the concrete thing to do that month */
+const GOOD_MONTH_TODO_EN = {
+  비겁: 'starting something new or meeting new people',
+  인성: 'study, certifications or a contract review',
+  식상: 'creating, presenting or putting your work out there',
+  재성: 'a money decision or contract terms',
+  관성: 'interviews, exams or anything where you are evaluated',
+};
 const RELATION_WORD = { 육합: 'Six-Harmony bond', 반합: 'Half-Combination', 충: 'a Clash', 원진: 'a Resentment pair', 같은글자: 'a doubled branch' };
 
 function relationWord(rel) {
@@ -182,7 +190,7 @@ export function situationTimeline(saju, today = todayString()) {
       monthScore: m.score,
       relation: m.relation || '',
       group: m.group,
-      title: isGood ? `Opportunity — best day to push in ${mon}` : `Caution — pace yourself in ${mon}`,
+      title: isGood ? `Opportunity — strongest day in ${mon}` : `Caution — pace yourself in ${mon}`,
       summary,
     };
   };
@@ -269,7 +277,7 @@ function addOneDay(dateStr) {
 function eventSummary(e) {
   const mon = monthName(e.month);
   return e.kind === 'good'
-    ? `[Korean Saju] Opportunity — ${mon} ${e.day}: a day to push`
+    ? `[Korean Saju] Opportunity — ${mon} ${e.day}: a good day to move`
     : `[Korean Saju] Caution — ${mon} ${e.day}: pace yourself`;
 }
 
@@ -404,23 +412,24 @@ export function localPrescription(saju, situation, today = todayString()) {
   const cMon = monthName(c.month);
   const gGroup = GROUP_WORD[g.group] || g.group;
   const cGroup = GROUP_WORD[c.group] || c.group;
+  const gTodo = GOOD_MONTH_TODO_EN[g.group] || 'starting something new';
 
   return {
     kicker: 'One line, read against a six-month table',
-    oneLiner: `Here's my verdict: push on this once in ${gMon}, and pace yourself in ${cMon}.`,
-    keywords: [`push in ${gMon}`, `pace in ${cMon}`, 'one thing today'],
+    oneLiner: `Here's my verdict: in ${gMon}, use your time for ${gTodo}; in ${cMon}, hold big decisions and big spending for a while.`,
+    keywords: [`${gMon}: best month`, `go slow in ${cMon}`, 'one thing today'],
     sections: [
       {
         heading: 'Core diagnosis',
         paragraphs: [
-          `"${text}" — read against your Day Master (${dm}, ${dmEl}) and the season you were born in (${season}), the verdict is to push once in ${gMon} and ease off in ${cMon}.`,
+          `"${text}" — read against your Day Master (${dm}, ${dmEl}) and the season you were born in (${season}), the verdict is to use ${gMon} for ${gTodo} and to hold big decisions in ${cMon}.`,
           `Your chart runs ${strength} and benefits from ${yong}. Splitting the decision across six months means a wobble in ${cMon} won't knock you over — your ${dayGanjiEn} nature already carries the answer.`,
         ],
       },
       {
-        heading: 'Caution month · Push month',
+        heading: 'Best month · Caution month',
         paragraphs: [
-          `Your push month is ${gMon} (${g.monthGanjiEn || ''}). ${relationWord(g.relation)} is in play with ${gGroup} energy, so send the message, application or decision in this window.`,
+          `Your best month is ${gMon} (${g.monthGanjiEn || ''}). ${relationWord(g.relation)} is in play with ${gGroup} energy, so send the message, application or decision in this window.`,
           `Your caution month is ${cMon}. ${relationWord(c.relation)} with ${cGroup} energy — tidy what you already have, and leave any payment or reply for a day before deciding.`,
         ],
       },
@@ -437,7 +446,7 @@ export function localPrescription(saju, situation, today = todayString()) {
       `In ${cMon}, cut one payment or one commitment`,
     ],
     caution: `In ${cMon}, don't decide while the mood is ahead of you — park it for a day.`,
-    closing: `Push in ${gMon}, rest in ${cMon}. The answer sits in between.`,
+    closing: `Use ${gMon} for the move; hold in ${cMon}. The answer sits in between.`,
     aiGenerated: false,
     timeline,
   };

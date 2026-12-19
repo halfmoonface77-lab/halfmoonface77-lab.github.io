@@ -1423,7 +1423,7 @@ function rxView() {
     <div class="report-hero rx-hero stagger">
       <span class="kicker">${RX_PRODUCT.emoji} ${esc(RX_PRODUCT.title)} · ${PRICE.toLocaleString('ko-KR')}원</span>
       <h1>궁금한 상황, 한 줄로 적어 봐</h1>
-      <p class="one">동네 철학관이 6개월 월운과 일진을 훑어서 <b>언제 밀고 언제 쉴지</b> 처방 쪽지로 써 줘. 꼬리질문 1회, 6개월 캘린더(.ics)까지.</p>
+      <p class="one">동네 철학관이 6개월 월운과 일진을 훑어서 <b>언제 무엇을 해보고 언제 미룰지</b> 처방 쪽지로 써 줘. 꼬리질문 1회, 6개월 캘린더(.ics)까지.</p>
     </div>
 
     <div class="card rx-input-card stagger">
@@ -1447,7 +1447,7 @@ function rxView() {
         <span class="hint">한 번 열면 계속</span>
       </div>
       <ul class="rx-include-list">
-        <li><b>처방 쪽지</b> — 상황 핵심 진단 → 조심할 달·밀어붙일 달 → 오늘 바로 할 한 줄 행동</li>
+        <li><b>처방 쪽지</b> — 상황 핵심 진단 → 기회 달·조심할 달 → 오늘 바로 할 한 줄 행동</li>
         <li><b>꼬리질문 1회</b> — “왜 이렇게 나왔어?” / “그럼 언제가 제일 나아?” / 한 줄 직접 질문</li>
         <li><b>6개월 타이밍 레이더</b> — 기회 달·주의 달 핵심 날 4건</li>
         <li><b>내 캘린더에 심기 (.ics)</b> — 구글·애플 캘린더에 바로 추가</li>

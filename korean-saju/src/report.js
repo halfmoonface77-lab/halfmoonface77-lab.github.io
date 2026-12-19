@@ -242,7 +242,7 @@ const DAY_MASTER = {
     summary: 'You grow straight toward the light. Once you pick a direction you rarely bend, and people instinctively follow the person who does not waver.',
     talent: 'You are built to lead from the front and to start things that outlast you. Give yourself long horizons and a team to grow with.',
     love: 'When you like someone it shows. You would rather move forward honestly than play games, though your pace can feel unstoppable to a slower heart. Leave room for the other person to catch up instead of pulling them along.',
-    work: 'Deciding and pushing forward is your weapon. You are most at home where something new is being built or where a call has to be made.',
+    work: 'Making the call and seeing it through is your weapon. You are most at home where something new is being built or where a decision has to be made.',
     money: 'You are built for big moves more than small change. That is a gift for earning and a risk for leaking — splitting savings into named buckets makes the leaks visible.',
     body: 'As a Wood type your liver, eyes and tendons speak first. You tend to brush off tiredness with "I\'m fine" — a long stretch once a day suits you better than any tonic.',
     shadow: 'Your certainty is a strength until it hardens. Listening all the way to the end of the other person\'s sentence is where your next piece of luck hides.',
@@ -289,7 +289,7 @@ const DAY_MASTER = {
   },
   기: {
     keyword: 'The Fertile Field',
-    summary: 'You grow other people. It is not flashy, but something is always left behind in the places you have passed through.',
+    summary: 'You help other people grow. It is not flashy, but something always stays behind in the places you have passed through.',
     talent: 'Nurturing and organizing are your gifts — you turn a messy crew into a working garden.',
     love: 'You love by taking care of people, often preparing things they did not even know they needed. Speak it out loud before your care starts feeling like a duty — a sentence of thanks and one of your own needs keeps it sweet.',
     work: 'You are strong in managing people and tidying the systems around them — the glue of a team.',
@@ -319,7 +319,7 @@ const DAY_MASTER = {
   },
   임: {
     keyword: 'The Wide Ocean',
-    summary: 'A broad hold and an instinct for current — you sense where things are flowing before others do.',
+    summary: 'A broad outlook and a real instinct for direction — you sense where things are heading before others do.',
     talent: 'You see the big pattern and routes around obstacles — planning, trade, content, and anything that moves.',
     love: 'You seem free but fall deeply for one person. You hate being held down, so someone who grips too hard pushes you away — and someone who gives you space keeps you close.',
     work: 'You thrive where information and people gather — strategy, distribution, content that rides a current.',
@@ -329,13 +329,13 @@ const DAY_MASTER = {
   },
   계: {
     keyword: 'The Morning Dew',
-    summary: 'You seep in quietly and end up soaking everything. Easy to overlook, hard to forget.',
+    summary: 'You build quietly and steadily, and the results stay with people. Easy to overlook, hard to forget.',
     talent: 'Sensitivity and timing are yours — you notice the small change and plant the seed that grows.',
     love: 'You notice the other person\'s mood like weather. That gentleness is your charm, but you also read too much into small silences — ask directly instead of guessing.',
     work: 'You are strong in fine, creative or caring work — writing, research, craft, and behind-the-scenes strategy.',
     money: 'You are careful and you find quiet margins. Your risk is underestimating your own worth — ask for the price that fits your work.',
     body: 'Water types get cold and tired easily, and worry drains you. Fresh air, warm meals and a firm bedtime protect your energy more than any supplement.',
-    shadow: 'You evaporate when you spend yourself on too many small things. Pick one thing a day and finish it.',
+    shadow: 'You run yourself down when you spread across too many small things. Pick one thing a day and finish it.',
   },
 };
 
@@ -1459,35 +1459,51 @@ function withVoice(r) {
 
 /* ───────────────────────── Free chart v5 — a richer free reading ───────────────────────── */
 
-/** A안 화자 'first word at the door' — Day Master one-liner (English) */
+/** A안 화자 'first word at the door' — Day Master one-liner (English)
+ *  'you' 는 앞의 호칭과 붙여 쓰므로 동사구만 둔다. (예: "Alex, you set a direction..." / "You set a direction...") */
 const VOICE_TRAIT_EN = {
-  갑: "you pick a direction and walk it to the end",
-  을: "you bend, recover and keep growing wherever you are planted",
-  병: "you light up the room when you step into it",
-  정: "you go deep into one thing until it is unmistakably yours",
-  무: "your centre does not move when the ground shakes",
-  기: "you grow people and sort the board",
-  경: "you are exact when something needs to be cut",
-  신: "you catch the small difference others miss",
-  임: "you read where the current is going first",
-  계: "you soak in quietly and leave the result behind",
+  갑: "set a direction and see it through to the end",
+  을: "settle in anywhere and keep growing at your own pace",
+  병: "light up the room when you step in front of people",
+  정: "go deep into one field until it becomes unmistakably yours",
+  무: "stay steady and hold your centre when things around you shake",
+  기: "help people grow and keep everything around you in order",
+  경: "make the clean, exact call when something has to be decided",
+  신: "catch the small difference other people miss",
+  임: "sense where things are heading before anyone else",
+  계: "build steadily in the background and let the results speak for themselves",
+};
+
+/** 흐름이 잘 맞는 달(좋은 달)의 기운 종류별 — 그 달에 먼저 해보면 좋은 일 (구체 행동) */
+const VOICE_GOOD_ACTION_EN = {
+  재성: 'money decisions and contract terms',
+  관성: 'interviews, exams and anything where you are evaluated',
+  인성: 'study, certifications and contract reviews',
+  식상: 'creating, presenting and putting your work out there',
+  비겁: 'starting something new and meeting new people',
 };
 
 /** 무료 화면 상단의 문 앞 한마디 (영문) — 같은 화자가 유료 리포트로 이어진다 */
 export function voiceTeaser(saju, today = todayString()) {
   const dm = saju.dayMaster;
   const name = String((saju.input && saju.input.name) || '').trim();
-  const who = name ? `${name}, you're` : `You're`;
-  const trait = VOICE_TRAIT_EN[dm.ko] || 'someone who moves at their own pace';
+  const lead = name ? `${name}, you` : 'You';
+  const trait = VOICE_TRAIT_EN[dm.ko] || 'move at your own pace and stick to what works for you';
   const t = timingPlan(saju, today, 'teaser');
   const good = t.upcomingMonths.find((m) => m.good);
   const caution = t.upcomingMonths.find((m) => m.caution);
-  const year = (good && good.year) || (caution && caution.year) || new Date(today).getFullYear();
-  const timingLine = good && caution
-    ? `In ${year}, push in ${monthName(good.month)} and hold back in ${monthName(caution.month)} — that's the whole game.`
-    : 'The next six months are about knowing which month to push and which to hold.';
+  let timingLine;
+  if (good && caution) {
+    // 'push / hold back' 대신 — 좋은 달에 할 구체 행동과 주의 달에 미룰 일을 그대로 말한다.
+    const goodAct = VOICE_GOOD_ACTION_EN[good.group] || 'starting something new';
+    timingLine = good.year === caution.year
+      ? `In ${good.year}, ${monthName(good.month)} is your best month — use it for ${goodAct} — and ${monthName(caution.month)} is the month to go slow: hold big decisions and big spending for a while.`
+      : `${monthName(good.month)} ${good.year} is your best month — use it for ${goodAct} — and ${monthName(caution.month)} ${caution.year} is the month to go slow: hold big decisions and big spending for a while.`;
+  } else {
+    timingLine = 'The next six months work best if you start new things in your best month and hold big decisions in the slower one.';
+  }
   return {
-    line: `${who} ${trait}. ${timingLine}`,
+    line: `${lead} ${trait}. ${timingLine}`,
     goodMonth: good ? { year: good.year, month: good.month, ganji: good.ganji } : null,
     cautionMonth: caution ? { year: caution.year, month: caution.month, ganji: caution.ganji } : null,
   };
@@ -1495,16 +1511,16 @@ export function voiceTeaser(saju, today = todayString()) {
 
 /** One-line strength per Day Master (free 'Personality' section) */
 const DAY_STRONG = {
-  갑: 'Your strength is forward drive — once you set a direction you keep walking it, and people follow the one who does not waver.',
-  을: 'Your strength is resilience — you bend, recover and keep growing wherever you take root, and you make stiff situations flexible again.',
+  갑: 'Your strength is follow-through — once you set a direction you see it through, and people follow the one who does not waver.',
+  을: 'Your strength is resilience — you adapt, recover and keep growing wherever you are, and you make stiff situations flexible again.',
   병: 'Your strength is warmth and visibility — presenting, selling, teaching and rallying a room come naturally to you.',
   정: 'Your strength is depth and finish — you go quietly into one craft and end up irreplaceable.',
-  무: 'Your strength is a steady centre — when the ground shakes, you are the one people hold on to.',
-  기: 'Your strength is growing people and sorting the board — something always remains wherever you have passed.',
-  경: 'Your strength is clean, fast decisions — you cut at the exact moment others hesitate.',
+  무: 'Your strength is a steady centre — when things get shaky, you are the one people hold on to.',
+  기: 'Your strength is helping people grow and keeping things in order — something always remains wherever you have passed.',
+  경: 'Your strength is clean, fast decisions — you decide at the exact moment others hesitate.',
   신: 'Your strength is a fine eye and high craft — you notice the small difference that lifts the whole result.',
-  임: 'Your strength is reading the current — you sense where the water should run long before anyone else.',
-  계: 'Your strength is soaking in quietly and leaving the result behind — easy to miss, hard to forget.',
+  임: 'Your strength is reading where things are heading — you sense the right direction long before anyone else.',
+  계: 'Your strength is building quietly and steadily — easy to miss at first, hard to forget later.',
 };
 
 /** Practical tips for the element to add — colour, place, habit, people */

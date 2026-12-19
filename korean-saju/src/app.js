@@ -1477,7 +1477,7 @@ function rxView() {
     <div class="report-hero rx-hero stagger">
       <span class="kicker">${RX_PRODUCT.emoji} ${esc(RX_PRODUCT.title)} · ${singlePrice()}</span>
       <h1>Your situation, in one line</h1>
-      <p class="one">Your Korean saju reader checks your 6-month month table and daily pillars, then writes <b>when to push and when to wait</b>. One follow-up and a .ics calendar included.</p>
+      <p class="one">Your Korean saju reader checks your 6-month month table and daily pillars, then writes <b>which month to use and which to hold back in</b>. One follow-up and a .ics calendar included.</p>
     </div>
 
     <div class="card rx-input-card stagger">
@@ -1501,7 +1501,7 @@ function rxView() {
         <span class="hint">unlock once</span>
       </div>
       <ul class="rx-include-list">
-        <li><b>Prescription note</b> — core diagnosis → caution month · push month → one thing to do today</li>
+        <li><b>Prescription note</b> — core diagnosis → best month · caution month → one thing to do today</li>
         <li><b>One follow-up</b> — “Why did it come out this way?” / “Then when is the best time?” / your own line</li>
         <li><b>6-month timing radar</b> — 4 key days: 2 opportunity, 2 caution</li>
         <li><b>Send to my calendar (.ics)</b> — add straight to Google or Apple Calendar</li>
@@ -1548,7 +1548,7 @@ function rxRadarHtml(timeline) {
   return `<div class="card rx-radar" style="margin-top:16px">
     <div class="card-head">
       <h2>6-Month Timing Radar</h2>
-      <span class="hint">push · caution</span>
+      <span class="hint">best · caution</span>
     </div>
     <div class="rx-months" role="list" aria-label="Month-by-month score for the next 6 months">
       ${months
@@ -1557,7 +1557,7 @@ function rxRadarHtml(timeline) {
         <span class="rx-bar-wrap"><span class="rx-bar" style="height:${pctOf(m.score)}%"></span></span>
         <b>${esc(monthShort(m.month))}</b>
         <small>${esc(m.ganjiEn ? String(m.ganjiEn).split(' ')[0] : '')}</small>
-        <em>${m.good ? 'push' : m.caution ? 'rest' : ''}</em>
+        <em>${m.good ? 'best' : m.caution ? 'caution' : ''}</em>
       </div>`,
         )
         .join('')}
