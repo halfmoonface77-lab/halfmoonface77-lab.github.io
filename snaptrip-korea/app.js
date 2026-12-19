@@ -904,15 +904,15 @@
       // null in the seed DB means "not listed in the source book" — show only what is known.
       var metaParts = [];
       if (isNumber(spot.admission_krw)) {
-        metaParts.push('<span>🎫 ' + (spot.admission_krw > 0 ? E.formatWon(spot.admission_krw) : 'Free') + '</span>');
+        metaParts.push('<span class="meta-item meta-admission">🎫 ' + (spot.admission_krw > 0 ? E.formatWon(spot.admission_krw) : 'Free') + '</span>');
       }
       if (isNumber(spot.avg_food_krw) && spot.avg_food_krw > 0) {
-        metaParts.push('<span>🍜 meal ~' + E.formatWon(spot.avg_food_krw) + '</span>');
+        metaParts.push('<span class="meta-item meta-meal">🍜 meal ~' + E.formatWon(spot.avg_food_krw) + '</span>');
       }
       if (isNumber(spot.duration_min)) {
-        metaParts.push('<span>⏱ ' + spot.duration_min + ' min</span>');
+        metaParts.push('<span class="meta-item meta-duration">⏱ ' + spot.duration_min + ' min</span>');
       } else {
-        metaParts.push('<span>⏱ ~60 min (est.)</span>');
+        metaParts.push('<span class="meta-item meta-duration">⏱ ~60 min (est.)</span>');
       }
       meta = '<p class="place-meta">' + metaParts.join('') + '</p>';
     }
@@ -1018,7 +1018,7 @@
       '<div class="tl-time">' + timeLabel + '</div>' +
       '<div class="tl-dot" aria-hidden="true"></div>' +
       '<div class="tl-card">' +
-        '<div class="tl-head"><strong>' + icon + ' ' + esc(leg.label) + '</strong><span class="cost">' + fare + '</span></div>' +
+        '<div class="tl-head"><strong>' + icon + ' ' + esc(leg.label) + '</strong><span class="cost tl-fare">' + fare + '</span></div>' +
         '<p class="tl-meta">' +
           '<span>' + esc(leg.detail) + '</span>' +
           distance +
@@ -1045,7 +1045,7 @@
           '<span class="tl-pill">' + stop.duration_min + ' min</span>' +
         '</div>' +
         '<p class="tl-meta">' +
-          '<span>🎫 ' + admission + hours + '</span>' +
+          '<span class="tl-cost-line">🎫 <strong class="tl-admission">' + admission + '</strong>' + hours + '</span>' +
           station +
           (stop.best_time_en ? '<span>⭐ Best: ' + esc(stop.best_time_en) + '</span>' : '') +
         '</p>' +

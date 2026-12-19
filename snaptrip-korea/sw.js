@@ -2,7 +2,7 @@
  * Caches the app shell + curated spot database so the PWA opens offline.
  * Never caches /api calls or cross-origin requests (photos never linger in caches).
  */
-const CACHE_NAME = 'snaptrip-korea-shell-v3'; // v3: 222-spot seed DB (2026-12-19 kculture-insider enrichment)
+const CACHE_NAME = 'snaptrip-korea-shell-v4'; // v4: high-contrast large-type UI + upload-first layout (2026-12-19)
 
 const SHELL_ASSETS = [
   './',

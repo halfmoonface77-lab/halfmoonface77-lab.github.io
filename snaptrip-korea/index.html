@@ -68,36 +68,15 @@
     <section id="screen-upload" class="screen">
       <div class="hero">
         <p class="eyebrow">Korea travel planner</p>
-        <h1>Snap a photo. Get the spot, the cost, and <span class="hl">the plan</span>.</h1>
-        <p class="hero-sub">Upload any photo from your Korea trip — or one you want to recreate — and we’ll identify the place, estimate admission and meal costs, and build a smart one-day route around it. Free to try, no app download.</p>
-        <ul class="hero-steps" aria-label="How it works">
-          <li><span aria-hidden="true">📸</span> Upload a photo</li>
-          <li><span aria-hidden="true">🗺️</span> Instant spot &amp; cost</li>
-          <li><span aria-hidden="true">💰</span> Smart day plan</li>
-        </ul>
-        <p class="hero-micro">Works in your browser · Free to try · Prices in KRW with a USD estimate</p>
+        <h1>Snap a photo. Get the spot, cost &amp; <span class="hl">plan</span>.</h1>
+        <p class="hero-sub">One photo → the place, the costs and a ready-made day route. Free to try.</p>
       </div>
 
-      <div class="sample-block">
-        <button id="btn-sample" class="btn btn-primary btn-xl" type="button">
-          <span aria-hidden="true">✨</span> Try Sample Korea Photos
-        </button>
-        <p class="sample-caption">No photo handy? Try a sample photo set from Seoul or Busan — the full flow works instantly.</p>
-        <div class="sample-row" role="group" aria-label="Sample photo sets">
-          <button class="chip sample-chip" type="button" data-sample="seoul-classics">🏯 Seoul Classics</button>
-          <button class="chip sample-chip" type="button" data-sample="royal-night">🌃 Palace &amp; Night View</button>
-          <button class="chip sample-chip" type="button" data-sample="gangnam-skyline">🌆 Gangnam Skyline</button>
-          <button class="chip sample-chip" type="button" data-sample="busan-day">🌊 Busan in a Day</button>
-          <button class="chip sample-chip" type="button" data-sample="one-wonder">📸 One Photo Wonder</button>
-        </div>
-      </div>
-
-      <div class="divider"><span>or use your own photos</span></div>
-
-      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Add photos: drag and drop, or press Enter to choose files">
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload your Korea photos: drag and drop, or press Enter to choose files">
         <div class="dropzone-icon" aria-hidden="true">📷</div>
-        <p class="dropzone-title">Drop your Korea photos here <span class="dropzone-or">or browse files</span></p>
-        <p class="dropzone-sub">JPG, PNG or WebP · up to 5 photos · Resized to 768px on your device · EXIF GPS read locally · Photos never stored</p>
+        <p class="dropzone-title">Upload Your Korea Photos</p>
+        <p class="dropzone-cta">Tap to choose photos</p>
+        <p class="dropzone-sub">JPG, PNG or WebP · up to 5 photos · Resized on your device · Never stored</p>
         <input id="file-input" type="file" accept="image/*" multiple class="visually-hidden-input" tabindex="-1" aria-hidden="true">
       </div>
 
@@ -108,6 +87,20 @@
       </button>
 
       <p class="privacy-note">🔒 Your photos stay on this device in demo mode. With live AI turned on, resized copies go to your analysis API and are never stored.</p>
+
+      <div class="sample-block">
+        <button id="btn-sample" class="btn btn-secondary btn-xl" type="button">
+          <span aria-hidden="true">✨</span> Try Sample Korea Photos
+        </button>
+        <p class="sample-caption">No photo handy? One tap — full trip plan in seconds.</p>
+        <div class="sample-row" role="group" aria-label="Sample photo sets">
+          <button class="chip sample-chip" type="button" data-sample="seoul-classics">🏯 Seoul Classics</button>
+          <button class="chip sample-chip" type="button" data-sample="royal-night">🌃 Palace &amp; Night View</button>
+          <button class="chip sample-chip" type="button" data-sample="gangnam-skyline">🌆 Gangnam Skyline</button>
+          <button class="chip sample-chip" type="button" data-sample="busan-day">🌊 Busan in a Day</button>
+          <button class="chip sample-chip" type="button" data-sample="one-wonder">📸 One Photo Wonder</button>
+        </div>
+      </div>
 
       <section class="feature-strip" aria-label="What you get">
         <div class="feature"><span aria-hidden="true">🧭</span><h3>Place recognition</h3><p>Confidence score per photo, with a one-tap swap if we guess wrong.</p></div>
