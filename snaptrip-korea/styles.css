@@ -2010,8 +2010,8 @@ body.modal-open {
 .pass-cards {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-top: 8px; /* room for the Most Popular badge */
+  gap: 15px;
+  padding-top: 10px; /* room for the Most Popular badge */
 }
 
 .pass-card {

@@ -534,8 +534,11 @@
     document.body.classList.add('modal-open');
     state.modalOpen = true;
     var sheet = $('#pass-sheet');
-    if (sheet && sheet.focus) {
-      try { sheet.focus(); } catch (err) { /* ignore */ }
+    if (sheet) {
+      sheet.scrollTop = 0;
+      if (sheet.focus) {
+        try { sheet.focus(); } catch (err) { /* ignore */ }
+      }
     }
   }
 
