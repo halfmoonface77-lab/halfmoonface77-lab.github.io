@@ -20,14 +20,16 @@
   var TRIAL_PHOTOS = 3;
   var TRIAL_KEY = 'kpt_trial_v1'; // localStorage → { used: n }
   var PASS_KEY = 'kpt_pass_v1'; // localStorage → { tier: 'beta' | pass id, activatedAt }
+  var LANG_KEY = 'kpt_lang_v1'; // localStorage → 'en' | 'ko' (EN stays the default for first visits)
   var BETA_TIER = 'beta';
   var BETA_PASS_NAME = 'Beta Preview Pass';
+  var BETA_PASS_NAME_KO = '베타 미리보기 패스';
   var PASSES = [
-    { id: 'pass-3day', days: 3, name: '3-Day Pass', price: '$2.99', photos: 'Up to 15 photos', itinerary: 'Up to 3-day itinerary', usd: 2.99, usdCents: 299, krw: 4500, krwLabel: '₩4,500', photoLimit: 15 },
-    { id: 'pass-5day', days: 5, name: '5-Day Pass', price: '$4.99', photos: 'Up to 30 photos', itinerary: 'Up to 5-day itinerary', usd: 4.99, usdCents: 499, krw: 7500, krwLabel: '₩7,500', photoLimit: 30 },
-    { id: 'pass-7day', days: 7, name: '7-Day Pass', price: '$6.99', photos: 'Up to 50 photos', itinerary: 'Up to 7-day itinerary', popular: true, usd: 6.99, usdCents: 699, krw: 9900, krwLabel: '₩9,900', photoLimit: 50 },
-    { id: 'pass-15day', days: 15, name: '15-Day Pass', price: '$9.99', photos: 'Up to 100 photos', itinerary: 'Up to 15-day itinerary', usd: 9.99, usdCents: 999, krw: 14900, krwLabel: '₩14,900', photoLimit: 100 },
-    { id: 'pass-30day', days: 30, name: '30-Day Pass', price: '$14.99', photos: 'Unlimited photos', itinerary: 'Up to 30-day itinerary', usd: 14.99, usdCents: 1499, krw: 21900, krwLabel: '₩21,900', photoLimit: null }
+    { id: 'pass-3day', days: 3, name: '3-Day Pass', price: '$2.99', photos: 'Up to 15 photos', itinerary: 'Up to 3-day itinerary', usd: 2.99, usdCents: 299, krw: 4500, krwLabel: '₩4,500', photoLimit: 15, name_ko: '3일 패스', photos_ko: '사진 15장까지', itinerary_ko: '최대 3일 일정' },
+    { id: 'pass-5day', days: 5, name: '5-Day Pass', price: '$4.99', photos: 'Up to 30 photos', itinerary: 'Up to 5-day itinerary', usd: 4.99, usdCents: 499, krw: 7500, krwLabel: '₩7,500', photoLimit: 30, name_ko: '5일 패스', photos_ko: '사진 30장까지', itinerary_ko: '최대 5일 일정' },
+    { id: 'pass-7day', days: 7, name: '7-Day Pass', price: '$6.99', photos: 'Up to 50 photos', itinerary: 'Up to 7-day itinerary', popular: true, usd: 6.99, usdCents: 699, krw: 9900, krwLabel: '₩9,900', photoLimit: 50, name_ko: '7일 패스', photos_ko: '사진 50장까지', itinerary_ko: '최대 7일 일정' },
+    { id: 'pass-15day', days: 15, name: '15-Day Pass', price: '$9.99', photos: 'Up to 100 photos', itinerary: 'Up to 15-day itinerary', usd: 9.99, usdCents: 999, krw: 14900, krwLabel: '₩14,900', photoLimit: 100, name_ko: '15일 패스', photos_ko: '사진 100장까지', itinerary_ko: '최대 15일 일정' },
+    { id: 'pass-30day', days: 30, name: '30-Day Pass', price: '$14.99', photos: 'Unlimited photos', itinerary: 'Up to 30-day itinerary', usd: 14.99, usdCents: 1499, krw: 21900, krwLabel: '₩21,900', photoLimit: null, name_ko: '30일 패스', photos_ko: '사진 무제한', itinerary_ko: '최대 30일 일정' }
   ];
   var MULTI_DAY_OPTIONS = [3, 5, 7, 15, 30];
 
@@ -47,43 +49,63 @@
   };
 
   var SAMPLES = {
-    'seoul-classics': { label: 'Seoul Classics', ids: ['gyeongbokgung', 'bukchon-hanok-village', 'insadong', 'gwangjang-market'] },
-    'royal-night': { label: 'Palace & Night View', ids: ['changdeokgung', 'namsan-seoul-tower', 'myeongdong'] },
-    'gangnam-skyline': { label: 'Gangnam Skyline', ids: ['starfield-library', 'lotte-world-tower', 'banpo-hangang-park'] },
-    'busan-day': { label: 'Busan in a Day', ids: ['gamcheon-culture-village', 'jagalchi-market', 'haeundae-beach', 'gwangalli-beach'] },
-    'one-wonder': { label: 'One Photo Wonder', ids: ['gyeongbokgung'] }
+    'seoul-classics': { label: 'Seoul Classics', label_ko: '서울 클래식 명소', ids: ['gyeongbokgung', 'bukchon-hanok-village', 'insadong', 'gwangjang-market'] },
+    'royal-night': { label: 'Palace & Night View', label_ko: '궁궐 & 야경', ids: ['changdeokgung', 'namsan-seoul-tower', 'myeongdong'] },
+    'gangnam-skyline': { label: 'Gangnam Skyline', label_ko: '강남 스카이라인', ids: ['starfield-library', 'lotte-world-tower', 'banpo-hangang-park'] },
+    'busan-day': { label: 'Busan in a Day', label_ko: '부산 하루 코스', ids: ['gamcheon-culture-village', 'jagalchi-market', 'haeundae-beach', 'gwangalli-beach'] },
+    'one-wonder': { label: 'One Photo Wonder', label_ko: '사진 한 장', ids: ['gyeongbokgung'] }
   };
 
   var CATEGORY = {
-    royal_palace: { icon: '🏯', label: 'Palace' },
-    hanok_village: { icon: '🏘️', label: 'Hanok village' },
-    traditional_street: { icon: '🏮', label: 'Traditional street' },
-    market: { icon: '🥟', label: 'Market' },
-    food_market: { icon: '🐟', label: 'Seafood market' },
-    shopping_street: { icon: '🛍️', label: 'Shopping street' },
-    observation_deck: { icon: '🌆', label: 'Observation deck' },
-    neighborhood: { icon: '🎶', label: 'Neighborhood' },
-    cafe_district: { icon: '☕', label: 'Café district' },
-    park: { icon: '🌉', label: 'Riverside park' },
-    museum: { icon: '🏛️', label: 'Museum' },
-    library: { icon: '📚', label: 'Library' },
-    beach: { icon: '🏖️', label: 'Beach' },
-    village: { icon: '🎨', label: 'Art village' },
-    landmark: { icon: '📸', label: 'Landmark' },
-    food: { icon: '🍜', label: 'Food' },
-    cafe: { icon: '☕', label: 'Café' },
-    nature: { icon: '🌲', label: 'Nature' },
-    shopping: { icon: '🛍️', label: 'Shopping' },
-    temple: { icon: '⛩️', label: 'Temple' },
-    theme_park: { icon: '🎢', label: 'Theme park' },
-    aquarium: { icon: '🐠', label: 'Aquarium' }
+    royal_palace: { icon: '🏯', label: 'Palace', label_ko: '궁궐' },
+    hanok_village: { icon: '🏘️', label: 'Hanok village', label_ko: '한옥마을' },
+    traditional_street: { icon: '🏮', label: 'Traditional street', label_ko: '전통 거리' },
+    market: { icon: '🥟', label: 'Market', label_ko: '시장' },
+    food_market: { icon: '🐟', label: 'Seafood market', label_ko: '수산시장' },
+    shopping_street: { icon: '🛍️', label: 'Shopping street', label_ko: '쇼핑 거리' },
+    observation_deck: { icon: '🌆', label: 'Observation deck', label_ko: '전망대' },
+    neighborhood: { icon: '🎶', label: 'Neighborhood', label_ko: '번화가' },
+    cafe_district: { icon: '☕', label: 'Café district', label_ko: '카페 거리' },
+    park: { icon: '🌉', label: 'Riverside park', label_ko: '강변 공원' },
+    museum: { icon: '🏛️', label: 'Museum', label_ko: '박물관' },
+    library: { icon: '📚', label: 'Library', label_ko: '도서관' },
+    beach: { icon: '🏖️', label: 'Beach', label_ko: '해변' },
+    village: { icon: '🎨', label: 'Art village', label_ko: '예술 마을' },
+    landmark: { icon: '📸', label: 'Landmark', label_ko: '랜드마크' },
+    food: { icon: '🍜', label: 'Food', label_ko: '음식' },
+    cafe: { icon: '☕', label: 'Café', label_ko: '카페' },
+    nature: { icon: '🌲', label: 'Nature', label_ko: '자연' },
+    shopping: { icon: '🛍️', label: 'Shopping', label_ko: '쇼핑' },
+    temple: { icon: '⛩️', label: 'Temple', label_ko: '사찰' },
+    theme_park: { icon: '🎢', label: 'Theme park', label_ko: '테마파크' },
+    aquarium: { icon: '🐠', label: 'Aquarium', label_ko: '아쿠아리움' }
   };
-  var CATEGORY_DEFAULT = { icon: '📍', label: 'Place' };
+  var CATEGORY_DEFAULT = { icon: '📍', label: 'Place', label_ko: '장소' };
 
   var CONFIDENCE = {
-    high: { label: 'High confidence', cls: 'high' },
-    medium: { label: 'Likely match', cls: 'medium' },
-    low: { label: 'Low confidence — please check', cls: 'low' }
+    high: { label: 'High confidence', label_ko: '신뢰도 높음', cls: 'high' },
+    medium: { label: 'Likely match', label_ko: '유력한 후보', cls: 'medium' },
+    low: { label: 'Low confidence — please check', label_ko: '신뢰도 낮음 — 확인 필요', cls: 'low' }
+  };
+
+  /* Korean names for the 154 seed cities (used in day headers, KTX legs and the city optgroups). */
+  var CITY_KO = {
+    Andong: '안동', Ansan: '안산', Anseong: '안성', Anyang: '안양', Asan: '아산', Boeun: '보은', Bonghwa: '봉화', Boryeong: '보령', Boseong: '보성', Buan: '부안',
+    Busan: '부산', Buyeo: '부여', Changnyeong: '창녕', Changwon: '창원', Cheonan: '천안', Cheongdo: '청도', Cheongju: '청주', Cheongsong: '청송', Cheongyang: '청양', Cheorwon: '철원',
+    Chilgok: '칠곡', Chuncheon: '춘천', Chungju: '충주', Daegu: '대구', Daejeon: '대전', Damyang: '담양', Dangjin: '당진', Danyang: '단양', Dongducheon: '동두천', Donghae: '동해',
+    Eumseong: '음성', Gangjin: '강진', Gangneung: '강릉', Gapyeong: '가평', Geochang: '거창', Geoje: '거제', Geumsan: '금산', Gijang: '기장', Gimcheon: '김천', Gimhae: '김해',
+    Gimje: '김제', Gimpo: '김포', Gochang: '고창', Goesan: '괴산', Goheung: '고흥', Gongju: '공주', Goryeong: '고령', Goseong: '고성', Goyang: '고양', Gumi: '구미',
+    Gunpo: '군포', Gunsan: '군산', Gurye: '구례', Gwacheon: '과천', Gwangju: '광주', Gwangmyeong: '광명', Gwangyang: '광양', Gyeongju: '경주', Gyeryong: '계룡', Haenam: '해남',
+    Haman: '함안', Hampyeong: '함평', Hamyang: '함양', Hanam: '하남', Hapcheon: '합천', Hoengseong: '횡성', Hongcheon: '홍천', Hongseong: '홍성', Hwacheon: '화천', Hwaseong: '화성',
+    Hwasun: '화순', Icheon: '이천', Iksan: '익산', Imsil: '임실', Incheon: '인천', Inje: '인제', Jangheung: '장흥', Jangseong: '장성', Jangsu: '장수', Jecheon: '제천',
+    Jeju: '제주', Jeongeup: '정읍', Jeongseon: '정선', Jeonju: '전주', Jinan: '진안', Jincheon: '진천', Jindo: '진도', Jinju: '진주', Miryang: '밀양', Mokpo: '목포',
+    Muan: '무안', Muju: '무주', Mungyeong: '문경', Naju: '나주', Namhae: '남해', Namwon: '남원', Namyangju: '남양주', Nationwide: '전국', Nonsan: '논산', Osan: '오산',
+    Paju: '파주', Pocheon: '포천', Pohang: '포항', Pyeongchang: '평창', Pyeongtaek: '평택', Samcheok: '삼척', Sancheong: '산청', Sangju: '상주', Sejong: '세종', Seocheon: '서천',
+    Seogwipo: '서귀포', Seongju: '성주', Seongnam: '성남', Seosan: '서산', Seoul: '서울', Siheung: '시흥', Sinan: '신안', Sokcho: '속초', Sunchang: '순창', Suncheon: '순천',
+    Suwon: '수원', Taean: '태안', Taebaek: '태백', Tongyeong: '통영', Uijeongbu: '의정부', Uiryeong: '의령', Uiseong: '의성', Uiwang: '의왕', Uljin: '울진', Ulleung: '울릉',
+    Ulleungdo: '울릉도', Ulsan: '울산', Wando: '완도', Wanju: '완주', Wonju: '원주', Yanggu: '양구', Yangju: '양주', Yangpyeong: '양평', Yangsan: '양산', Yangyang: '양양',
+    Yecheon: '예천', Yeoju: '여주', Yeoncheon: '연천', Yeongam: '영암', Yeongcheon: '영천', Yeongdeok: '영덕', Yeongdong: '영동', Yeonggwang: '영광', Yeongju: '영주', Yeongwol: '영월',
+    Yeongyang: '영양', Yeosu: '여수', Yesan: '예산', Yongin: '용인'
   };
 
   var state = {
@@ -113,7 +135,11 @@
     modalCtx: null,
     modalOpen: false,
     pendingAnalysis: false,
-    lastFocus: null
+    lastFocus: null,
+    lang: 'en',
+    apiStatusInfo: null,
+    processingKeys: null,
+    processingIdx: 0
   };
 
   /* ------------------------------------------------------------------ */
@@ -187,8 +213,9 @@
     });
   }
 
-  /** "Name · 한글명" when the DB has a Korean name, otherwise just the English name. */
+  /** "Name · 한글명" when the DB has a Korean name — Korean name first in KO mode. */
   function spotLabel(spot) {
+    if (isKo() && spot.name_ko) return spot.name_ko + (spot.name_en ? ' · ' + spot.name_en : '');
     return spot.name_en + (spot.name_ko ? ' · ' + spot.name_ko : '');
   }
 
@@ -223,6 +250,561 @@
         }
       );
     });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* English / 한국어 copy + language switch                             */
+  /* ------------------------------------------------------------------ */
+
+  /* Every user-facing string lives here. `en` MUST keep the exact wording the
+   * app shipped with (EN is the default for foreign travelers); `ko` is the
+   * natural Korean version shown when the header toggle or ?lang=ko is used. */
+  var DICT = {
+    /* document + static shell */
+    docTitle: { en: 'SnapTrip Korea — Snap a photo. Get the spot, the cost, and the plan.', ko: 'SnapTrip Korea — 사진 한 장으로 장소·비용·일정까지.' },
+    metaDesc: { en: 'Upload any photo from your Korea trip — or one you want to recreate — and we’ll identify the place, estimate admission and meal costs, and build a smart route around it. Try 3 photos free, then unlock full multi-day Travel Passes. No app download.', ko: '한국 여행 사진을 올리면 AI가 장소를 인식하고 입장료·식비를 계산해 스마트한 동선을 만들어 줍니다. 사진 3장 무료 체험, 이후 여러 날 여행 패스를 잠금 해제하세요. 앱 설치 없음.' },
+    skipToContent: { en: 'Skip to content', ko: '본문으로 건너뛰기' },
+    brandTag: { en: 'Your photo is the itinerary.', ko: '사진이 곧 여행 일정.' },
+    langToggleAria: { en: 'Language', ko: '언어' },
+    settingsAria: { en: 'Settings', ko: '설정' },
+    settingsTitle: { en: 'Settings', ko: '설정' },
+    closeSettingsAria: { en: 'Close settings', ko: '설정 닫기' },
+    apiStatusChecking: { en: 'Checking connection…', ko: '연결 확인 중…' },
+    apiStatusDemo: { en: 'Demo mode — built-in Korea spot database (no live AI connected).', ko: '데모 모드 — 내장 한국 관광지 DB (실시간 AI 미연결).' },
+    apiStatusLive: { en: 'Live AI connected — {n} curated places ready.', ko: '실시간 AI 연결됨 — 검증된 {n}곳 준비 완료.' },
+    apiStatusNoKey: { en: 'API reachable, but no AI key is set — demo mode is active.', ko: 'API는 응답하지만 AI 키가 없어요 — 데모 모드로 작동 중.' },
+    liveAiEndpointLabel: { en: 'Live AI endpoint <span class="optional">(optional)</span>', ko: '실시간 AI 엔드포인트 <span class="optional">(선택)</span>' },
+    liveAiHint: { en: 'Live AI is on by default. Leave empty and Save to use the built-in live endpoint, or paste your own Cloudflare Worker address to override it. Reset to demo turns live AI off completely — nothing is uploaded. You can also paste the full Worker address including /api.', ko: '실시간 AI는 기본으로 켜져 있어요. 비워 두고 저장하면 기본 제공 엔드포인트를 쓰고, 직접 만든 Cloudflare Worker 주소를 붙여넣으면 그 주소로 바뀝니다. 데모로 초기화하면 실시간 AI가 완전히 꺼져 아무것도 전송되지 않아요. /api가 포함된 전체 Worker 주소를 붙여넣어도 됩니다.' },
+    save: { en: 'Save', ko: '저장' },
+    resetToDemo: { en: 'Reset to demo', ko: '데모로 초기화' },
+    settingsPrivacy: { en: '🔒 Photos are resized on your device to 768px before anything is sent. In live mode they are analyzed in memory and never stored. Demo mode sends nothing at all.', ko: '🔒 사진은 전송 전에 기기에서 768px로 줄여요. 실시간 모드에서는 메모리에서 분석만 하고 저장하지 않아요. 데모 모드에서는 아무것도 전송하지 않아요.' },
+    trialPassLabel: { en: 'Trial & Travel Pass', ko: '무료 체험 & 여행 패스' },
+    resetTrialBtn: { en: 'Reset trial & beta pass (beta testers)', ko: '체험 횟수 & 베타 패스 초기화 (베타 테스터용)' },
+
+    /* upload screen */
+    heroEyebrow: { en: 'Korea travel planner', ko: '한국 여행 플래너' },
+    heroTitle: { en: 'Snap a photo. Get the spot, cost &amp; <span class="hl">plan</span>.', ko: '사진 한 장으로 장소·비용·<span class="hl">일정</span>까지.' },
+    heroSub: { en: 'One photo → the place, the costs and a ready-made day route. Try 3 photos free · Unlock full multi-day passes.', ko: '사진 한 장 → 장소, 비용, 바로 쓰는 하루 동선. 무료 체험 3장 · 여러 날 패스 잠금 해제.' },
+    viewPasses: { en: '🎫 View Passes', ko: '🎫 패스 보기' },
+    dropzoneAria: { en: 'Upload your Korea photos: drag and drop, or press Enter to choose files', ko: '한국 여행 사진 올리기: 끌어다 놓거나 Enter를 눌러 파일 선택' },
+    dropzoneTitle: { en: 'Upload Your Korea Photos', ko: '한국 여행 사진 올리기' },
+    dropzoneCta: { en: 'Tap to choose photos', ko: '눌러서 사진 선택' },
+    dropzoneSub: { en: 'JPG, PNG or WebP · up to 5 at a time · Resized on your device · Never stored', ko: 'JPG, PNG, WebP · 한 번에 최대 5장 · 기기에서 자동 축소 · 저장 안 함' },
+    analyzeBtn: { en: '<span aria-hidden="true">🔍</span> Analyze my photos', ko: '<span aria-hidden="true">🔍</span> 내 사진 분석하기' },
+    uploadPrivacy: { en: '🔒 Your photos stay on this device in demo mode. With live AI turned on, resized copies go to your analysis API and are never stored.', ko: '🔒 데모 모드에서는 사진이 이 기기에만 머물러요. 실시간 AI가 켜져 있으면 축소한 사본만 분석 API로 보내고 저장하지 않아요.' },
+    sampleBtn: { en: '<span aria-hidden="true">✨</span> Try Sample Korea Photos', ko: '<span aria-hidden="true">✨</span> 샘플 한국 사진 체험' },
+    sampleCaption: { en: 'No photo handy? One tap for a free sample plan in seconds — it doesn’t use your trial photos.', ko: '사진이 없나요? 한 번 누르면 무료 샘플 일정이 몇 초 만에 나와요 — 무료 체험 횟수는 차감되지 않아요.' },
+    sampleRowAria: { en: 'Sample photo sets', ko: '샘플 사진 세트' },
+    sampleSeoulClassics: { en: '🏯 Seoul Classics', ko: '🏯 서울 클래식 명소' },
+    sampleRoyalNight: { en: '🌃 Palace & Night View', ko: '🌃 궁궐 & 야경' },
+    sampleGangnamSkyline: { en: '🌆 Gangnam Skyline', ko: '🌆 강남 스카이라인' },
+    sampleBusanDay: { en: '🌊 Busan in a Day', ko: '🌊 부산 하루 코스' },
+    sampleOneWonder: { en: '📸 One Photo Wonder', ko: '📸 사진 한 장' },
+    featuresAria: { en: 'What you get', ko: '제공 기능' },
+    featurePlaceTitle: { en: 'Place recognition', ko: '장소 인식' },
+    featurePlaceDesc: { en: 'Confidence score per photo, with a one-tap swap if we guess wrong.', ko: '사진마다 신뢰도 점수, 틀리면 한 번에 장소 변경.' },
+    featureRouteTitle: { en: 'Route & transport', ko: '동선 & 교통' },
+    featureRouteDesc: { en: 'Subway station + exit, ride time, and the taxi fare for every leg.', ko: '지하철역·출구, 이동 시간, 구간별 택시 요금까지.' },
+    featureBudgetTitle: { en: 'Budget in KRW & USD', ko: '원화·달러 예산' },
+    featureBudgetDesc: { en: 'Admission, meals, snacks and transit — a per-person estimate range.', ko: '입장료, 식비, 간식, 교통비 — 1인 예상 범위.' },
+
+    /* processing */
+    processingTitle: { en: 'Analyzing your photo…', ko: '사진을 분석하는 중…' },
+    processingSub: { en: 'This usually takes 5–10 seconds. Keep this tab open — we’ll show your result here.', ko: '보통 5~10초 걸려요. 이 탭을 열어 두세요 — 결과가 여기에 나와요.' },
+    stepReading: { en: 'Reading photo info & EXIF GPS…', ko: '사진 정보 & EXIF GPS 읽는 중…' },
+    stepReadingSample: { en: 'Reading photo metadata (sample set)…', ko: '사진 메타데이터 읽는 중 (샘플 세트)…' },
+    stepIdentifying: { en: 'Identifying spot…', ko: '장소 파악 중…' },
+    stepEstimating: { en: 'Estimating costs…', ko: '비용 추정 중…' },
+    stepBuilding: { en: 'Building route…', ko: '동선 짜는 중…' },
+
+    /* results screen */
+    resultsEyebrow: { en: 'Your photo is…', ko: '이 사진은…' },
+    resultsTitle: { en: 'Your photo trip plan', ko: '사진 여행 일정' },
+    startOver: { en: '↺ Start over', ko: '↺ 처음으로' },
+    planLengthAria: { en: 'Plan length', ko: '일정 길이' },
+    modeHalfDay: { en: '🌤️ Half-day <small>~4.5 h</small>', ko: '🌤️ 반나절 <small>약 4.5시간</small>' },
+    modeFullDay: { en: '☀️ 1-Day <small>~9 h</small>', ko: '☀️ 1일 <small>약 9시간</small>' },
+    multiDayAria: { en: 'Multi-day itinerary length (Travel Pass)', ko: '여러 날 일정 길이 (여행 패스)' },
+    recognizedPlaces: { en: 'Recognized places', ko: '인식된 장소' },
+    addPlaceLabel: { en: '＋ Add another place to the route', ko: '＋ 다른 장소 추가하기' },
+    addPlaceSearchPlaceholder: { en: '🔍 Search places by name, city or category…', ko: '🔍 장소 이름·도시·카테고리로 검색…' },
+    addPlaceSearchAria: { en: 'Search places to add', ko: '추가할 장소 검색' },
+    addPlaceAria: { en: 'Add a place to the route', ko: '일정에 장소 추가' },
+    recommendedRoute: { en: 'Recommended route', ko: '추천 동선' },
+    estimatedBudget: { en: 'Estimated budget', ko: '예상 예산' },
+    perPersonHint: { en: 'per person · estimate range', ko: '1인 기준 · 예상 범위' },
+    thItem: { en: 'Item', ko: '항목' },
+    shareBtn: { en: '<span aria-hidden="true">🔗</span> Copy Share Link', ko: '<span aria-hidden="true">🔗</span> 공유 링크 복사' },
+    copyNotesBtn: { en: '<span aria-hidden="true">📋</span> Copy for Notes', ko: '<span aria-hidden="true">📋</span> 메모용 복사' },
+    shareHint: { en: 'Your link opens this exact route — no sign-in needed. Press <em>Copy Share Link</em> and paste it anywhere.', ko: '링크를 열면 이 동선 그대로 열려요 — 로그인 필요 없음. <em>공유 링크 복사</em>를 누르고 아무 곳에나 붙여넣으세요.' },
+
+    /* CTA + footer */
+    ctaAria: { en: 'Korea cheat sheets', ko: '한국 여행 치트시트' },
+    ctaKicker: { en: 'Plan like a local', ko: '현지인처럼 계획하기' },
+    ctaTitle: { en: 'Keep planning with our Korea cheat sheets', ko: '한국 여행 치트시트로 계획을 이어가세요' },
+    ctaBody: { en: 'Two field-tested Kindle guides from K-Culture Insider — built for phones, taxis and market stalls. <strong>Korea Travel Cheat Sheet 2026–2027</strong>: 36 chapters of real transit math, local markets, regional food and hidden day trips. <strong>Korea Food &amp; Nightlife Cheat Sheet 2026–2027</strong>: 30 chapters, 40 point-and-order cards, solo dining rules, allergy decoders and won prices.', ko: 'K-Culture Insider가 현장에서 검증한 Kindle 가이드 두 권 — 휴대폰, 택시, 시장 노점에서 바로 쓰도록 만들었어요. <strong>Korea Travel Cheat Sheet 2026–2027</strong>: 실제 교통 요금 계산, 로컬 시장, 지역 음식, 숨은 당일치기 36개 챕터. <strong>Korea Food &amp; Nightlife Cheat Sheet 2026–2027</strong>: 30개 챕터, 40장 주문 카드, 혼밥 규칙, 알레르기 해독, 원화 가격.' },
+    ctaKdp: { en: '📘 Korea Travel Cheat Sheet 2026–2027 · See it on Amazon Kindle · $4.99', ko: '📘 Korea Travel Cheat Sheet 2026–2027 · Amazon Kindle에서 보기 · $4.99' },
+    ctaKdpFood: { en: '🍲 Korea Food & Nightlife Cheat Sheet 2026–2027 · See it on Amazon Kindle · $4.99', ko: '🍲 Korea Food & Nightlife Cheat Sheet 2026–2027 · Amazon Kindle에서 보기 · $4.99' },
+    ctaBlog: { en: '✍️ Read Korea guides on kculture-insider.com', ko: '✍️ kculture-insider.com에서 한국 여행 가이드 읽기' },
+    ctaMicro: { en: 'Opens Amazon in a new tab · Kindle price and Kindle Unlimited availability are set by Amazon and may change.', ko: '새 탭에서 Amazon이 열려요 · Kindle 가격과 Kindle Unlimited 이용 가능 여부는 Amazon이 정하며 바뀔 수 있어요.' },
+    footerNote: { en: 'Estimates only — admission fees, meal costs, opening hours, closed days and travel times are planning estimates based on 2026 data and can change without notice. Check official sites before you go. 1 USD ≈ ₩1,450.', ko: '추정치입니다 — 입장료, 식비, 운영시간, 휴무일, 이동 시간은 2026년 데이터를 바탕으로 한 계획용 추정치이며 예고 없이 바뀔 수 있어요. 가기 전에 공식 안내를 확인하세요. 1 USD ≈ ₩1,450.' },
+    footerBrand: { en: 'Korea travel guides, food maps and cheat sheets by K-Culture Insider · SnapTrip Korea', ko: '한국 여행 가이드·맛집 지도·치트시트 by K-Culture Insider · SnapTrip Korea' },
+    footerPrice: { en: 'SnapTrip Korea · Try 3 photos free — then Travel Passes from $2.99 (₩4,500) to $14.99 (₩21,900), one-time.', ko: 'SnapTrip Korea · 사진 3장 무료 체험 — 이후 여행 패스 $2.99 (₩4,500)부터 $14.99 (₩21,900)까지, 1회 결제.' },
+
+    /* Travel Pass sheet */
+    passEyebrow: { en: 'SnapTrip Korea Travel Pass', ko: 'SnapTrip Korea 여행 패스' },
+    passTitle: { en: 'Choose your Travel Pass', ko: '여행 패스 선택' },
+    closePassAria: { en: 'Close Travel Pass options', ko: '여행 패스 닫기' },
+    passCardsAria: { en: 'Travel Pass options', ko: '여행 패스 종류' },
+    passPerksTitle: { en: '<span aria-hidden="true">✅</span> Every Travel Pass includes', ko: '<span aria-hidden="true">✅</span> 모든 여행 패스에 포함' },
+    perk1: { en: '<span aria-hidden="true">🗺️</span><span><strong>Full multi-day route &amp; budget table</strong> — 3 to 30 days, with transit, admission and food</span>', ko: '<span aria-hidden="true">🗺️</span><span><strong>여러 날 전체 동선 &amp; 예산표</strong> — 3일~30일, 교통·입장료·식비까지</span>' },
+    perk2: { en: '<span aria-hidden="true">💾</span><span><strong>Save &amp; export itinerary</strong> — share link and copy-for-notes</span>', ko: '<span aria-hidden="true">💾</span><span><strong>일정 저장 &amp; 내보내기</strong> — 공유 링크, 메모용 복사</span>' },
+    perk3: { en: '<span aria-hidden="true">📘</span><span><strong>Korea Travel Guide (KDP) integration</strong> — country guides &amp; cheat sheets</span>', ko: '<span aria-hidden="true">📘</span><span><strong>한국 여행 가이드(KDP) 연동</strong> — 국가별 가이드 &amp; 치트시트</span>' },
+    paypalBtn: { en: 'Continue with PayPal (PortOne SPB)', ko: 'PayPal로 계속 (PortOne SPB)' },
+    passBetaNote: { en: 'Beta build · one-time USD payment · no subscription · live checkout opens at public launch', ko: '베타 빌드 · 1회 USD 결제 · 구독 없음 · 정식 출시 때 실결제가 열려요' },
+    betaTitle: { en: 'PortOne PayPal checkout is ready — activates automatically once PG review & keys are applied', ko: 'PortOne PayPal 결제 준비 완료 — PG 심사와 키 등록만 되면 자동으로 켜져요' },
+    betaText: { en: 'Live PayPal payments aren’t switched on in this beta build yet. While PortOne review wraps up, you can test the whole app right now with a free <strong>Beta Preview Pass</strong> — unlimited photos and every pass feature on this device.', ko: '이 베타 빌드에서는 아직 실제 PayPal 결제가 켜지지 않았어요. PortOne 심사를 기다리는 동안 무료 <strong>베타 미리보기 패스</strong>로 지금 바로 앱 전체를 체험할 수 있어요 — 이 기기에서 사진 무제한, 모든 패스 기능 이용.' },
+    betaBtn: { en: '✨ Activate Beta Preview Pass', ko: '✨ 베타 미리보기 패스 활성화' },
+    betaMicro: { en: 'Beta Preview Pass is for testing only and stays on this device. You can switch it off in ⚙️ Settings.', ko: '베타 미리보기 패스는 테스트용이며 이 기기에만 유지돼요. ⚙️ 설정에서 끌 수 있어요.' },
+
+    /* trial + pass status */
+    trialLeft: { en: 'Free trial: {left} of {total} photos left', ko: '무료 체험: {total}장 중 {left}장 남음' },
+    resultsTrialLeft: { en: 'Free trial result · {left} of {total} photos left', ko: '무료 체험 결과 · {total}장 중 {left}장 남음' },
+    resultsSharedLeft: { en: 'Shared plan · {left} of {total} photos left', ko: '공유 일정 · {total}장 중 {left}장 남음' },
+    resultsTrialUsed: { en: 'Free trial used · 0 of {total} photos left — unlock more photos with a Travel Pass', ko: '무료 체험 소진 · {total}장 중 0장 남음 — 여행 패스로 사진을 더 잠금 해제하세요' },
+    passStatusBeta: { en: 'Beta Preview Pass active · Unlimited photos', ko: '베타 미리보기 패스 이용 중 · 사진 무제한' },
+    passStatusPaid: { en: '{name} active · {photos} · {itinerary}', ko: '{name} 이용 중 · {photos} · {itinerary}' },
+    passStatusActive: { en: '{name} active', ko: '{name} 이용 중' },
+    settingsPassActive: { en: '{status} on this device.', ko: '{status} · 이 기기에서 활성화됨' },
+    settingsTrial: { en: 'Free trial: {left} of {total} photos left · Travel Passes from $2.99.', ko: '무료 체험: {total}장 중 {left}장 남음 · 여행 패스 $2.99부터.' },
+    passPopular: { en: 'Most Popular', ko: '가장 인기' },
+    passSelected: { en: 'Selected: <strong>{name}</strong> · {price} · {krw} · {meta}', ko: '선택: <strong>{name}</strong> · {price} · {krw} · {meta}' },
+    passCtxExhausted: { en: 'You’ve used all {n} free photos. Choose a Travel Pass to keep analyzing photos and unlock full multi-day routes & budgets.', ko: '무료 사진 {n}장을 모두 사용했어요. 여행 패스를 선택하면 사진 분석을 계속하고 여러 날 동선·예산을 이용할 수 있어요.' },
+    passCtxExceedsOne: { en: 'Your free trial has {left} photo left, and you picked {requested} photos. Choose a Travel Pass to analyze all {requested} photos and unlock full multi-day routes & budgets.', ko: '무료 체험이 {left}장 남았는데 {requested}장을 고르셨어요. 여행 패스를 선택하면 {requested}장 모두 분석하고 여러 날 동선·예산도 이용할 수 있어요.' },
+    passCtxExceedsMany: { en: 'Your free trial has {left} photos left, and you picked {requested} photos. Choose a Travel Pass to analyze all {requested} photos and unlock full multi-day routes & budgets.', ko: '무료 체험이 {left}장 남았는데 {requested}장을 고르셨어요. 여행 패스를 선택하면 {requested}장 모두 분석하고 여러 날 동선·예산도 이용할 수 있어요.' },
+    passCtxMultiDay: { en: 'Multi-day itineraries like {days} days are included with the {pass} and longer Travel Passes. Choose a pass to unlock day-by-day routes and budgets — half-day and 1-day plans stay free.', ko: '{days}일 같은 여러 날 일정은 {pass} 이상 여행 패스에 포함돼요. 패스를 선택하면 날짜별 동선과 예산이 열려요 — 반나절·1일 일정은 무료예요.' },
+    passCtxDefault: { en: 'Pick the pass that fits your trip — more photos, full multi-day routes & budgets, and every Travel Pass perk.', ko: '여행에 맞는 패스를 고르세요 — 더 많은 사진, 여러 날 동선·예산, 모든 여행 패스 혜택이 포함돼요.' },
+    multiDayHintLocked: { en: '3 to 30-day itineraries are included with a Travel Pass — tap a day count to see passes.', ko: '3일~30일 일정은 여행 패스에 포함돼요 — 날짜를 누르면 패스를 볼 수 있어요.' },
+    multiDayHintBeta: { en: 'Beta Preview Pass · 3 to 30-day itineraries unlocked on this device.', ko: '베타 미리보기 패스 · 이 기기에서 3일~30일 일정 잠금 해제됨.' },
+    multiDayHintPass: { en: '{name} · multi-day itineraries up to {limit} days.', ko: '{name} · 최대 {limit}일 일정 이용 가능.' },
+    multiDayBtn: { en: '{d}-Day', ko: '{d}일' },
+
+    /* toasts + checkout */
+    toastMaxPhotos: { en: 'You can add up to {n} photos. Remove one to add another.', ko: '사진은 최대 {n}장까지 추가할 수 있어요. 하나를 지우고 다시 추가하세요.' },
+    toastChooseImages: { en: 'Please choose image files (JPG, PNG, WebP…).', ko: '이미지 파일을 선택해 주세요 (JPG, PNG, WebP…).' },
+    toastSkippedExtra: { en: 'Up to {n} photos at once — extra files were skipped.', ko: '한 번에 최대 {n}장 — 넘는 파일은 건너뛰었어요.' },
+    toastPhotoReadyOne: { en: '1 photo ready · 768px on-device resize', ko: '사진 1장 준비 완료 · 기기에서 768px로 축소' },
+    toastPhotoReadyMany: { en: '{n} photos ready · 768px on-device resize', ko: '사진 {n}장 준비 완료 · 기기에서 768px로 축소' },
+    toastTrialReset: { en: 'Trial reset — {n} free photos available again.', ko: '체험 초기화 — 무료 사진 {n}장이 다시 생겼어요.' },
+    toastPickPlace: { en: 'Pick a place for each photo to build your route.', ko: '사진마다 장소를 골라야 동선을 만들 수 있어요.' },
+    toastSampleUnavailable: { en: 'Sample data is unavailable right now.', ko: '지금은 샘플 데이터를 불러올 수 없어요.' },
+    toastAddPlaceToShare: { en: 'Add at least one place to share a plan.', ko: '일정을 공유하려면 장소를 하나 이상 추가하세요.' },
+    toastLinkCopied: { en: 'Link copied! Paste it to share your plan.', ko: '링크 복사 완료! 붙여넣어 일정을 공유하세요.' },
+    toastCopyFailed: { en: 'Couldn’t copy automatically — please copy from your browser’s share menu.', ko: '자동 복사가 안 됐어요 — 브라우저의 공유 메뉴에서 복사해 주세요.' },
+    toastNothingToCopy: { en: 'Nothing to copy yet.', ko: '아직 복사할 내용이 없어요.' },
+    toastPlanCopied: { en: 'Plan text copied for Notion or Notes!', ko: 'Notion·메모용 일정 텍스트를 복사했어요!' },
+    toastMaxPlacesPass: { en: 'You can plan up to {n} places at once with your Travel Pass.', ko: '여행 패스로 한 번에 최대 {n}곳까지 계획할 수 있어요.' },
+    toastMaxPlaces: { en: 'You can plan up to {n} places at once — a Travel Pass unlocks multi-day routes with more places.', ko: '한 번에 최대 {n}곳까지 계획할 수 있어요 — 여행 패스로 여러 날 동선과 더 많은 장소를 잠금 해제하세요.' },
+    toastAlreadyOnRoute: { en: 'That place is already on your route.', ko: '이미 일정에 있는 장소예요.' },
+    toastPlaceAdded: { en: '{name} added to your route', ko: '{name} 일정에 추가됨' },
+    toastSharedBroken: { en: 'That shared link looks incomplete — starting fresh.', ko: '공유 링크가 불완전해요 — 새로 시작합니다.' },
+    toastEndpointSaved: { en: 'Live AI endpoint saved.', ko: '실시간 AI 엔드포인트를 저장했어요.' },
+    toastBuiltinEndpoint: { en: 'Using the built-in live AI endpoint.', ko: '기본 제공 실시간 AI 엔드포인트를 사용해요.' },
+    toastDemoRestored: { en: 'Demo mode restored.', ko: '데모 모드로 되돌렸어요.' },
+    toastBetaActivated: { en: 'Beta Preview Pass activated — all photos & passes unlocked on this device.', ko: '베타 미리보기 패스 활성화 — 이 기기에서 모든 사진과 패스가 잠금 해제됐어요.' },
+    toastPassActivated: { en: '{name} activated — {itinerary} unlocked on this device.', ko: '{name} 활성화 — 이 기기에서 {itinerary} 잠금 해제됨.' },
+    toastPaymentVerifyFailed: { en: 'Payment verification failed.', ko: '결제 확인에 실패했어요.' },
+    checkoutPreparing: { en: 'Preparing secure checkout…', ko: '안전한 결제를 준비하는 중…' },
+    checkoutOpening: { en: 'Opening secure checkout…', ko: '안전한 결제를 여는 중…' },
+    checkoutVerifying: { en: 'Verifying your payment…', ko: '결제를 확인하는 중…' },
+    checkoutNotCompleted: { en: 'Payment was not completed.{detail} You can close this and try again.', ko: '결제가 완료되지 않았어요.{detail} 이 창을 닫고 다시 시도할 수 있어요.' },
+    checkoutUnavailable: { en: 'PortOne checkout is unavailable right now. Please try again.', ko: '지금은 PortOne 결제를 사용할 수 없어요. 다시 시도해 주세요.' },
+    checkoutVerifyFailed: { en: 'We could not verify this payment. If you were charged, please contact support before trying again.', ko: '이 결제를 확인할 수 없어요. 결제가 되었다면 다시 시도하기 전에 고객지원에 문의해 주세요.' },
+    checkoutServerFailed: { en: 'Could not reach the payment server. Please try again.', ko: '결제 서버에 연결하지 못했어요. 다시 시도해 주세요.' },
+
+    /* banners / notices */
+    noticeLive: { en: 'Live AI analysis complete. Admission fees, meal averages and opening hours come from our curated Korea database — tap Change if any place looks wrong.', ko: '실시간 AI 분석 완료. 입장료, 평균 식비, 운영시간은 검증된 한국 관광지 DB에서 가져왔어요 — 장소가 틀려 보이면 장소 변경을 누르세요.' },
+    noticeDemoReachable: { en: 'Demo mode: Live AI could not be reached — your uploaded photo was not analyzed visually. Pick the right spot below or check your Worker in ⚙️ Settings.', ko: '데모 모드: 실시간 AI에 연결하지 못해 올린 사진을 시각적으로 분석하지 못했어요. 아래에서 맞는 장소를 고르거나 ⚙️ 설정에서 Worker를 확인하세요.' },
+    noticeDemoNoAI: { en: 'Demo mode: Live AI is not connected yet — your uploaded photo was not analyzed visually. Pick the right spot below or connect your Worker in ⚙️ Settings.', ko: '데모 모드: 아직 실시간 AI가 연결되지 않아 올린 사진을 시각적으로 분석하지 못했어요. 아래에서 맞는 장소를 고르거나 ⚙️ 설정에서 Worker를 연결하세요.' },
+    noticeSample: { en: 'Demo sample — the “{label}” photos were identified from our Korea spot database. Swap any place, add a stop, or switch between half-day and full-day below.', ko: '데모 샘플 — “{label}” 사진들은 한국 관광지 DB에서 인식했어요. 아래에서 장소를 바꾸거나, 장소를 추가하거나, 반나절·1일로 전환해 보세요.' },
+    noticeShared: { en: 'You’re viewing a shared trip plan. Tap Change on any place, add a stop, or switch the plan length to make it your own.', ko: '공유된 여행 일정을 보고 있어요. 장소 변경을 누르거나, 장소를 추가하거나, 일정 길이를 바꿔 내 일정으로 만들어 보세요.' },
+
+    /* place cards */
+    sourceSample: { en: 'Sample photo', ko: '샘플 사진' },
+    sourceDemo: { en: 'Demo match', ko: '데모 매칭' },
+    sourceAi: { en: 'AI estimate', ko: 'AI 추정' },
+    sourceShared: { en: 'Shared plan', ko: '공유 일정' },
+    sourceCurated: { en: 'Curated DB', ko: '검증 DB' },
+    badgeGpsAssisted: { en: 'GPS-assisted', ko: 'GPS 보조' },
+    metaFree: { en: 'Free', ko: '무료' },
+    metaMeal: { en: '🍜 meal ~{v}', ko: '🍜 식사 약 {v}' },
+    metaDuration: { en: '⏱ {n} min', ko: '⏱ {n}분' },
+    metaDurationEst: { en: '⏱ ~60 min (est.)', ko: '⏱ 약 60분 (추정)' },
+    notInDb: { en: '<strong>Not in our route database yet.</strong> Choose the closest place below to add it to your route and budget.', ko: '<strong>아직 경로 DB에 없는 장소예요.</strong> 아래에서 가장 가까운 장소를 고르면 일정과 예산에 추가됩니다.' },
+    tourHead: { en: '🗺️ Korea Tourism Organization TourAPI', ko: '🗺️ 한국관광공사 TourAPI' },
+    tipLabel: { en: 'Tip:', ko: '팁:' },
+    notThisOne: { en: 'Not this one? Try:', ko: '이 장소가 아니면:' },
+    didYouMean: { en: 'Did you mean:', ko: '혹시 이곳인가요:' },
+    readGuide: { en: '📖 Read the Guide', ko: '📖 여행 가이드 보기' },
+    changePlace: { en: 'Change place', ko: '장소 변경' },
+    filterPlaces: { en: '🔍 Filter {n} places…', ko: '🔍 {n}곳 필터…' },
+    filterPlacesAria: { en: 'Filter places for this card', ko: '이 카드의 장소 필터' },
+    choosePlace: { en: '— Choose a place —', ko: '— 장소 선택 —' },
+    addPlacePlaceholder: { en: 'Select a place to add…', ko: '추가할 장소 선택…' },
+    narrowHint: { en: '… type more to narrow ({n} places in total)', ko: '… 더 입력해 좁히기 (전체 {n}곳)' },
+    noPlacesYet: { en: 'No places to show yet.', ko: '표시할 장소가 아직 없어요.' },
+    placesCountOne: { en: '{n} place', ko: '{n}곳' },
+    placesCountMany: { en: '{n} places', ko: '{n}곳' },
+    choosePlaceForRoute: { en: 'Choose at least one place to see your route.', ko: '장소를 하나 이상 골라야 동선이 보여요.' },
+    budgetEmpty: { en: 'Add a place to see the budget.', ko: '장소를 추가하면 예산이 보여요.' },
+
+    /* photo list */
+    photoN: { en: 'Photo {n} · {name}', ko: '사진 {n} · {name}' },
+    noGps: { en: 'No GPS', ko: 'GPS 없음' },
+    identifiedVisually: { en: 'identified visually', ko: '시각으로 판별' },
+    previewUnavailable: { en: 'Preview unavailable', ko: '미리보기 없음' },
+    removePhotoAria: { en: 'Remove photo {n}', ko: '사진 {n} 삭제' },
+
+    /* timeline + legs */
+    legWalk: { en: 'Walk', ko: '도보' },
+    legSubway: { en: 'Subway / bus', ko: '지하철 / 버스' },
+    legKtx: { en: 'KTX / intercity train', ko: 'KTX / 시외 열차' },
+    legUnknown: { en: 'Location not mapped', ko: '위치 좌표 없음' },
+    legWalkDetail: { en: '{km} km on foot', ko: '도보 {km} km' },
+    legKtxDetail: { en: '{from} → {to} (high-speed rail estimate)', ko: '{from} → {to} (고속철도 예상)' },
+    legUnknownDetail: { en: 'No map coordinates for {name} — check the address before you go.', ko: '{name}의 지도 좌표가 없어요 — 가기 전에 주소를 확인하세요.' },
+    nearestStation: { en: 'Nearest station', ko: '가까운 역' },
+    taxiInstead: { en: '🚕 Taxi instead: <strong>~{fare}</strong> · {min} min', ko: '🚕 대신 택시: <strong>약 {fare}</strong> · {min}분' },
+    waitOpens: { en: '⏳ Opens later — wait about {min} min', ko: '⏳ 늦게 여는 곳 — 약 {min}분 대기' },
+    kmApart: { en: '📏 {km} km apart', ko: '📏 {km} km 거리' },
+    minutesShort: { en: '{n} min', ko: '{n}분' },
+    toTime: { en: 'to {time}', ko: '~ {time}' },
+    bestTime: { en: '⭐ Best: {v}', ko: '⭐ 추천 시간: {v}' },
+    freeEntry: { en: 'Free entry', ko: '무료 입장' },
+    admissionNotListed: { en: 'Admission not listed', ko: '입장료 정보 없음' },
+    warnClosedToday: { en: 'May be closed today ({days}). Tap Change to swap this stop.', ko: '오늘 휴무일 수 있음 ({days}). 장소 변경을 눌러 다른 곳으로 바꿔보세요.' },
+    warnRegularClosing: { en: 'regular closing day', ko: '정기 휴무일' },
+    warnClosesOnArrival: { en: 'Likely closed when you arrive ({hours}).', ko: '도착 시점에 문을 닫을 수 있음 ({hours}).' },
+    warnClosesAt: { en: 'Closes at {time} — you may be cut short.', ko: '{time}에 닫음 — 일정이 짧아질 수 있어요.' },
+    halfDay: { en: 'Half-day', ko: '반나절' },
+    fullDay: { en: 'Full day', ko: '1일' },
+    stopsOne: { en: '{n} stop', ko: '{n}곳' },
+    stopsMany: { en: '{n} stops', ko: '{n}곳' },
+    routeSummarySingle: { en: '{mode} · {start}–{end} · {stops}', ko: '{mode} · {start}–{end} · {stops}' },
+    dateNoteSingle: { en: 'Planned for {date} — opening-day warnings use this date.', ko: '{date} 일정 — 개장·휴무 경고는 오늘 날짜 기준이에요.' },
+    dateNoteRange: { en: 'Planned for {range} — opening-day warnings use each day’s date.', ko: '{range} 일정 — 개장·휴무 경고는 그날 날짜 기준이에요.' },
+    dayLabel: { en: 'Day {n}', ko: '{n}일차' },
+    freeDay: { en: 'Free day', ko: '여유 일정 (자유 시간)' },
+    dayFreeSummary: { en: 'Free day — no stops planned yet. Add another place or explore at your own pace.', ko: '여유 일정 — 아직 계획된 장소가 없어요. 다른 장소를 추가하거나 자유롭게 둘러보세요.' },
+    dayEmptySummary: { en: 'No stops planned yet.', ko: '아직 계획된 장소가 없어요.' },
+    daySummaryNoCity: { en: '{stops} · {time}', ko: '{stops} · {time}' },
+    daySummary: { en: '{stops} in {cities} · {time}', ko: '{stops} · {cities} · {time}' },
+    dayFits: { en: 'Day {day} fits {n} of {total} places.', ko: '{day}일차에는 {total}곳 중 {n}곳이 들어가요.' },
+    halfDayFits: { en: 'Half-day plans fit {n} of your {total} places — switch to Full day to include the rest.', ko: '반나절 일정에는 {total}곳 중 {n}곳만 들어가요 — 1일로 바꾸면 나머지도 포함돼요.' },
+
+    /* budget */
+    allDaysCombined: { en: 'All {n} days combined (per person)', ko: '{n}일 전체 합계 (1인 기준)' },
+    totalPerPerson: { en: 'Total per person', ko: '1인 합계' },
+    totalSubRange: { en: 'Estimate range · {n} items', ko: '예상 범위 · {n}개 항목' },
+    totalSubMulti: { en: '{days} days · {n} items', ko: '{days}일 · {n}개 항목' },
+    taxiAltNote: { en: '🚕 Taxi for every leg instead: about {v} (daytime meter, before the 22:00 night surcharge).', ko: '🚕 전 구간을 택시로 이동하면 약 {v} (주간 미터 기준, 22시 야간 할증 전).' },
+    budgetNote: { en: '1 USD ≈ ₩{fx} · Seoul subway ₩1,550 / bus ₩1,500 · Busan metro ₩1,600 · Taxi base ₩4,800 (first 1.6 km) · Estimates only — prices checked Dec 2026. Estimated from 2026 visitor data. Actual prices and hours may vary.', ko: '1 USD ≈ ₩{fx} · 서울 지하철 ₩1,550 / 버스 ₩1,500 · 부산 도시철도 ₩1,600 · 택시 기본요금 ₩4,800 (1.6 km까지) · 추정치 — 2026년 12월 요금 확인. 2026년 방문객 데이터 기준 추정. 실제 요금과 운영시간은 달라질 수 있어요.' },
+    basisFree: { en: '{n} free', ko: '무료 {n}곳' },
+    basisNoAdmission: { en: '{n} no admission info', ko: '입장료 정보 없음 {n}곳' },
+    bootScriptsFailed: { en: 'The app scripts could not be loaded. Please reload the page.', ko: '앱 스크립트를 불러오지 못했어요. 페이지를 새로고침해 주세요.' },
+    bootDbFailed: { en: 'We couldn’t load the Korea spot database. Check your connection and reload the page.', ko: '한국 관광지 DB를 불러오지 못했어요. 연결을 확인하고 페이지를 새로고침해 주세요.' },
+
+    /* notes export */
+    notesDayFree: { en: '   Free day — add another place or explore freely.', ko: '   여유 일정 — 장소를 더 추가하거나 자유롭게 둘러보세요.' },
+    notesDayEstimate: { en: ' · Day estimate: ', ko: ' · 하루 예상: ' },
+    notesHalfDayPlan: { en: 'Half-day plan · {date} · {start}–{end}', ko: '반나절 일정 · {date} · {start}–{end}' },
+    notesFullDayPlan: { en: 'Full-day plan · {date} · {start}–{end}', ko: '1일 일정 · {date} · {start}–{end}' },
+    notesBudgetPerPerson: { en: 'Budget per person{days}: ', ko: '1인 예산{days}: ' },
+    notesDaysSuffix: { en: ' ({n} days)', ko: ' ({n}일)' },
+    notesEstimatesOnly: { en: 'Estimates only · 1 USD ≈ ₩{fx}', ko: '추정치 · 1 USD ≈ ₩{fx}' },
+    notesNextDayTransfer: { en: '[Next day transfer] ', ko: '[다음 날 이동] ' },
+    notesTaxi: { en: ' (taxi ~{v})', ko: ' (택시 약 {v})' },
+    notesFree: { en: 'free', ko: '무료' }
+  };
+
+  function isKo() {
+    return state.lang === 'ko';
+  }
+
+  /** Translate `key` into the active language, filling {name} placeholders from `vars`. */
+  function t(key, vars) {
+    var entry = DICT[key];
+    if (!entry) return key;
+    var str = entry[state.lang] != null ? entry[state.lang] : entry.en;
+    if (vars) {
+      str = str.replace(/\{(\w+)\}/g, function (m, k) {
+        return vars[k] != null ? vars[k] : m;
+      });
+    }
+    return str;
+  }
+
+  function readLang() {
+    try {
+      var stored = localStorage.getItem(LANG_KEY);
+      if (stored === 'ko' || stored === 'en') return stored;
+    } catch (err) {
+      /* storage can be blocked in private mode */
+    }
+    return 'en'; // EN stays the default on first visit
+  }
+
+  function writeLang(lang) {
+    try {
+      localStorage.setItem(LANG_KEY, lang);
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  function categoryLabel(info) {
+    return isKo() && info.label_ko ? info.label_ko : info.label;
+  }
+
+  function confidenceLabel(info) {
+    return isKo() && info.label_ko ? info.label_ko : info.label;
+  }
+
+  function cityLabel(city) {
+    if (!isKo()) return city;
+    return CITY_KO[city] || city;
+  }
+
+  function cityLabels(cities) {
+    return (cities || []).map(cityLabel);
+  }
+
+  function sampleLabel(key) {
+    var s = SAMPLES[key];
+    if (!s) return key;
+    return isKo() && s.label_ko ? s.label_ko : s.label;
+  }
+
+  /** Primary name for a place: Korean name first in KO mode, English first in EN mode. */
+  function displayName(en, ko) {
+    if (isKo() && ko) return ko;
+    return en || ko || '';
+  }
+
+  /** Secondary (smaller) name shown beside the primary one. */
+  function secondaryName(en, ko) {
+    if (isKo()) return ko ? en : '';
+    return ko || '';
+  }
+
+  function spotShortName(spot) {
+    return displayName(spot.name_en, spot.name_ko);
+  }
+
+  function displayPassName(def) {
+    return isKo() && def.name_ko ? def.name_ko : def.name;
+  }
+
+  function displayPassPhotos(def) {
+    return isKo() && def.photos_ko ? def.photos_ko : def.photos;
+  }
+
+  function displayPassItinerary(def) {
+    return isKo() && def.itinerary_ko ? def.itinerary_ko : def.itinerary;
+  }
+
+  function applyStaticI18n() {
+    document.documentElement.lang = isKo() ? 'ko' : 'en';
+    document.title = t('docTitle');
+    var meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute('content', t('metaDesc'));
+    $$('[data-i18n]').forEach(function (el) {
+      el.textContent = t(el.getAttribute('data-i18n'));
+    });
+    $$('[data-i18n-html]').forEach(function (el) {
+      el.innerHTML = t(el.getAttribute('data-i18n-html'));
+    });
+    $$('[data-i18n-placeholder]').forEach(function (el) {
+      el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+    });
+    $$('[data-i18n-aria-label]').forEach(function (el) {
+      el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label')));
+    });
+    updateLangToggleUi();
+  }
+
+  function updateLangToggleUi() {
+    $$('#lang-toggle .lang-btn').forEach(function (btn) {
+      var on = btn.getAttribute('data-lang') === state.lang;
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  /**
+   * Switch the whole UI between EN and 한국어 immediately, without losing state
+   * and without calling the AI API again — every screen re-renders from data
+   * already in memory.
+   */
+  function setLang(lang) {
+    if (lang !== 'ko' && lang !== 'en') return;
+    if (state.lang === lang) {
+      updateLangToggleUi();
+      return;
+    }
+    state.lang = lang;
+    writeLang(lang);
+    applyStaticI18n();
+    renderApiStatus();
+    renderTrialStatus();
+    renderPhotoList();
+    var results = $('#screen-results');
+    if (results && !results.classList.contains('hidden') && state.places.length) {
+      renderResults();
+    }
+    if (state.modalOpen) renderPassModal();
+    var processing = $('#processing');
+    if (processing && !processing.classList.contains('hidden') && state.processingKeys) {
+      renderProcessing(state.processingKeys);
+      var list = $('#processing-steps');
+      if (list) markSteps(list, state.processingIdx);
+    }
+  }
+
+  /* ---- Display-time localization of engine/DB strings (shared with the Worker) ---- */
+
+  function localizeLegLabel(leg) {
+    if (!isKo()) return leg.label;
+    if (leg.mode === 'walk') return t('legWalk');
+    if (leg.mode === 'subway' || leg.mode === 'bus') return t('legSubway');
+    if (leg.mode === 'ktx') return t('legKtx');
+    if (leg.mode === 'unknown') return t('legUnknown');
+    return leg.label;
+  }
+
+  function localizeLegDetail(leg) {
+    var detail = String(leg.detail || '');
+    if (!isKo()) return detail;
+    if (leg.mode === 'walk') {
+      var m = /^([\d.]+) km on foot$/.exec(detail);
+      if (m) return t('legWalkDetail', { km: m[1] });
+    }
+    if (leg.mode === 'ktx') {
+      var k = /^(.+?) → (.+?) \(high-speed rail estimate\)$/.exec(detail);
+      if (k) return t('legKtxDetail', { from: cityLabel(k[1]), to: cityLabel(k[2]) });
+      return detail.replace('(high-speed rail estimate)', '(고속철도 예상)');
+    }
+    if (leg.mode === 'unknown') {
+      var u = /^No map coordinates for (.+?) — check the address before you go\.$/.exec(detail);
+      if (u) return t('legUnknownDetail', { name: displayName(u[1], (state.byId.get(leg.to_id) || state.byId.get(leg.from_id) || {}).name_ko) });
+    }
+    if (leg.mode === 'subway' || leg.mode === 'bus') {
+      return detail.replace(/Nearest station/g, t('nearestStation')).split(' → ').map(function (part) { return part; }).join(' → ');
+    }
+    return detail;
+  }
+
+  function localizeWarning(warning) {
+    var text = String(warning || '');
+    if (!isKo() || !text) return text;
+    return text
+      .replace(/May be closed today \((.*?)\)\. Tap Change to swap this stop\./g, function (m, days) {
+        return t('warnClosedToday', { days: days === 'regular closing day' ? t('warnRegularClosing') : days });
+      })
+      .replace(/Likely closed when you arrive \((.*?)\)\.(?= |$)/g, function (m, hours) {
+        return t('warnClosesOnArrival', { hours: hours });
+      })
+      .replace(/Closes at (\d{2}:\d{2}) — you may be cut short\./g, function (m, time) {
+        return t('warnClosesAt', { time: time });
+      });
+  }
+
+  function localizeNote(note) {
+    var text = String(note || '');
+    if (!isKo() || !text) return text;
+    if (text === 'Matched from the file name against our demo database.') return '파일 이름으로 데모 DB와 매칭했어요.';
+    if (text === 'Closest place to the photo’s GPS — please confirm.') return '사진 GPS에서 가장 가까운 장소 — 직접 확인해 주세요.';
+    if (text === 'Demo guess — no live AI is connected to look at the photo. Tap Change to pick the right place.') return '데모 추측 — 연결된 실시간 AI가 없어 사진을 보지 못했어요. 장소 변경을 눌러 직접 고르세요.';
+    if (text === 'Chosen by you.') return '직접 선택했어요.';
+    if (text === 'Added by you.') return '직접 추가했어요.';
+    var gps = /^Matched from the photo’s GPS \((.+?) km from the pin\)\.$/.exec(text);
+    if (gps) return '사진 GPS로 매칭 (핀에서 ' + gps[1] + ' km).';
+    var near = /^Nearest place to the photo’s GPS \(~(.+?) km away\)\.$/.exec(text);
+    if (near) return '사진 GPS에서 가장 가까운 장소 (약 ' + near[1] + ' km).';
+    var sample = /^Sample photo — “(.+)” set\.$/.exec(text);
+    if (sample) {
+      var key = null;
+      Object.keys(SAMPLES).forEach(function (k) { if (SAMPLES[k].label === sample[1]) key = k; });
+      return '샘플 사진 — “' + (key ? sampleLabel(key) : sample[1]) + '” 세트.';
+    }
+    return text;
+  }
+
+  var ROW_LABEL_KO = {
+    'Admission': '입장료',
+    'Lunch (1 meal)': '점심 (1식)',
+    'Dinner (1 meal)': '저녁 (1식)',
+    'Café & snacks': '카페 & 간식',
+    'Optional experience': '선택 체험',
+    'Subway / bus': '지하철 / 버스',
+    'KTX / intercity': 'KTX / 시외'
+  };
+
+  function localizeBasis(row, trip) {
+    var basis = String(row.basis || '');
+    if (!isKo() || !basis) return basis;
+    if (row.key === 'admission') {
+      var stops = (trip && trip.plan && trip.plan.stops) || [];
+      if (stops.length) {
+        var paid = stops.filter(function (s) { return Number(s.admission_krw) > 0; });
+        var free = stops.filter(function (s) { return s.admission_krw === 0; });
+        var unknown = stops.length - paid.length - free.length;
+        var parts = paid.map(function (s) { return displayName(s.name_en, s.name_ko) + ' ' + E.formatWon(s.admission_krw); });
+        if (free.length) parts.push(t('basisFree', { n: free.length }));
+        if (unknown) parts.push(t('basisNoAdmission', { n: unknown }));
+        if (parts.length) return parts.join(' + ');
+      }
+    }
+    return basis
+      .replace(/Average meal near your stops/g, '주변 식당 평균')
+      .replace(/Average dinner near your stops/g, '주변 저녁 식사 평균')
+      .replace(/Coffee, street snack or dessert/g, '커피, 길거리 간식 또는 디저트')
+      .replace(/Hanbok rental, cable car, etc\. — skip it to save/g, '한복 대여, 케이블카 등 — 아끼려면 건너뛰세요')
+      .replace(/No transit needed for this route/g, '이 동선에는 대중교통이 필요 없어요')
+      .replace(/(\d+) rides/g, '탑승 $1회')
+      .replace(/(\d+) ride\b/g, '탑승 $1회')
+      .replace(/Seoul subway/g, '서울 지하철')
+      .replace(/ \/ bus /g, ' / 버스 ')
+      .replace(/Busan metro/g, '부산 도시철도')
+      .replace(/High-speed rail estimate/g, '고속철도 예상 요금');
+  }
+
+  function localizeBudgetRow(row, trip) {
+    if (!isKo()) return { label: row.label, basis: row.basis };
+    return {
+      label: ROW_LABEL_KO[row.label] || row.label,
+      basis: localizeBasis(row, trip)
+    };
+  }
+
+  function stopsText(n) {
+    return t(n === 1 ? 'stopsOne' : 'stopsMany', { n: n });
+  }
+
+  function durationText(min) {
+    var n = Math.round(Number(min) || 0);
+    return t('minutesShort', { n: n });
+  }
+
+  function formatDate(dateStr, style) {
+    if (!dateStr) return '';
+    var d = new Date(dateStr + 'T12:00:00');
+    if (isNaN(d.getTime())) return dateStr;
+    if (isKo()) {
+      if (style === 'long') return d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
+      return d.toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', weekday: 'short' });
+    }
+    if (style === 'long') return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   }
 
   /* ------------------------------------------------------------------ */
@@ -262,21 +844,27 @@
     }
   }
 
-  function setApiStatus(status, text) {
+  function setApiStatus(status, key, vars) {
     state.apiStatus = status;
+    state.apiStatusInfo = { key: key, vars: vars || null };
     var el = $('#api-status');
     if (el) el.className = 'api-status ' + status;
+    renderApiStatus();
+  }
+
+  function renderApiStatus() {
     var txt = $('#api-status-text');
-    if (txt) txt.textContent = text;
+    if (!txt || !state.apiStatusInfo) return;
+    txt.textContent = t(state.apiStatusInfo.key, state.apiStatusInfo.vars);
   }
 
   function probeApi() {
     if (!state.apiBase) {
       // Explicit demo mode: no live API is configured, so nothing is called.
-      setApiStatus('demo', 'Demo mode — built-in Korea spot database (no live AI connected).');
+      setApiStatus('demo', 'apiStatusDemo');
       return Promise.resolve();
     }
-    setApiStatus('unknown', 'Checking connection…');
+    setApiStatus('unknown', 'apiStatusChecking');
     return fetchWithTimeout(apiUrl(state.apiBase, '/api/health'), { method: 'GET' }, 3500)
       .then(function (res) {
         if (!res.ok) throw new Error('http ' + res.status);
@@ -285,16 +873,16 @@
       .then(function (data) {
         if (data && data.ok) {
           if (data.gemini_configured) {
-            setApiStatus('live', 'Live AI connected — ' + (data.places || state.spots.length || 0) + ' curated places ready.');
+            setApiStatus('live', 'apiStatusLive', { n: data.places || state.spots.length || 0 });
           } else {
-            setApiStatus('demo', 'API reachable, but no AI key is set — demo mode is active.');
+            setApiStatus('demo', 'apiStatusNoKey');
           }
         } else {
-          setApiStatus('demo', 'Demo mode — built-in Korea spot database (no live AI connected).');
+          setApiStatus('demo', 'apiStatusDemo');
         }
       })
       .catch(function () {
-        setApiStatus('demo', 'Demo mode — built-in Korea spot database (no live AI connected).');
+        setApiStatus('demo', 'apiStatusDemo');
       });
   }
 
@@ -404,10 +992,14 @@
   function passStatusText() {
     var p = state.activePass;
     if (!p) return '';
-    if (p.tier === BETA_TIER) return p.name + ' active · Unlimited photos';
+    if (p.tier === BETA_TIER) return t('passStatusBeta');
     var def = findPass(p.tier);
-    if (!def) return p.name + ' active';
-    return p.name + ' active · ' + def.photos + ' · ' + def.itinerary;
+    if (!def) return t('passStatusActive', { name: p.name });
+    return t('passStatusPaid', {
+      name: displayPassName(def),
+      photos: displayPassPhotos(def),
+      itinerary: displayPassItinerary(def)
+    });
   }
 
   function maxPlaces() {
@@ -461,7 +1053,7 @@
         textEl.textContent = passStatusText();
         if (dots) dots.innerHTML = trialDotsHtml(TRIAL_PHOTOS, TRIAL_PHOTOS);
       } else {
-        textEl.textContent = 'Free trial: ' + left + ' of ' + TRIAL_PHOTOS + ' photos left';
+        textEl.textContent = t('trialLeft', { left: left, total: TRIAL_PHOTOS });
         if (dots) dots.innerHTML = trialDotsHtml(left, TRIAL_PHOTOS);
       }
       if (btn) {
@@ -481,10 +1073,10 @@
         rText.textContent = passStatusText();
         if (rDots) rDots.innerHTML = trialDotsHtml(TRIAL_PHOTOS, TRIAL_PHOTOS);
       } else if (left > 0) {
-        rText.textContent = (state.shared ? 'Shared plan · ' : 'Free trial result · ') + left + ' of ' + TRIAL_PHOTOS + ' photos left';
+        rText.textContent = t(state.shared ? 'resultsSharedLeft' : 'resultsTrialLeft', { left: left, total: TRIAL_PHOTOS });
         if (rDots) rDots.innerHTML = trialDotsHtml(left, TRIAL_PHOTOS);
       } else {
-        rText.textContent = 'Free trial used · 0 of ' + TRIAL_PHOTOS + ' photos left — unlock more photos with a Travel Pass';
+        rText.textContent = t('resultsTrialUsed', { total: TRIAL_PHOTOS });
         if (rDots) rDots.innerHTML = trialDotsHtml(0, TRIAL_PHOTOS);
       }
     }
@@ -496,9 +1088,9 @@
     var el = $('#settings-pass-status');
     if (!el) return;
     if (state.activePass) {
-      el.textContent = passStatusText() + ' on this device.';
+      el.textContent = t('settingsPassActive', { status: passStatusText() });
     } else {
-      el.textContent = 'Free trial: ' + trialRemaining() + ' of ' + TRIAL_PHOTOS + ' photos left · Travel Passes from $2.99.';
+      el.textContent = t('settingsTrial', { left: trialRemaining(), total: TRIAL_PHOTOS });
     }
   }
 
@@ -519,25 +1111,23 @@
       rebuildTrip();
       renderResults();
     }
-    toast('Trial reset — ' + TRIAL_PHOTOS + ' free photos available again.', 'success');
+    toast(t('toastTrialReset', { n: TRIAL_PHOTOS }), 'success');
   }
 
   function passContextText(ctx) {
     if (ctx && ctx.reason === 'exhausted') {
-      return 'You’ve used all ' + TRIAL_PHOTOS + ' free photos. Choose a Travel Pass to keep analyzing photos and unlock full multi-day routes & budgets.';
+      return t('passCtxExhausted', { n: TRIAL_PHOTOS });
     }
     if (ctx && ctx.reason === 'exceeds') {
       var left = ctx.remaining;
-      return 'Your free trial has ' + left + (left === 1 ? ' photo' : ' photos') + ' left, and you picked ' + ctx.requested + ' photos. ' +
-        'Choose a Travel Pass to analyze all ' + ctx.requested + ' photos and unlock full multi-day routes & budgets.';
+      return t(left === 1 ? 'passCtxExceedsOne' : 'passCtxExceedsMany', { left: left, requested: ctx.requested });
     }
     if (ctx && ctx.reason === 'multi_day') {
       var pdef = ctx.suggestedPassId ? findPass(ctx.suggestedPassId) : null;
-      var passName = pdef ? pdef.name : 'Travel Pass';
-      return 'Multi-day itineraries like ' + ctx.requestedDays + ' days are included with the ' + passName + ' and longer Travel Passes. ' +
-        'Choose a pass to unlock day-by-day routes and budgets — half-day and 1-day plans stay free.';
+      var passName = pdef ? displayPassName(pdef) : (isKo() ? '여행 패스' : 'Travel Pass');
+      return t('passCtxMultiDay', { days: ctx.requestedDays, pass: passName });
     }
-    return 'Pick the pass that fits your trip — more photos, full multi-day routes & budgets, and every Travel Pass perk.';
+    return t('passCtxDefault');
   }
 
   function renderPassModal() {
@@ -552,12 +1142,12 @@
       btn.setAttribute('data-pass', p.id);
       btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
       btn.innerHTML =
-        (p.popular ? '<span class="pass-pop">Most Popular</span>' : '') +
+        (p.popular ? '<span class="pass-pop">' + esc(t('passPopular')) + '</span>' : '') +
         '<span class="pass-row">' +
-          '<span class="pass-name"><span class="pass-check" aria-hidden="true"></span>' + esc(p.name) + '</span>' +
+          '<span class="pass-name"><span class="pass-check" aria-hidden="true"></span>' + esc(displayPassName(p)) + '</span>' +
           '<span class="pass-price-wrap"><span class="pass-price">' + esc(p.price) + '</span><span class="pass-price-krw">' + esc(p.krwLabel) + '</span></span>' +
         '</span>' +
-        '<span class="pass-meta">' + esc(p.photos + ' · ' + p.itinerary) + '</span>';
+        '<span class="pass-meta">' + esc(displayPassPhotos(p) + ' · ' + displayPassItinerary(p)) + '</span>';
       cards.appendChild(btn);
     });
     var ctx = $('#pass-modal-context');
@@ -565,7 +1155,13 @@
     var sel = findPass(state.selectedPassId) || PASSES[0];
     var sum = $('#pass-selected-summary');
     if (sum) {
-      sum.innerHTML = 'Selected: <strong>' + esc(sel.name) + '</strong> · ' + esc(sel.price) + ' · ' + esc(sel.krwLabel) + ' · ' + esc(sel.photos + ' · ' + sel.itinerary);
+      var selMeta = displayPassPhotos(sel) + ' · ' + displayPassItinerary(sel);
+      sum.innerHTML = t('passSelected', {
+        name: esc(displayPassName(sel)),
+        price: esc(sel.price),
+        krw: esc(sel.krwLabel),
+        meta: esc(selMeta)
+      });
     }
   }
 
@@ -708,7 +1304,7 @@
       return;
     }
     setCheckoutBusy(true);
-    setCheckoutStatus('Preparing secure checkout…', 'info');
+    setCheckoutStatus(t('checkoutPreparing'), 'info');
     postJson(apiUrl(state.apiBase, '/api/payments/prepare'), { passId: pass.id }, 10000)
       .then(function (out) {
         var data = out.data;
@@ -722,7 +1318,7 @@
           showBetaCheckoutNotice();
           return;
         }
-        setCheckoutStatus('Opening secure checkout…', 'info');
+        setCheckoutStatus(t('checkoutOpening'), 'info');
         return loadPortOneSdk().then(function (PortOne) {
           launchPortOnePayment(PortOne, data, pass);
         });
@@ -760,7 +1356,7 @@
       settled = true;
       setCheckoutBusy(false);
       var msg = err && (err.message || err.msg) ? String(err.message || err.msg).slice(0, 160) : '';
-      setCheckoutStatus('Payment was not completed.' + (msg ? ' ' + msg : '') + ' You can close this and try again.', 'error');
+      setCheckoutStatus(t('checkoutNotCompleted', { detail: msg ? ' ' + msg : '' }), 'error');
     }
 
     if (prep.provider === 'paypal_spb' && typeof PortOne.loadPaymentUI === 'function') {
@@ -788,7 +1384,7 @@
 
     if (typeof PortOne.requestPayment !== 'function') {
       setCheckoutBusy(false);
-      setCheckoutStatus('PortOne checkout is unavailable right now. Please try again.', 'error');
+      setCheckoutStatus(t('checkoutUnavailable'), 'error');
       return;
     }
     Promise.resolve()
@@ -800,21 +1396,21 @@
   }
 
   function verifyCheckoutPayment(prep, paymentId) {
-    setCheckoutStatus('Verifying your payment…', 'info');
+    setCheckoutStatus(t('checkoutVerifying'), 'info');
     postJson(apiUrl(state.apiBase, '/api/payments/verify'), { paymentId: paymentId, passId: prep.passId }, 12000)
       .then(function (out) {
         var data = out.data;
         if (!out.res.ok || !data || data.ok === false || !data.verified || !data.passToken) {
           setCheckoutBusy(false);
-          setCheckoutStatus('We could not verify this payment. If you were charged, please contact support before trying again.', 'error');
-          toast('Payment verification failed.', 'error');
+          setCheckoutStatus(t('checkoutVerifyFailed'), 'error');
+          toast(t('toastPaymentVerifyFailed'), 'error');
           return;
         }
         activatePaidPass(prep.passId, data);
       })
       .catch(function () {
         setCheckoutBusy(false);
-        setCheckoutStatus('Could not reach the payment server. Please try again.', 'error');
+        setCheckoutStatus(t('checkoutServerFailed'), 'error');
       });
   }
 
@@ -844,7 +1440,7 @@
     closePassModal();
     renderTrialStatus();
     renderModeToggle();
-    toast(def.name + ' activated — ' + def.itinerary + ' unlocked on this device.', 'success');
+    toast(t('toastPassActivated', { name: displayPassName(def), itinerary: displayPassItinerary(def) }), 'success');
     if (continuePending) analyzePhotos();
   }
 
@@ -856,23 +1452,41 @@
     closePassModal();
     renderTrialStatus();
     renderModeToggle();
-    if (!o.silent) toast('Beta Preview Pass activated — all photos & passes unlocked on this device.', 'success');
+    if (!o.silent) toast(t('toastBetaActivated'), 'success');
     if (continuePending) analyzePhotos();
   }
 
   function applyUrlParams() {
     try {
       var params = new URLSearchParams(location.search || '');
+      var changed = false;
+      // ?lang=ko / ?lang=en switches the UI once and is then stripped from the address bar
+      // (the choice is remembered in localStorage). No ?lang= → EN or the stored choice.
+      var langParam = (params.get('lang') || '').trim().toLowerCase();
+      if (langParam) {
+        if (langParam === 'ko' || langParam === 'ko-kr' || langParam === 'kr' || langParam === 'korean') {
+          state.lang = 'ko';
+          writeLang('ko');
+        } else if (langParam === 'en' || langParam === 'en-us' || langParam === 'english') {
+          state.lang = 'en';
+          writeLang('en');
+        }
+        params.delete('lang');
+        changed = true;
+      }
       var beta = params.get('beta');
       if (beta === '1' || beta === 'beta' || params.get('pass') === 'beta') {
         if (!state.activePass || state.activePass.tier !== BETA_TIER) {
           writeActivePass(BETA_TIER);
           state.activePass = { tier: BETA_TIER, name: BETA_PASS_NAME, activatedAt: new Date().toISOString() };
-          toast('Beta Preview Pass activated — all photos & passes unlocked on this device.', 'success');
+          toast(t('toastBetaActivated'), 'success');
         }
         // Strip the testing parameter so it is never shared by accident.
         params.delete('beta');
         params.delete('pass');
+        changed = true;
+      }
+      if (changed) {
         var qs = params.toString();
         try {
           history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
@@ -988,17 +1602,17 @@
     var files = Array.prototype.slice.call(fileList || []);
     var room = MAX_PHOTOS - state.photos.length;
     if (room <= 0) {
-      toast('You can add up to ' + MAX_PHOTOS + ' photos. Remove one to add another.');
+      toast(t('toastMaxPhotos', { n: MAX_PHOTOS }));
       return;
     }
     var images = files.filter(function (f) {
       return (f.type && f.type.indexOf('image/') === 0) || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(f.name || '');
     });
     if (!images.length) {
-      toast('Please choose image files (JPG, PNG, WebP…).');
+      toast(t('toastChooseImages'));
       return;
     }
-    if (images.length > room) toast('Up to ' + MAX_PHOTOS + ' photos at once — extra files were skipped.');
+    if (images.length > room) toast(t('toastSkippedExtra', { n: MAX_PHOTOS }));
 
     var queue = images.slice(0, room);
     var chain = Promise.resolve();
@@ -1033,7 +1647,11 @@
       });
     });
     chain.then(function () {
-      if (state.photos.length) toast(state.photos.length + (state.photos.length === 1 ? ' photo ready' : ' photos ready') + ' · 768px on-device resize');
+      if (state.photos.length) {
+        toast(state.photos.length === 1
+          ? t('toastPhotoReadyOne')
+          : t('toastPhotoReadyMany', { n: state.photos.length }));
+      }
     });
   }
 
@@ -1051,16 +1669,16 @@
       var meta =
         gps
           ? '<span class="gps-badge ok">📍 GPS</span><span>' + gps.lat.toFixed(4) + ', ' + gps.lng.toFixed(4) + '</span>'
-          : '<span class="gps-badge none">No GPS</span><span>identified visually</span>';
+          : '<span class="gps-badge none">' + esc(t('noGps')) + '</span><span>' + esc(t('identifiedVisually')) + '</span>';
       if (photo.exif && photo.exif.takenAt) meta += '<span>· ' + esc(photo.exif.takenAt.slice(0, 16)) + '</span>';
-      if (photo.error) meta += '<span>· ' + esc(photo.error) + '</span>';
+      if (photo.error) meta += '<span>· ' + esc(t('previewUnavailable')) + '</span>';
       li.innerHTML =
         '<div class="photo-thumb">' + thumb + '</div>' +
         '<div class="photo-info">' +
-          '<p class="photo-name">Photo ' + (idx + 1) + ' · ' + esc(photo.name) + '</p>' +
+          '<p class="photo-name">' + esc(t('photoN', { n: idx + 1, name: photo.name })) + '</p>' +
           '<p class="photo-meta">' + meta + '</p>' +
         '</div>' +
-        '<button class="remove-btn" type="button" data-remove="' + esc(photo.key) + '" aria-label="Remove photo ' + (idx + 1) + '">✕</button>';
+        '<button class="remove-btn" type="button" data-remove="' + esc(photo.key) + '" aria-label="' + esc(t('removePhotoAria', { n: idx + 1 })) + '">✕</button>';
       list.appendChild(li);
     });
 
@@ -1080,12 +1698,13 @@
   /* ------------------------------------------------------------------ */
 
   function renderProcessing(steps) {
-    $('#processing-title').textContent = 'Analyzing your photo…';
+    var title = $('#processing-title');
+    if (title) title.textContent = t('processingTitle');
     var list = $('#processing-steps');
     list.innerHTML = '';
-    steps.forEach(function (step) {
+    steps.forEach(function (stepKey) {
       var li = document.createElement('li');
-      li.innerHTML = '<span class="step-icon" aria-hidden="true"></span><span>' + esc(step) + '</span>';
+      li.innerHTML = '<span class="step-icon" aria-hidden="true"></span><span>' + esc(t(stepKey)) + '</span>';
       list.appendChild(li);
     });
   }
@@ -1099,6 +1718,8 @@
 
   function runProcessing(steps, work) {
     state.busy = true;
+    state.processingKeys = steps;
+    state.processingIdx = 0;
     renderProcessing(steps);
     showScreen('processing');
     var list = $('#processing-steps');
@@ -1106,6 +1727,7 @@
     markSteps(list, 0);
     var timer = setInterval(function () {
       idx = Math.min(steps.length - 1, idx + 1);
+      state.processingIdx = idx;
       markSteps(list, idx);
     }, 620);
     var minDuration = wait(Math.max(1100, steps.length * 560));
@@ -1302,37 +1924,24 @@
     state.pendingAnalysis = false;
     consumeTrial(state.photos.length);
     renderTrialStatus();
-    var steps = [
-      'Reading photo info & EXIF GPS…',
-      'Identifying spot…',
-      'Estimating costs…',
-      'Building route…'
-    ];
+    var steps = ['stepReading', 'stepIdentifying', 'stepEstimating', 'stepBuilding'];
     return runProcessing(steps, function () {
       return callAnalyzeApi().then(function (live) {
         if (live) {
           state.source = 'live';
           state.places = buildPlacesFromLive(live);
-          state.notice = {
-            type: 'info',
-            text: 'Live AI analysis complete. Admission fees, meal averages and opening hours come from our curated Korea database — tap Change if any place looks wrong.'
-          };
+          state.notice = { type: 'info', key: 'noticeLive' };
         } else {
           state.source = 'demo';
           state.places = buildPlacesFromDemo();
-          state.notice = {
-            type: 'demo',
-            text: state.apiBase
-              ? 'Demo mode: Live AI could not be reached — your uploaded photo was not analyzed visually. Pick the right spot below or check your Worker in ⚙️ Settings.'
-              : 'Demo mode: Live AI is not connected yet — your uploaded photo was not analyzed visually. Pick the right spot below or connect your Worker in ⚙️ Settings.'
-          };
+          state.notice = { type: 'demo', key: state.apiBase ? 'noticeDemoReachable' : 'noticeDemoNoAI' };
         }
         state.shared = false;
         state.mode = 'full_day';
       });
     }).then(function () {
       finishAnalysis();
-      if (!selectedSpots().length) toast('Pick a place for each photo to build your route.');
+      if (!selectedSpots().length) toast(t('toastPickPlace'));
     });
   }
 
@@ -1341,15 +1950,10 @@
     var sample = SAMPLES[key] || SAMPLES['seoul-classics'];
     var ids = sample.ids.filter(function (id) { return state.byId.has(id); });
     if (!ids.length) {
-      toast('Sample data is unavailable right now.');
+      toast(t('toastSampleUnavailable'));
       return Promise.resolve();
     }
-    var steps = [
-      'Reading photo metadata (sample set)…',
-      'Identifying spot…',
-      'Estimating costs…',
-      'Building route…'
-    ];
+    var steps = ['stepReadingSample', 'stepIdentifying', 'stepEstimating', 'stepBuilding'];
     return runProcessing(steps, function () {
       return wait(300).then(function () {
         state.places = ids.map(function (id, i) {
@@ -1366,10 +1970,7 @@
         state.source = 'sample';
         state.shared = false;
         state.mode = 'full_day';
-        state.notice = {
-          type: 'info',
-          text: 'Demo sample — the “' + sample.label + '” photos were identified from our Korea spot database. Swap any place, add a stop, or switch between half-day and full-day below.'
-        };
+        state.notice = { type: 'info', key: 'noticeSample', params: { sample: key } };
       });
     }).then(function () {
       finishAnalysis();
@@ -1492,6 +2093,13 @@
   /* Rendering: banner, cards, timeline, budget                          */
   /* ------------------------------------------------------------------ */
 
+  function noticeText(n) {
+    if (!n) return '';
+    if (n.key === 'noticeSample') return t('noticeSample', { label: sampleLabel(n.params && n.params.sample) });
+    if (n.key) return t(n.key, n.params);
+    return n.text || '';
+  }
+
   function renderBanner() {
     var el = $('#results-banner');
     if (!state.notice) {
@@ -1500,7 +2108,7 @@
       return;
     }
     el.className = 'notice ' + (state.notice.type || 'info');
-    el.textContent = state.notice.text;
+    el.textContent = noticeText(state.notice);
   }
 
   function renderModeToggle() {
@@ -1522,15 +2130,23 @@
         btn.setAttribute('data-mode', 'multi_day');
         btn.setAttribute('data-days', String(d));
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        btn.innerHTML = '<span aria-hidden="true">' + (unlocked ? '🗓️' : '🔒') + '</span> ' + d + '-Day';
+        btn.innerHTML = '<span aria-hidden="true">' + (unlocked ? '🗓️' : '🔒') + '</span> ' + esc(t('multiDayBtn', { d: d }));
         row.appendChild(btn);
       });
     }
     var hint = $('#multi-day-hint');
     if (hint) {
-      if (!state.activePass) hint.textContent = '3 to 30-day itineraries are included with a Travel Pass — tap a day count to see passes.';
-      else if (state.activePass.tier === BETA_TIER) hint.textContent = 'Beta Preview Pass · 3 to 30-day itineraries unlocked on this device.';
-      else hint.textContent = state.activePass.name + ' · multi-day itineraries up to ' + limit + ' days.';
+      if (!state.activePass) {
+        hint.textContent = t('multiDayHintLocked');
+      } else if (state.activePass.tier === BETA_TIER) {
+        hint.textContent = t('multiDayHintBeta');
+      } else {
+        var pdef = findPass(state.activePass.tier);
+        hint.textContent = t('multiDayHintPass', {
+          name: pdef ? displayPassName(pdef) : state.activePass.name,
+          limit: limit
+        });
+      }
     }
   }
 
@@ -1562,22 +2178,22 @@
       var slice = limit ? matches.slice(0, limit - shown) : matches;
       if (slice.length < matches.length) truncated = true;
       shown += slice.length;
-      parts.push('<optgroup label="' + esc(group.city) + '">');
+      parts.push('<optgroup label="' + esc(cityLabel(group.city)) + '">');
       slice.forEach(function (s) {
         parts.push('<option value="' + esc(s.id) + '"' + (s.id === selectedId ? ' selected' : '') + '>' + esc(spotLabel(s)) + '</option>');
       });
       parts.push('</optgroup>');
     });
-    if (tokens.length && truncated) parts.push('<option value="" disabled>… type more to narrow (' + state.spots.length + ' places in total)</option>');
+    if (tokens.length && truncated) parts.push('<option value="" disabled>' + esc(t('narrowHint', { n: state.spots.length })) + '</option>');
     return parts.join('');
   }
 
   function sourceBadge(source) {
-    if (source === 'sample') return '<span class="badge badge-src demo">Sample photo</span>';
-    if (source === 'demo') return '<span class="badge badge-src demo">Demo match</span>';
-    if (source === 'ai_estimate') return '<span class="badge badge-src">AI estimate</span>';
-    if (source === 'shared') return '<span class="badge badge-src">Shared plan</span>';
-    return '<span class="badge badge-src">Curated DB</span>';
+    if (source === 'sample') return '<span class="badge badge-src demo">' + esc(t('sourceSample')) + '</span>';
+    if (source === 'demo') return '<span class="badge badge-src demo">' + esc(t('sourceDemo')) + '</span>';
+    if (source === 'ai_estimate') return '<span class="badge badge-src">' + esc(t('sourceAi')) + '</span>';
+    if (source === 'shared') return '<span class="badge badge-src">' + esc(t('sourceShared')) + '</span>';
+    return '<span class="badge badge-src">' + esc(t('sourceCurated')) + '</span>';
   }
 
   function buildPlaceCard(place, index) {
@@ -1591,37 +2207,35 @@
 
     var badges =
       '<span class="badge badge-num">' + (index + 1) + '</span>' +
-      '<span class="badge badge-cat">' + esc(cat.icon + ' ' + cat.label) + '</span>' +
-      '<span class="badge badge-conf ' + conf.cls + '">' + esc(conf.label) + '</span>' +
+      '<span class="badge badge-cat">' + esc(cat.icon + ' ' + categoryLabel(cat)) + '</span>' +
+      '<span class="badge badge-conf ' + conf.cls + '">' + esc(confidenceLabel(conf)) + '</span>' +
       sourceBadge(place.source) +
-      (place.gpsAssisted ? '<span class="badge badge-src">GPS-assisted</span>' : '');
+      (place.gpsAssisted ? '<span class="badge badge-src">' + esc(t('badgeGpsAssisted')) + '</span>' : '');
 
     var meta = '';
     if (spot) {
       // null in the seed DB means "not listed in the source book" — show only what is known.
       var metaParts = [];
       if (isNumber(spot.admission_krw)) {
-        metaParts.push('<span class="meta-item meta-admission">🎫 ' + (spot.admission_krw > 0 ? E.formatWon(spot.admission_krw) : 'Free') + '</span>');
+        metaParts.push('<span class="meta-item meta-admission">🎫 ' + (spot.admission_krw > 0 ? E.formatWon(spot.admission_krw) : esc(t('metaFree'))) + '</span>');
       }
       if (isNumber(spot.avg_food_krw) && spot.avg_food_krw > 0) {
-        metaParts.push('<span class="meta-item meta-meal">🍜 meal ~' + E.formatWon(spot.avg_food_krw) + '</span>');
+        metaParts.push('<span class="meta-item meta-meal">' + esc(t('metaMeal', { v: E.formatWon(spot.avg_food_krw) })) + '</span>');
       }
       if (isNumber(spot.duration_min)) {
-        metaParts.push('<span class="meta-item meta-duration">⏱ ' + spot.duration_min + ' min</span>');
+        metaParts.push('<span class="meta-item meta-duration">' + esc(t('metaDuration', { n: spot.duration_min })) + '</span>');
       } else {
-        metaParts.push('<span class="meta-item meta-duration">⏱ ~60 min (est.)</span>');
+        metaParts.push('<span class="meta-item meta-duration">' + esc(t('metaDurationEst')) + '</span>');
       }
       meta = '<p class="place-meta">' + metaParts.join('') + '</p>';
     }
 
-    var note = place.note ? '<p class="place-note">' + esc(place.note) + '</p>' : '';
-    var notInDb = !spot
-      ? '<p class="place-tip"><strong>Not in our route database yet.</strong> Choose the closest place below to add it to your route and budget.</p>'
-      : '';
+    var note = place.note ? '<p class="place-note">' + esc(localizeNote(place.note)) + '</p>' : '';
+    var notInDb = !spot ? '<p class="place-tip">' + t('notInDb') + '</p>' : '';
     var tour = place.tourInfo;
     var tourHtml = '';
     if (tour) {
-      var tourHead = '<p class="tour-info-head">🗺️ Korea Tourism Organization TourAPI</p>';
+      var tourHead = '<p class="tour-info-head">' + esc(t('tourHead')) + '</p>';
       var tourMetaBits = [];
       if (tour.title) tourMetaBits.push('<strong>' + esc(tour.title) + '</strong>');
       if (tour.address) tourMetaBits.push('📍 ' + esc(tour.address));
@@ -1633,7 +2247,7 @@
         (tour.overview ? '<p class="tour-info-overview">' + esc(String(tour.overview).slice(0, 260)) + '</p>' : '') +
         '</div>';
     }
-    var tip = spot && spot.tips_en ? '<p class="place-tip"><strong>Tip:</strong> ' + esc(spot.tips_en) + '</p>' : '';
+    var tip = spot && spot.tips_en ? '<p class="place-tip"><strong>' + esc(t('tipLabel')) + '</strong> ' + esc(spot.tips_en) + '</p>' : '';
 
     var altIds = (place.alternatives || []).filter(function (id) { return id !== place.spotId && state.byId.has(id); });
     if (!spot && place.suggestionId && state.byId.has(place.suggestionId) && altIds.indexOf(place.suggestionId) === -1) {
@@ -1642,17 +2256,21 @@
     var altHtml = '';
     if (altIds.length) {
       altHtml =
-        '<div class="alt-row"><span>' + (spot ? 'Not this one? Try:' : 'Did you mean:') + '</span>' +
+        '<div class="alt-row"><span>' + esc(spot ? t('notThisOne') : t('didYouMean')) + '</span>' +
         altIds.map(function (id) {
           var s = state.byId.get(id);
-          return '<button type="button" class="chip alt-chip" data-key="' + esc(place.key) + '" data-spot="' + esc(id) + '">' + esc(s.name_en) + '</button>';
+          return '<button type="button" class="chip alt-chip" data-key="' + esc(place.key) + '" data-spot="' + esc(id) + '">' + esc(spotShortName(s)) + '</button>';
         }).join('') +
         '</div>';
     }
 
     var guide = spot && spot.blog_url
-      ? '<a class="btn btn-small btn-outline" href="' + esc(spot.blog_url) + '" target="_blank" rel="noopener noreferrer">📖 Read the Guide</a>'
+      ? '<a class="btn btn-small btn-outline" href="' + esc(spot.blog_url) + '" target="_blank" rel="noopener noreferrer">' + esc(t('readGuide')) + '</a>'
       : '';
+
+    var primaryName = displayName(place.name_en, place.name_ko);
+    var secondName = secondaryName(place.name_en, place.name_ko);
+    var filterPlaceholder = t('filterPlaces', { n: isKo() ? E.formatNumber(state.spots.length) : state.spots.length });
 
     var article = document.createElement('article');
     article.className = 'place-card conf-' + conf.cls;
@@ -1661,14 +2279,14 @@
       '<div class="place-thumb">' + thumb + '</div>' +
       '<div class="place-body">' +
         '<div class="place-badges">' + badges + '</div>' +
-        '<h4 class="place-name">' + esc(place.name_en) + (place.name_ko ? '<span class="ko">' + esc(place.name_ko) + '</span>' : '') + '</h4>' +
+        '<h4 class="place-name">' + esc(primaryName) + (secondName ? '<span class="ko">' + esc(secondName) + '</span>' : '') + '</h4>' +
         note + meta + notInDb + tourHtml + tip +
         '<div class="place-actions">' +
           '<div class="swap-wrap">' +
-            '<label for="swap-' + esc(place.key) + '">Change place</label>' +
-            '<input id="filter-' + esc(place.key) + '" class="place-filter text-input" type="search" data-key="' + esc(place.key) + '" placeholder="🔍 Filter ' + state.spots.length + ' places…" aria-label="Filter places for this card" autocomplete="off">' +
+            '<label for="swap-' + esc(place.key) + '">' + esc(t('changePlace')) + '</label>' +
+            '<input id="filter-' + esc(place.key) + '" class="place-filter text-input" type="search" data-key="' + esc(place.key) + '" placeholder="' + esc(filterPlaceholder) + '" aria-label="' + esc(t('filterPlacesAria')) + '" autocomplete="off">' +
             '<select id="swap-' + esc(place.key) + '" class="select swap-select" data-key="' + esc(place.key) + '">' +
-              optionListHtml(place.spotId || '', place.spotId ? '' : '— Choose a place —') +
+              optionListHtml(place.spotId || '', place.spotId ? '' : t('choosePlace')) +
             '</select>' +
           '</div>' +
           guide +
@@ -1682,14 +2300,14 @@
     var wrap = $('#place-cards');
     wrap.innerHTML = '';
     if (!state.places.length) {
-      wrap.innerHTML = '<div class="empty-state">No places to show yet.</div>';
+      wrap.innerHTML = '<div class="empty-state">' + esc(t('noPlacesYet')) + '</div>';
     } else {
       state.places.forEach(function (place, i) {
         wrap.appendChild(buildPlaceCard(place, i));
       });
     }
     var n = state.places.length;
-    $('#places-count').textContent = n + (n === 1 ? ' place' : ' places');
+    $('#places-count').textContent = t(n === 1 ? 'placesCountOne' : 'placesCountMany', { n: n });
   }
 
   function renderAddPlace() {
@@ -1698,7 +2316,7 @@
     var used = {};
     selectedSpots().forEach(function (s) { used[s.id] = true; });
     var searchEl = $('#add-place-search');
-    sel.innerHTML = optionListHtml('', 'Select a place to add…', searchEl ? searchEl.value : '', used);
+    sel.innerHTML = optionListHtml('', t('addPlacePlaceholder'), searchEl ? searchEl.value : '', used);
     sel.disabled = state.places.length >= maxPlaces();
   }
 
@@ -1713,7 +2331,7 @@
       if (state.places[i].key === key) { place = state.places[i]; break; }
     }
     var current = place ? (place.spotId || '') : sel.value;
-    sel.innerHTML = optionListHtml(current, current ? '' : '— Choose a place —', input.value);
+    sel.innerHTML = optionListHtml(current, current ? '' : t('choosePlace'), input.value);
     if (current) sel.value = current;
   }
 
@@ -1721,25 +2339,25 @@
     var li = document.createElement('li');
     li.className = 'tl-leg';
     var icon = leg.mode === 'walk' ? '🚶' : leg.mode === 'ktx' ? '🚄' : leg.mode === 'bus' ? '🚌' : leg.mode === 'unknown' ? '❓' : '🚇';
-    var fare = leg.mode === 'unknown' ? '' : leg.fare_krw > 0 ? E.formatWon(leg.fare_krw) : 'Free';
+    var fare = leg.mode === 'unknown' ? '' : leg.fare_krw > 0 ? E.formatWon(leg.fare_krw) : esc(t('metaFree'));
     var taxi = leg.taxi_krw
-      ? '<span class="taxi-alt-line">🚕 Taxi instead: <strong>~' + E.formatWon(leg.taxi_krw) + '</strong> · ' + leg.taxi_minutes + ' min</span>'
+      ? '<span class="taxi-alt-line">' + t('taxiInstead', { fare: E.formatWon(leg.taxi_krw), min: leg.taxi_minutes }) + '</span>'
       : '';
-    var wait = leg.wait_min ? '<span>⏳ Opens later — wait about ' + leg.wait_min + ' min</span>' : '';
+    var wait = leg.wait_min ? '<span>' + esc(t('waitOpens', { min: leg.wait_min })) + '</span>' : '';
     var distance = '';
     if (isNumber(leg.distance_km)) {
-      distance = '<span class="taxi-alt-line">📏 ' + leg.distance_km + ' km apart' + wait + '</span>';
+      distance = '<span class="taxi-alt-line">' + esc(t('kmApart', { km: leg.distance_km })) + wait + '</span>';
     } else if (wait) {
       distance = '<span class="taxi-alt-line">' + wait + '</span>';
     }
-    var timeLabel = leg.minutes > 0 ? leg.minutes + ' min' : '—';
+    var timeLabel = leg.minutes > 0 ? esc(durationText(leg.minutes)) : '—';
     li.innerHTML =
       '<div class="tl-time">' + timeLabel + '</div>' +
       '<div class="tl-dot" aria-hidden="true"></div>' +
       '<div class="tl-card">' +
-        '<div class="tl-head"><strong>' + icon + ' ' + esc(leg.label) + '</strong><span class="cost tl-fare">' + fare + '</span></div>' +
+        '<div class="tl-head"><strong>' + icon + ' ' + esc(localizeLegLabel(leg)) + '</strong><span class="cost tl-fare">' + fare + '</span></div>' +
         '<p class="tl-meta">' +
-          '<span>' + esc(leg.detail) + '</span>' +
+          '<span>' + esc(localizeLegDetail(leg)) + '</span>' +
           distance +
           taxi +
         '</p>' +
@@ -1751,54 +2369,68 @@
     var li = document.createElement('li');
     li.className = 'tl-stop';
     var admission = isNumber(stop.admission_krw)
-      ? (stop.admission_krw > 0 ? E.formatWon(stop.admission_krw) : 'Free entry')
-      : 'Admission not listed';
+      ? (stop.admission_krw > 0 ? E.formatWon(stop.admission_krw) : esc(t('freeEntry')))
+      : esc(t('admissionNotListed'));
     var hours = stop.open_hours ? ' · 🕘 ' + esc(stop.open_hours) : '';
     var station = stop.nearest_station ? '<span>📍 ' + esc(stop.nearest_station) + '</span>' : '';
+    var primaryName = displayName(stop.name_en, stop.name_ko);
+    var secondName = secondaryName(stop.name_en, stop.name_ko);
+    var warning = localizeWarning(stop.warning);
     li.innerHTML =
-      '<div class="tl-time">' + stop.arrive + '<small>to ' + stop.leave + '</small></div>' +
+      '<div class="tl-time">' + stop.arrive + '<small>' + esc(t('toTime', { time: stop.leave })) + '</small></div>' +
       '<div class="tl-dot" aria-hidden="true"></div>' +
       '<div class="tl-card">' +
         '<div class="tl-head">' +
-          '<strong>' + stop.order + '. ' + esc(stop.name_en) + (stop.name_ko ? '<span class="ko">' + esc(stop.name_ko) + '</span>' : '') + '</strong>' +
-          '<span class="tl-pill">' + stop.duration_min + ' min</span>' +
+          '<strong>' + stop.order + '. ' + esc(primaryName) + (secondName ? '<span class="ko">' + esc(secondName) + '</span>' : '') + '</strong>' +
+          '<span class="tl-pill">' + esc(durationText(stop.duration_min)) + '</span>' +
         '</div>' +
         '<p class="tl-meta">' +
           '<span class="tl-cost-line">🎫 <strong class="tl-admission">' + admission + '</strong>' + hours + '</span>' +
           station +
-          (stop.best_time_en ? '<span>⭐ Best: ' + esc(stop.best_time_en) + '</span>' : '') +
+          (stop.best_time_en ? '<span>' + esc(t('bestTime', { v: stop.best_time_en })) + '</span>' : '') +
         '</p>' +
-        (stop.warning ? '<p class="tl-warning">⚠️ ' + esc(stop.warning) + '</p>' : '') +
+        (warning ? '<p class="tl-warning">⚠️ ' + esc(warning) + '</p>' : '') +
       '</div>';
     return li;
   }
 
   function dayDateLabel(dateStr) {
-    if (!dateStr) return '';
-    var d = new Date(dateStr + 'T12:00:00');
-    if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    return formatDate(dateStr, 'short');
+  }
+
+  function daySummaryText(day) {
+    if (day.empty) return t('dayFreeSummary');
+    var cities = cityLabels(day.cities);
+    var time = (day.start_time || '') + '–' + (day.end_time || '');
+    return t(cities.length ? 'daySummary' : 'daySummaryNoCity', {
+      stops: stopsText(day.stops.length),
+      cities: cities.join(' → '),
+      time: time
+    });
   }
 
   function renderMultiDayTimeline(tl, plan) {
-    $('#route-summary').textContent =
-      plan.day_count + '-day itinerary · ' + plan.total_stops + (plan.total_stops === 1 ? ' stop' : ' stops') +
-      ' · ' + plan.active_days + (plan.active_days === 1 ? ' active day' : ' active days');
+    $('#route-summary').textContent = isKo()
+      ? plan.day_count + '일 일정 · ' + stopsText(plan.total_stops) + ' · 일정 있는 날 ' + plan.active_days + '일'
+      : plan.day_count + '-day itinerary · ' + stopsText(plan.total_stops) + ' · ' + plan.active_days + (plan.active_days === 1 ? ' active day' : ' active days');
     var firstDate = plan.days.length && plan.days[0].date ? plan.days[0].date : null;
     var lastDate = plan.days.length && plan.days[plan.days.length - 1].date ? plan.days[plan.days.length - 1].date : null;
     $('#route-date-note').textContent = firstDate
-      ? 'Planned for ' + dayDateLabel(firstDate) + (lastDate && lastDate !== firstDate ? ' – ' + dayDateLabel(lastDate) : '') + ' — opening-day warnings use each day’s date.'
+      ? (lastDate && lastDate !== firstDate
+        ? t('dateNoteRange', { range: dayDateLabel(firstDate) + ' – ' + dayDateLabel(lastDate) })
+        : t('dateNoteSingle', { date: dayDateLabel(firstDate) }))
       : '';
 
     plan.days.forEach(function (day) {
       var head = document.createElement('li');
       head.className = 'tl-day-head' + (day.empty ? ' empty' : '');
-      var dayLabel = 'Day ' + day.day + (day.date ? ' · ' + dayDateLabel(day.date) : '');
-      var cityText = day.cities && day.cities.length ? day.cities.join(' → ') : 'Free day';
+      var dayLabel = t('dayLabel', { n: day.day }) + (day.date ? ' · ' + dayDateLabel(day.date) : '');
+      var cityText = day.cities && day.cities.length ? cityLabels(day.cities).join(' → ') : t('freeDay');
       var costLine = day.empty ? '' : krwRange(day.budget.total.krw_low, day.budget.total.krw_high) + ' · ≈ ' + usdRange(day.budget.total.usd_low, day.budget.total.usd_high);
+      var summaryText = isKo() ? daySummaryText(day) : day.summary;
       head.innerHTML =
         '<div class="tl-day-badge">' + esc(dayLabel) + '</div>' +
-        '<div class="tl-day-info"><strong>' + esc(cityText) + '</strong><span>' + esc(day.summary) + '</span></div>' +
+        '<div class="tl-day-info"><strong>' + esc(cityText) + '</strong><span>' + esc(summaryText) + '</span></div>' +
         (costLine ? '<div class="tl-day-cost">' + esc(costLine) + '</div>' : '');
       tl.appendChild(head);
       if (day.empty) return;
@@ -1809,7 +2441,7 @@
       if (day.skipped_spot_ids && day.skipped_spot_ids.length) {
         var note = document.createElement('li');
         note.className = 'empty-state';
-        note.textContent = 'Day ' + day.day + ' fits ' + day.stops.length + ' of ' + (day.stops.length + day.skipped_spot_ids.length) + ' places.';
+        note.textContent = t('dayFits', { day: day.day, n: day.stops.length, total: day.stops.length + day.skipped_spot_ids.length });
         tl.appendChild(note);
       }
     });
@@ -1820,7 +2452,7 @@
     tl.innerHTML = '';
     var trip = state.trip;
     if (!trip || !trip.plan.stops.length) {
-      tl.innerHTML = '<li class="empty-state">Choose at least one place to see your route.</li>';
+      tl.innerHTML = '<li class="empty-state">' + esc(t('choosePlaceForRoute')) + '</li>';
       $('#route-summary').textContent = '';
       $('#route-date-note').textContent = '';
       return;
@@ -1830,13 +2462,13 @@
       renderMultiDayTimeline(tl, plan);
       return;
     }
-    $('#route-summary').textContent =
-      (plan.mode === 'half_day' ? 'Half-day' : 'Full day') + ' · ' + plan.start_time + '–' + plan.end_time +
-      ' · ' + plan.stops.length + (plan.stops.length === 1 ? ' stop' : ' stops');
-    var dateObj = new Date(todayLocal() + 'T12:00:00');
-    $('#route-date-note').textContent =
-      'Planned for ' + dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) +
-      ' — opening-day warnings use this date.';
+    $('#route-summary').textContent = t('routeSummarySingle', {
+      mode: plan.mode === 'half_day' ? t('halfDay') : t('fullDay'),
+      start: plan.start_time,
+      end: plan.end_time,
+      stops: stopsText(plan.stops.length)
+    });
+    $('#route-date-note').textContent = t('dateNoteSingle', { date: formatDate(todayLocal(), 'long') });
 
     plan.stops.forEach(function (stop) {
       if (stop.leg) tl.appendChild(legHtml(stop.leg));
@@ -1846,8 +2478,7 @@
     if (plan.skipped_spot_ids && plan.skipped_spot_ids.length) {
       var li = document.createElement('li');
       li.className = 'empty-state';
-      li.textContent = 'Half-day plans fit ' + plan.stops.length + ' of your ' + (plan.stops.length + plan.skipped_spot_ids.length) +
-        ' places — switch to Full day to include the rest.';
+      li.textContent = t('halfDayFits', { n: plan.stops.length, total: plan.stops.length + plan.skipped_spot_ids.length });
       tl.appendChild(li);
     }
   }
@@ -1857,7 +2488,7 @@
     body.innerHTML = '';
     var trip = state.trip;
     if (!trip || !trip.budget.rows.length) {
-      body.innerHTML = '<tr><td colspan="3" class="empty-state">Add a place to see the budget.</td></tr>';
+      body.innerHTML = '<tr><td colspan="3" class="empty-state">' + esc(t('budgetEmpty')) + '</td></tr>';
       $('#taxi-alt').textContent = '';
       $('#budget-note').textContent = '';
       return;
@@ -1870,38 +2501,41 @@
         var trd = document.createElement('tr');
         trd.className = 'budget-day-row';
         trd.innerHTML =
-          '<th scope="row">Day ' + day.day + (day.cities.length ? ' · ' + esc(day.cities.join(' → ')) : '') +
-            '<small>' + day.stops.length + (day.stops.length === 1 ? ' stop' : ' stops') + ' · ' + esc(day.start_time + '–' + day.end_time) + '</small></th>' +
+          '<th scope="row">' + esc(t('dayLabel', { n: day.day }) + (day.cities.length ? ' · ' + cityLabels(day.cities).join(' → ') : '')) +
+            '<small>' + esc(stopsText(day.stops.length) + ' · ' + day.start_time + '–' + day.end_time) + '</small></th>' +
           '<td class="num">' + krwRange(day.budget.total.krw_low, day.budget.total.krw_high) + '</td>' +
           '<td class="num">' + usdRange(day.budget.total.usd_low, day.budget.total.usd_high) + '</td>';
         body.appendChild(trd);
       });
       var sep = document.createElement('tr');
       sep.className = 'budget-combined-row';
-      sep.innerHTML = '<th colspan="3">All ' + plan.day_count + ' days combined (per person)</th>';
+      sep.innerHTML = '<th colspan="3">' + esc(t('allDaysCombined', { n: plan.day_count })) + '</th>';
       body.appendChild(sep);
     }
     b.rows.forEach(function (row) {
+      var lr = localizeBudgetRow(row, trip);
       var tr = document.createElement('tr');
       tr.innerHTML =
-        '<th scope="row">' + esc(row.label) + '<small>' + esc(row.basis) + '</small></th>' +
+        '<th scope="row">' + esc(lr.label) + '<small>' + esc(lr.basis) + '</small></th>' +
         '<td class="num">' + krwRange(row.krw_low, row.krw_high) + '</td>' +
         '<td class="num">' + usdRange(row.usd_low, row.usd_high) + '</td>';
       body.appendChild(tr);
     });
     var totalTr = document.createElement('tr');
     totalTr.className = 'total';
+    var subText = (plan && plan.mode === 'multi_day')
+      ? t('totalSubMulti', { days: plan.day_count, n: b.rows.length })
+      : t('totalSubRange', { n: b.rows.length });
     totalTr.innerHTML =
-      '<th scope="row">Total per person<small>' + (plan && plan.mode === 'multi_day' ? plan.day_count + ' days · ' : 'Estimate range · ') + b.rows.length + ' items</small></th>' +
+      '<th scope="row">' + esc(t('totalPerPerson')) + '<small>' + esc(subText) + '</small></th>' +
       '<td class="num">' + krwRange(b.total.krw_low, b.total.krw_high) + '</td>' +
       '<td class="num usd">' + usdRange(b.total.usd_low, b.total.usd_high) + '</td>';
     body.appendChild(totalTr);
 
     $('#taxi-alt').textContent = b.taxi_alternative_krw
-      ? '🚕 Taxi for every leg instead: about ' + E.formatWon(b.taxi_alternative_krw) + ' (daytime meter, before the 22:00 night surcharge).'
+      ? t('taxiAltNote', { v: E.formatWon(b.taxi_alternative_krw) })
       : '';
-    $('#budget-note').textContent =
-      '1 USD ≈ ₩' + E.formatNumber(b.fx_rate) + ' · Seoul subway ₩1,550 / bus ₩1,500 · Busan metro ₩1,600 · Taxi base ₩4,800 (first 1.6 km) · Estimates only — prices checked Dec 2026. Estimated from 2026 visitor data. Actual prices and hours may vary.';
+    $('#budget-note').textContent = t('budgetNote', { fx: E.formatNumber(b.fx_rate) });
   }
 
   function renderResults() {
@@ -1947,18 +2581,18 @@
     var spot = state.byId.get(spotId);
     if (!spot) return;
     if (state.places.length >= maxPlaces()) {
-      toast('You can plan up to ' + maxPlaces() + ' places at once' + (hasPass() ? ' with your Travel Pass.' : ' — a Travel Pass unlocks multi-day routes with more places.'));
+      toast(t(hasPass() ? 'toastMaxPlacesPass' : 'toastMaxPlaces', { n: maxPlaces() }));
       return;
     }
     var exists = state.places.some(function (p) { return p.spotId === spot.id; });
     if (exists) {
-      toast('That place is already on your route.');
+      toast(t('toastAlreadyOnRoute'));
       return;
     }
     state.places.push(placeFromSpot(spot, { confidence: 'high', source: 'curated_db', note: 'Added by you.' }));
     rebuildTrip();
     renderResults();
-    toast(spot.name_en + ' added to your route');
+    toast(t('toastPlaceAdded', { name: spotShortName(spot) }));
   }
 
   function suggestedPassForDays(days) {
@@ -2029,28 +2663,33 @@
 
   function copyShare() {
     if (!selectedSpots().length) {
-      toast('Add at least one place to share a plan.');
+      toast(t('toastAddPlaceToShare'));
       return;
     }
-    codeCopy(buildShareUrl(), 'Link copied! Paste it to share your plan.');
+    codeCopy(buildShareUrl(), t('toastLinkCopied'));
   }
 
   function codeCopy(text, successMessage) {
     copyText(text).then(function (ok) {
       if (ok) toast(successMessage, 'success');
-      else toast('Couldn’t copy automatically — please copy from your browser’s share menu.', 'error');
+      else toast(t('toastCopyFailed'), 'error');
     });
   }
 
   function appendStopLines(lines, stop) {
+    var ko = isKo();
     if (stop.leg) {
-      var fare = stop.leg.fare_krw > 0 ? E.formatWon(stop.leg.fare_krw) : 'free';
-      lines.push('   ↳ ' + (stop.leg.interday ? '[Next day transfer] ' : '') + stop.leg.label + ' · ' + stop.leg.minutes + ' min · ' + fare +
-        (stop.leg.taxi_krw ? ' (taxi ~' + E.formatWon(stop.leg.taxi_krw) + ')' : '') + ' · ' + stop.leg.detail);
+      var fare = stop.leg.fare_krw > 0 ? E.formatWon(stop.leg.fare_krw) : t('notesFree');
+      lines.push('   ↳ ' + (stop.leg.interday ? t('notesNextDayTransfer') : '') + localizeLegLabel(stop.leg) + ' · ' + durationText(stop.leg.minutes) + ' · ' + fare +
+        (stop.leg.taxi_krw ? t('notesTaxi', { v: E.formatWon(stop.leg.taxi_krw) }) : '') + ' · ' + localizeLegDetail(stop.leg));
     }
-    lines.push(stop.order + '. ' + stop.arrive + '–' + stop.leave + '  ' + stop.name_en + (stop.name_ko ? ' (' + stop.name_ko + ')' : '') +
-      ' · ' + (isNumber(stop.admission_krw) ? (stop.admission_krw > 0 ? E.formatWon(stop.admission_krw) : 'Free') : 'Admission not listed') +
-      (stop.warning ? ' · ⚠ ' + stop.warning : ''));
+    var stopName = ko
+      ? displayName(stop.name_en, stop.name_ko) + (stop.name_ko && stop.name_en ? ' (' + stop.name_en + ')' : '')
+      : stop.name_en + (stop.name_ko ? ' (' + stop.name_ko + ')' : '');
+    var admission = isNumber(stop.admission_krw) ? (stop.admission_krw > 0 ? E.formatWon(stop.admission_krw) : t('metaFree')) : t('admissionNotListed');
+    lines.push(stop.order + '. ' + stop.arrive + '–' + stop.leave + '  ' + stopName +
+      ' · ' + admission +
+      (stop.warning ? ' · ⚠ ' + localizeWarning(stop.warning) : ''));
     if (stop.nearest_station) lines.push('   📍 ' + stop.nearest_station);
   }
 
@@ -2059,43 +2698,51 @@
     if (!trip || !trip.plan.stops.length) return '';
     var plan = trip.plan;
     var b = trip.budget;
+    var ko = isKo();
     var lines = [];
     if (plan.mode === 'multi_day') {
-      lines.push('SnapTrip Korea — ' + plan.day_count + '-day itinerary · ' + plan.total_stops + (plan.total_stops === 1 ? ' stop' : ' stops') +
-        (plan.date ? ' · starts ' + plan.date : ''));
+      var headStops = ko ? plan.total_stops + '곳' : stopsText(plan.total_stops);
+      lines.push('SnapTrip Korea — ' + (ko
+        ? plan.day_count + '일 일정 · ' + headStops + (plan.date ? ' · ' + plan.date + ' 시작' : '')
+        : plan.day_count + '-day itinerary · ' + headStops + (plan.date ? ' · starts ' + plan.date : '')));
       plan.days.forEach(function (day) {
         lines.push('');
-        lines.push('Day ' + day.day + (day.date ? ' (' + day.date + ')' : '') + ' · ' + (day.cities.length ? day.cities.join(' → ') : 'Free day'));
+        lines.push(ko
+          ? t('dayLabel', { n: day.day }) + (day.date ? ' (' + day.date + ')' : '') + ' · ' + (day.cities.length ? cityLabels(day.cities).join(' → ') : t('freeDay'))
+          : 'Day ' + day.day + (day.date ? ' (' + day.date + ')' : '') + ' · ' + (day.cities.length ? day.cities.join(' → ') : 'Free day'));
         if (day.empty) {
-          lines.push('   Free day — add another place or explore freely.');
+          lines.push(t('notesDayFree'));
           return;
         }
-        lines.push('   ' + day.summary + ' · Day estimate: ' + krwRange(day.budget.total.krw_low, day.budget.total.krw_high) + ' (≈ ' + usdRange(day.budget.total.usd_low, day.budget.total.usd_high) + ')');
+        lines.push('   ' + (ko ? daySummaryText(day) : day.summary) + t('notesDayEstimate') + krwRange(day.budget.total.krw_low, day.budget.total.krw_high) + ' (≈ ' + usdRange(day.budget.total.usd_low, day.budget.total.usd_high) + ')');
         day.stops.forEach(function (stop) { appendStopLines(lines, stop); });
       });
     } else {
-      var dateObj = new Date(todayLocal() + 'T12:00:00');
-      lines.push('SnapTrip Korea — ' + (plan.mode === 'half_day' ? 'Half-day' : 'Full-day') + ' plan · ' +
-        dateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) +
-        ' · ' + plan.start_time + '–' + plan.end_time);
+      lines.push('SnapTrip Korea — ' + t(plan.mode === 'half_day' ? 'notesHalfDayPlan' : 'notesFullDayPlan', {
+        date: formatDate(todayLocal(), 'short'),
+        start: plan.start_time,
+        end: plan.end_time
+      }));
       plan.stops.forEach(function (stop) { appendStopLines(lines, stop); });
     }
     lines.push('');
-    lines.push('Budget per person' + (plan.mode === 'multi_day' ? ' (' + plan.day_count + ' days)' : '') + ': ' + krwRange(b.total.krw_low, b.total.krw_high) + ' (≈ ' + usdRange(b.total.usd_low, b.total.usd_high) + ')');
+    var daysSuffix = plan.mode === 'multi_day' ? t('notesDaysSuffix', { n: plan.day_count }) : '';
+    lines.push(t('notesBudgetPerPerson', { days: daysSuffix }) + krwRange(b.total.krw_low, b.total.krw_high) + ' (≈ ' + usdRange(b.total.usd_low, b.total.usd_high) + ')');
     b.rows.forEach(function (r) {
-      lines.push('  - ' + r.label + ': ' + krwRange(r.krw_low, r.krw_high) + ' (≈ ' + usdRange(r.usd_low, r.usd_high) + ')');
+      var lr = localizeBudgetRow(r, trip);
+      lines.push('  - ' + lr.label + ': ' + krwRange(r.krw_low, r.krw_high) + ' (≈ ' + usdRange(r.usd_low, r.usd_high) + ')');
     });
-    lines.push('Estimates only · 1 USD ≈ ₩' + E.formatNumber(b.fx_rate));
+    lines.push(t('notesEstimatesOnly', { fx: E.formatNumber(b.fx_rate) }));
     return lines.join('\n');
   }
 
   function copyForNotes() {
     var text = buildNotesText();
     if (!text) {
-      toast('Nothing to copy yet.');
+      toast(t('toastNothingToCopy'));
       return;
     }
-    codeCopy(text, 'Plan text copied for Notion or Notes!');
+    codeCopy(text, t('toastPlanCopied'));
   }
 
   /* ------------------------------------------------------------------ */
@@ -2117,16 +2764,13 @@
       state.days = data.m === 'm' ? Math.max(3, Math.min(30, parseInt(data.d, 10) || 3)) : 3;
       state.source = 'shared';
       state.shared = true;
-      state.notice = {
-        type: 'shared',
-        text: 'You’re viewing a shared trip plan. Tap Change on any place, add a stop, or switch the plan length to make it your own.'
-      };
+      state.notice = { type: 'shared', key: 'noticeShared' };
       rebuildTrip();
       renderResults();
       showScreen('results');
       return true;
     } catch (err) {
-      toast('That shared link looks incomplete — starting fresh.', 'error');
+      toast(t('toastSharedBroken'), 'error');
       clearHash();
       return false;
     }
@@ -2167,6 +2811,14 @@
   /* ------------------------------------------------------------------ */
 
   function wireEvents() {
+    var langToggle = $('#lang-toggle');
+    if (langToggle) {
+      langToggle.addEventListener('click', function (ev) {
+        var btn = ev.target.closest ? ev.target.closest('.lang-btn') : null;
+        if (btn) setLang(btn.getAttribute('data-lang'));
+      });
+    }
+
     $('#btn-settings').addEventListener('click', toggleSettings);
     $('#btn-settings-close').addEventListener('click', closeSettings);
     $('#btn-reset-trial').addEventListener('click', resetTrialAndPass);
@@ -2199,13 +2851,13 @@
         state.apiBase = v;
         writeApiBase(v);
         $('#api-base-input').value = v;
-        toast('Live AI endpoint saved.', 'success');
+        toast(t('toastEndpointSaved'), 'success');
       } else {
         // Empty field = back to the built-in live endpoint.
         state.apiBase = DEFAULT_API_BASE;
         writeApiBase(null);
         $('#api-base-input').value = DEFAULT_API_BASE;
-        toast('Using the built-in live AI endpoint.', 'success');
+        toast(t('toastBuiltinEndpoint'), 'success');
       }
       closeSettings();
       probeApi();
@@ -2216,7 +2868,7 @@
       writeApiBase(DEMO_STORAGE_VALUE);
       $('#api-base-input').value = '';
       closeSettings();
-      toast('Demo mode restored.', 'success');
+      toast(t('toastDemoRestored'), 'success');
       probeApi();
     });
 
@@ -2336,9 +2988,10 @@
   /* ------------------------------------------------------------------ */
 
   function boot() {
+    state.lang = readLang();
     if (!E || !ExifReader) {
       var main = $('#main');
-      if (main) main.innerHTML = '<p class="empty-state">The app scripts could not be loaded. Please reload the page.</p>';
+      if (main) main.innerHTML = '<p class="empty-state">' + esc(t('bootScriptsFailed')) + '</p>';
       return;
     }
     wireEvents();
@@ -2347,7 +3000,8 @@
     state.trialUsed = readTrialUsed();
     state.activePass = readActivePass();
     $('#api-base-input').value = state.apiBase;
-    applyUrlParams();
+    applyUrlParams(); // may switch language via ?lang=ko / ?lang=en
+    applyStaticI18n();
     renderTrialStatus();
     registerServiceWorker();
 
@@ -2373,7 +3027,7 @@
       .catch(function () {
         var main = $('#main');
         if (main) {
-          main.innerHTML = '<div class="notice error" role="alert">We couldn’t load the Korea spot database. Check your connection and reload the page.</div>';
+          main.innerHTML = '<div class="notice error" role="alert">' + esc(t('bootDbFailed')) + '</div>';
         }
       });
   }

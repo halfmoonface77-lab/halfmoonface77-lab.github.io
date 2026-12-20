@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip-link" href="#main" data-i18n="skipToContent">Skip to content</a>
 
   <header class="app-header">
     <div class="brand" aria-label="SnapTrip Korea">
@@ -34,39 +34,45 @@
       </span>
       <span class="brand-text">
         <span class="brand-name">SnapTrip Korea</span>
-        <span class="brand-tag">Your photo is the itinerary.</span>
+        <span class="brand-tag" data-i18n="brandTag">Your photo is the itinerary.</span>
       </span>
     </div>
-    <button id="btn-settings" class="icon-btn" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings-panel">
-      <span aria-hidden="true">⚙️</span>
-    </button>
+    <div class="header-actions">
+      <div id="lang-toggle" class="lang-toggle" role="group" aria-label="Language" data-i18n-aria-label="langToggleAria">
+        <button class="lang-btn" type="button" data-lang="en" aria-pressed="true" aria-label="English">EN</button>
+        <button class="lang-btn" type="button" data-lang="ko" aria-pressed="false" aria-label="한국어">한</button>
+      </div>
+      <button id="btn-settings" class="icon-btn" type="button" aria-label="Settings" data-i18n-aria-label="settingsAria" aria-expanded="false" aria-controls="settings-panel">
+        <span aria-hidden="true">⚙️</span>
+      </button>
+    </div>
   </header>
 
-  <section id="settings-panel" class="settings-panel hidden" aria-label="Settings">
+  <section id="settings-panel" class="settings-panel hidden" aria-label="Settings" data-i18n-aria-label="settingsAria">
     <div class="settings-head">
-      <h2>Settings</h2>
-      <button id="btn-settings-close" class="icon-btn small" type="button" aria-label="Close settings">✕</button>
+      <h2 data-i18n="settingsTitle">Settings</h2>
+      <button id="btn-settings-close" class="icon-btn small" type="button" aria-label="Close settings" data-i18n-aria-label="closeSettingsAria">✕</button>
     </div>
 
     <div id="api-status" class="api-status" role="status">
       <span class="status-dot" aria-hidden="true"></span>
-      <span id="api-status-text">Checking connection…</span>
+      <span id="api-status-text" data-i18n="apiStatusChecking">Checking connection…</span>
     </div>
 
-    <label class="field-label" for="api-base-input">Live AI endpoint <span class="optional">(optional)</span></label>
+    <label class="field-label" for="api-base-input" data-i18n-html="liveAiEndpointLabel">Live AI endpoint <span class="optional">(optional)</span></label>
     <input id="api-base-input" class="text-input" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your-worker.workers.dev">
-    <p class="field-hint">Live AI is on by default. Leave empty and Save to use the built-in live endpoint, or paste your own Cloudflare Worker address to override it. Reset to demo turns live AI off completely — nothing is uploaded. You can also paste the full Worker address including /api.</p>
+    <p class="field-hint" data-i18n="liveAiHint">Live AI is on by default. Leave empty and Save to use the built-in live endpoint, or paste your own Cloudflare Worker address to override it. Reset to demo turns live AI off completely — nothing is uploaded. You can also paste the full Worker address including /api.</p>
     <div class="settings-actions">
-      <button id="btn-save-settings" class="btn btn-primary btn-small" type="button">Save</button>
-      <button id="btn-clear-settings" class="btn btn-ghost btn-small" type="button">Reset to demo</button>
+      <button id="btn-save-settings" class="btn btn-primary btn-small" type="button" data-i18n="save">Save</button>
+      <button id="btn-clear-settings" class="btn btn-ghost btn-small" type="button" data-i18n="resetToDemo">Reset to demo</button>
     </div>
-    <p class="privacy-note small">🔒 Photos are resized on your device to 768px before anything is sent. In live mode they are analyzed in memory and never stored. Demo mode sends nothing at all.</p>
+    <p class="privacy-note small" data-i18n="settingsPrivacy">🔒 Photos are resized on your device to 768px before anything is sent. In live mode they are analyzed in memory and never stored. Demo mode sends nothing at all.</p>
 
     <div class="settings-pass">
-      <p class="field-label">Trial &amp; Travel Pass</p>
+      <p class="field-label" data-i18n="trialPassLabel">Trial &amp; Travel Pass</p>
       <p id="settings-pass-status" class="field-hint">Free trial: 3 of 3 photos left</p>
       <div class="settings-actions">
-        <button id="btn-reset-trial" class="btn btn-ghost btn-small" type="button">Reset trial &amp; beta pass (beta testers)</button>
+        <button id="btn-reset-trial" class="btn btn-ghost btn-small" type="button" data-i18n="resetTrialBtn">Reset trial &amp; beta pass (beta testers)</button>
       </div>
     </div>
   </section>
@@ -75,51 +81,51 @@
     <!-- ============================ UPLOAD SCREEN ============================ -->
     <section id="screen-upload" class="screen">
       <div class="hero">
-        <p class="eyebrow">Korea travel planner</p>
-        <h1>Snap a photo. Get the spot, cost &amp; <span class="hl">plan</span>.</h1>
-        <p class="hero-sub">One photo → the place, the costs and a ready-made day route. Try 3 photos free · Unlock full multi-day passes.</p>
+        <p class="eyebrow" data-i18n="heroEyebrow">Korea travel planner</p>
+        <h1 data-i18n-html="heroTitle">Snap a photo. Get the spot, cost &amp; <span class="hl">plan</span>.</h1>
+        <p class="hero-sub" data-i18n="heroSub">One photo → the place, the costs and a ready-made day route. Try 3 photos free · Unlock full multi-day passes.</p>
       </div>
 
       <div id="trial-bar" class="trial-bar" role="status" aria-live="polite">
         <span id="trial-dots" class="trial-dots" aria-hidden="true"><span class="trial-dot on"></span><span class="trial-dot on"></span><span class="trial-dot on"></span></span>
         <span id="trial-text" class="trial-text">Free trial: 3 of 3 photos left</span>
-        <button id="btn-view-passes" class="btn btn-secondary btn-small trial-btn" type="button">🎫 View Passes</button>
+        <button id="btn-view-passes" class="btn btn-secondary btn-small trial-btn" type="button" data-i18n="viewPasses">🎫 View Passes</button>
       </div>
 
-      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload your Korea photos: drag and drop, or press Enter to choose files">
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload your Korea photos: drag and drop, or press Enter to choose files" data-i18n-aria-label="dropzoneAria">
         <div class="dropzone-icon" aria-hidden="true">📷</div>
-        <p class="dropzone-title">Upload Your Korea Photos</p>
-        <p class="dropzone-cta">Tap to choose photos</p>
-        <p class="dropzone-sub">JPG, PNG or WebP · up to 5 at a time · Resized on your device · Never stored</p>
+        <p class="dropzone-title" data-i18n="dropzoneTitle">Upload Your Korea Photos</p>
+        <p class="dropzone-cta" data-i18n="dropzoneCta">Tap to choose photos</p>
+        <p class="dropzone-sub" data-i18n="dropzoneSub">JPG, PNG or WebP · up to 5 at a time · Resized on your device · Never stored</p>
         <input id="file-input" type="file" accept="image/*" multiple class="visually-hidden-input" tabindex="-1" aria-hidden="true">
       </div>
 
       <ul id="photo-list" class="photo-list" aria-live="polite"></ul>
 
-      <button id="btn-analyze" class="btn btn-primary btn-xl hidden" type="button" disabled>
+      <button id="btn-analyze" class="btn btn-primary btn-xl hidden" type="button" disabled data-i18n-html="analyzeBtn">
         <span aria-hidden="true">🔍</span> Analyze my photos
       </button>
 
-      <p class="privacy-note">🔒 Your photos stay on this device in demo mode. With live AI turned on, resized copies go to your analysis API and are never stored.</p>
+      <p class="privacy-note" data-i18n="uploadPrivacy">🔒 Your photos stay on this device in demo mode. With live AI turned on, resized copies go to your analysis API and are never stored.</p>
 
       <div class="sample-block">
-        <button id="btn-sample" class="btn btn-secondary btn-xl" type="button">
+        <button id="btn-sample" class="btn btn-secondary btn-xl" type="button" data-i18n-html="sampleBtn">
           <span aria-hidden="true">✨</span> Try Sample Korea Photos
         </button>
-        <p class="sample-caption">No photo handy? One tap for a free sample plan in seconds — it doesn’t use your trial photos.</p>
-        <div class="sample-row" role="group" aria-label="Sample photo sets">
-          <button class="chip sample-chip" type="button" data-sample="seoul-classics">🏯 Seoul Classics</button>
-          <button class="chip sample-chip" type="button" data-sample="royal-night">🌃 Palace &amp; Night View</button>
-          <button class="chip sample-chip" type="button" data-sample="gangnam-skyline">🌆 Gangnam Skyline</button>
-          <button class="chip sample-chip" type="button" data-sample="busan-day">🌊 Busan in a Day</button>
-          <button class="chip sample-chip" type="button" data-sample="one-wonder">📸 One Photo Wonder</button>
+        <p class="sample-caption" data-i18n="sampleCaption">No photo handy? One tap for a free sample plan in seconds — it doesn’t use your trial photos.</p>
+        <div class="sample-row" role="group" aria-label="Sample photo sets" data-i18n-aria-label="sampleRowAria">
+          <button class="chip sample-chip" type="button" data-sample="seoul-classics" data-i18n="sampleSeoulClassics">🏯 Seoul Classics</button>
+          <button class="chip sample-chip" type="button" data-sample="royal-night" data-i18n="sampleRoyalNight">🌃 Palace &amp; Night View</button>
+          <button class="chip sample-chip" type="button" data-sample="gangnam-skyline" data-i18n="sampleGangnamSkyline">🌆 Gangnam Skyline</button>
+          <button class="chip sample-chip" type="button" data-sample="busan-day" data-i18n="sampleBusanDay">🌊 Busan in a Day</button>
+          <button class="chip sample-chip" type="button" data-sample="one-wonder" data-i18n="sampleOneWonder">📸 One Photo Wonder</button>
         </div>
       </div>
 
-      <section class="feature-strip" aria-label="What you get">
-        <div class="feature"><span aria-hidden="true">🧭</span><h3>Place recognition</h3><p>Confidence score per photo, with a one-tap swap if we guess wrong.</p></div>
-        <div class="feature"><span aria-hidden="true">🚇</span><h3>Route &amp; transport</h3><p>Subway station + exit, ride time, and the taxi fare for every leg.</p></div>
-        <div class="feature"><span aria-hidden="true">🧾</span><h3>Budget in KRW &amp; USD</h3><p>Admission, meals, snacks and transit — a per-person estimate range.</p></div>
+      <section class="feature-strip" aria-label="What you get" data-i18n-aria-label="featuresAria">
+        <div class="feature"><span aria-hidden="true">🧭</span><h3 data-i18n="featurePlaceTitle">Place recognition</h3><p data-i18n="featurePlaceDesc">Confidence score per photo, with a one-tap swap if we guess wrong.</p></div>
+        <div class="feature"><span aria-hidden="true">🚇</span><h3 data-i18n="featureRouteTitle">Route &amp; transport</h3><p data-i18n="featureRouteDesc">Subway station + exit, ride time, and the taxi fare for every leg.</p></div>
+        <div class="feature"><span aria-hidden="true">🧾</span><h3 data-i18n="featureBudgetTitle">Budget in KRW &amp; USD</h3><p data-i18n="featureBudgetDesc">Admission, meals, snacks and transit — a per-person estimate range.</p></div>
       </section>
     </section>
 
@@ -127,8 +133,8 @@
     <section id="processing" class="processing hidden" aria-live="polite" role="status">
       <div class="processing-card">
         <div class="spinner" aria-hidden="true"></div>
-        <h2 id="processing-title">Analyzing your photo…</h2>
-        <p class="processing-sub">This usually takes 5–10 seconds. Keep this tab open — we’ll show your result here.</p>
+        <h2 id="processing-title" data-i18n="processingTitle">Analyzing your photo…</h2>
+        <p class="processing-sub" data-i18n="processingSub">This usually takes 5–10 seconds. Keep this tab open — we’ll show your result here.</p>
         <ol id="processing-steps" class="processing-steps"></ol>
       </div>
     </section>
@@ -140,52 +146,52 @@
       <div id="results-trial" class="trial-bar trial-bar-results">
         <span id="results-trial-dots" class="trial-dots" aria-hidden="true"></span>
         <span id="results-trial-text" class="trial-text"></span>
-        <button id="btn-results-passes" class="btn btn-secondary btn-small trial-btn" type="button">🎫 View Passes</button>
+        <button id="btn-results-passes" class="btn btn-secondary btn-small trial-btn" type="button" data-i18n="viewPasses">🎫 View Passes</button>
       </div>
 
       <div class="results-head">
         <div>
-          <p class="eyebrow" id="results-eyebrow">Your photo is…</p>
-          <h2 id="results-title">Your photo trip plan</h2>
+          <p class="eyebrow" id="results-eyebrow" data-i18n="resultsEyebrow">Your photo is…</p>
+          <h2 id="results-title" data-i18n="resultsTitle">Your photo trip plan</h2>
         </div>
-        <button id="btn-restart" class="btn btn-ghost btn-small" type="button">↺ Start over</button>
+        <button id="btn-restart" class="btn btn-ghost btn-small" type="button" data-i18n="startOver">↺ Start over</button>
       </div>
 
-      <div id="mode-toggle" class="mode-toggle" role="group" aria-label="Plan length">
-        <button type="button" class="mode-btn" data-mode="half_day" aria-pressed="false">🌤️ Half-day <small>~4.5 h</small></button>
-        <button type="button" class="mode-btn active" data-mode="full_day" aria-pressed="true">☀️ 1-Day <small>~9 h</small></button>
+      <div id="mode-toggle" class="mode-toggle" role="group" aria-label="Plan length" data-i18n-aria-label="planLengthAria">
+        <button type="button" class="mode-btn" data-mode="half_day" aria-pressed="false" data-i18n-html="modeHalfDay">🌤️ Half-day <small>~4.5 h</small></button>
+        <button type="button" class="mode-btn active" data-mode="full_day" aria-pressed="true" data-i18n-html="modeFullDay">☀️ 1-Day <small>~9 h</small></button>
       </div>
-      <div id="multi-day-row" class="mode-toggle multi-day-toggle" role="group" aria-label="Multi-day itinerary length (Travel Pass)"></div>
+      <div id="multi-day-row" class="mode-toggle multi-day-toggle" role="group" aria-label="Multi-day itinerary length (Travel Pass)" data-i18n-aria-label="multiDayAria"></div>
       <p id="multi-day-hint" class="multi-day-hint"></p>
 
       <div class="section-head">
-        <h3 class="section-title">Recognized places</h3>
+        <h3 class="section-title" data-i18n="recognizedPlaces">Recognized places</h3>
         <span class="section-hint" id="places-count"></span>
       </div>
       <div id="place-cards" class="place-cards"></div>
       <div class="add-place-row">
-        <label for="add-place" class="add-place-label">＋ Add another place to the route</label>
+        <label for="add-place" class="add-place-label" data-i18n="addPlaceLabel">＋ Add another place to the route</label>
         <div class="add-place-controls">
-          <input id="add-place-search" class="text-input place-search" type="search" placeholder="🔍 Search places by name, city or category…" aria-label="Search places to add" autocomplete="off">
-          <select id="add-place" class="select" aria-label="Add a place to the route"></select>
+          <input id="add-place-search" class="text-input place-search" type="search" placeholder="🔍 Search places by name, city or category…" data-i18n-placeholder="addPlaceSearchPlaceholder" aria-label="Search places to add" data-i18n-aria-label="addPlaceSearchAria" autocomplete="off">
+          <select id="add-place" class="select" aria-label="Add a place to the route" data-i18n-aria-label="addPlaceAria"></select>
         </div>
       </div>
 
       <div class="section-head">
-        <h3 class="section-title">Recommended route</h3>
+        <h3 class="section-title" data-i18n="recommendedRoute">Recommended route</h3>
         <span class="section-hint" id="route-summary"></span>
       </div>
       <p id="route-date-note" class="date-note"></p>
       <ol id="timeline" class="timeline"></ol>
 
       <div class="section-head">
-        <h3 class="section-title">Estimated budget</h3>
-        <span class="section-hint">per person · estimate range</span>
+        <h3 class="section-title" data-i18n="estimatedBudget">Estimated budget</h3>
+        <span class="section-hint" data-i18n="perPersonHint">per person · estimate range</span>
       </div>
       <div class="table-wrap">
         <table id="budget-table" class="budget-table">
           <thead>
-            <tr><th scope="col">Item</th><th scope="col" class="num">KRW</th><th scope="col" class="num">USD ≈</th></tr>
+            <tr><th scope="col" data-i18n="thItem">Item</th><th scope="col" class="num">KRW</th><th scope="col" class="num">USD ≈</th></tr>
           </thead>
           <tbody id="budget-body"></tbody>
         </table>
@@ -194,12 +200,12 @@
       <p id="budget-note" class="estimate-note"></p>
 
       <div class="share-row">
-        <button id="btn-share" class="btn btn-dark btn-xl" type="button"><span aria-hidden="true">🔗</span> Copy Share Link</button>
-        <button id="btn-copy-text" class="btn btn-ghost" type="button"><span aria-hidden="true">📋</span> Copy for Notes</button>
+        <button id="btn-share" class="btn btn-dark btn-xl" type="button" data-i18n-html="shareBtn"><span aria-hidden="true">🔗</span> Copy Share Link</button>
+        <button id="btn-copy-text" class="btn btn-ghost" type="button" data-i18n-html="copyNotesBtn"><span aria-hidden="true">📋</span> Copy for Notes</button>
       </div>
-      <p class="share-hint">Your link opens this exact route — no sign-in needed. Press <em>Copy Share Link</em> and paste it anywhere.</p>
+      <p class="share-hint" data-i18n-html="shareHint">Your link opens this exact route — no sign-in needed. Press <em>Copy Share Link</em> and paste it anywhere.</p>
 
-      <section class="cta-banner" aria-label="Korea cheat sheets">
+      <section class="cta-banner" aria-label="Korea cheat sheets" data-i18n-aria-label="ctaAria">
         <div class="cta-cover" aria-hidden="true">
           <span class="cta-cover-spine"></span>
           <span class="cta-cover-kicker">2026–2027</span>
@@ -207,22 +213,22 @@
           <span class="cta-cover-mark">✈</span>
         </div>
         <div class="cta-copy">
-          <p class="cta-kicker">Plan like a local</p>
-          <h3>Keep planning with our Korea cheat sheets</h3>
-          <p>Two field-tested Kindle guides from K-Culture Insider — built for phones, taxis and market stalls. <strong>Korea Travel Cheat Sheet 2026–2027</strong>: 36 chapters of real transit math, local markets, regional food and hidden day trips. <strong>Korea Food &amp; Nightlife Cheat Sheet 2026–2027</strong>: 30 chapters, 40 point-and-order cards, solo dining rules, allergy decoders and won prices.</p>
+          <p class="cta-kicker" data-i18n="ctaKicker">Plan like a local</p>
+          <h3 data-i18n="ctaTitle">Keep planning with our Korea cheat sheets</h3>
+          <p data-i18n-html="ctaBody">Two field-tested Kindle guides from K-Culture Insider — built for phones, taxis and market stalls. <strong>Korea Travel Cheat Sheet 2026–2027</strong>: 36 chapters of real transit math, local markets, regional food and hidden day trips. <strong>Korea Food &amp; Nightlife Cheat Sheet 2026–2027</strong>: 30 chapters, 40 point-and-order cards, solo dining rules, allergy decoders and won prices.</p>
           <div class="cta-actions">
-            <a id="cta-kdp" class="btn btn-gold" target="_blank" rel="noopener noreferrer">📘 Korea Travel Cheat Sheet 2026–2027 · See it on Amazon Kindle · $4.99</a>
-            <a id="cta-kdp-food" class="btn btn-gold" target="_blank" rel="noopener noreferrer">🍲 Korea Food &amp; Nightlife Cheat Sheet 2026–2027 · See it on Amazon Kindle · $4.99</a>
-            <a id="cta-blog" class="btn btn-outline-light" target="_blank" rel="noopener noreferrer">✍️ Read Korea guides on kculture-insider.com</a>
+            <a id="cta-kdp" class="btn btn-gold" target="_blank" rel="noopener noreferrer" data-i18n="ctaKdp">📘 Korea Travel Cheat Sheet 2026–2027 · See it on Amazon Kindle · $4.99</a>
+            <a id="cta-kdp-food" class="btn btn-gold" target="_blank" rel="noopener noreferrer" data-i18n="ctaKdpFood">🍲 Korea Food &amp; Nightlife Cheat Sheet 2026–2027 · See it on Amazon Kindle · $4.99</a>
+            <a id="cta-blog" class="btn btn-outline-light" target="_blank" rel="noopener noreferrer" data-i18n="ctaBlog">✍️ Read Korea guides on kculture-insider.com</a>
           </div>
-          <p class="cta-micro">Opens Amazon in a new tab · Kindle price and Kindle Unlimited availability are set by Amazon and may change.</p>
+          <p class="cta-micro" data-i18n="ctaMicro">Opens Amazon in a new tab · Kindle price and Kindle Unlimited availability are set by Amazon and may change.</p>
         </div>
       </section>
 
       <footer class="app-footer">
-        <p>Estimates only — admission fees, meal costs, opening hours, closed days and travel times are planning estimates based on 2026 data and can change without notice. Check official sites before you go. 1 USD ≈ ₩1,450.</p>
-        <p class="footer-brand">Korea travel guides, food maps and cheat sheets by K-Culture Insider · SnapTrip Korea</p>
-        <p class="footer-price">SnapTrip Korea · Try 3 photos free — then Travel Passes from $2.99 (₩4,500) to $14.99 (₩21,900), one-time.</p>
+        <p data-i18n="footerNote">Estimates only — admission fees, meal costs, opening hours, closed days and travel times are planning estimates based on 2026 data and can change without notice. Check official sites before you go. 1 USD ≈ ₩1,450.</p>
+        <p class="footer-brand" data-i18n="footerBrand">Korea travel guides, food maps and cheat sheets by K-Culture Insider · SnapTrip Korea</p>
+        <p class="footer-price" data-i18n="footerPrice">SnapTrip Korea · Try 3 photos free — then Travel Passes from $2.99 (₩4,500) to $14.99 (₩21,900), one-time.</p>
       </footer>
     </section>
   </main>
@@ -232,37 +238,37 @@
     <section id="pass-sheet" class="pass-sheet" role="dialog" aria-modal="true" aria-labelledby="pass-modal-title" tabindex="-1">
       <div class="pass-head">
         <div>
-          <p class="eyebrow" id="pass-modal-eyebrow">SnapTrip Korea Travel Pass</p>
-          <h2 id="pass-modal-title">Choose your Travel Pass</h2>
+          <p class="eyebrow" id="pass-modal-eyebrow" data-i18n="passEyebrow">SnapTrip Korea Travel Pass</p>
+          <h2 id="pass-modal-title" data-i18n="passTitle">Choose your Travel Pass</h2>
         </div>
-        <button id="btn-pass-close" class="icon-btn small" type="button" aria-label="Close Travel Pass options">✕</button>
+        <button id="btn-pass-close" class="icon-btn small" type="button" aria-label="Close Travel Pass options" data-i18n-aria-label="closePassAria">✕</button>
       </div>
       <div class="pass-body">
         <p id="pass-modal-context" class="pass-context"></p>
-        <div id="pass-cards" class="pass-cards" role="group" aria-label="Travel Pass options"></div>
+        <div id="pass-cards" class="pass-cards" role="group" aria-label="Travel Pass options" data-i18n-aria-label="passCardsAria"></div>
 
         <div class="pass-perks">
-          <p class="pass-perks-title"><span aria-hidden="true">✅</span> Every Travel Pass includes</p>
+          <p class="pass-perks-title" data-i18n-html="passPerksTitle"><span aria-hidden="true">✅</span> Every Travel Pass includes</p>
           <ul class="pass-perks-list">
-            <li><span aria-hidden="true">🗺️</span><span><strong>Full multi-day route &amp; budget table</strong> — 3 to 30 days, with transit, admission and food</span></li>
-            <li><span aria-hidden="true">💾</span><span><strong>Save &amp; export itinerary</strong> — share link and copy-for-notes</span></li>
-            <li><span aria-hidden="true">📘</span><span><strong>Korea Travel Guide (KDP) integration</strong> — country guides &amp; cheat sheets</span></li>
+            <li data-i18n-html="perk1"><span aria-hidden="true">🗺️</span><span><strong>Full multi-day route &amp; budget table</strong> — 3 to 30 days, with transit, admission and food</span></li>
+            <li data-i18n-html="perk2"><span aria-hidden="true">💾</span><span><strong>Save &amp; export itinerary</strong> — share link and copy-for-notes</span></li>
+            <li data-i18n-html="perk3"><span aria-hidden="true">📘</span><span><strong>Korea Travel Guide (KDP) integration</strong> — country guides &amp; cheat sheets</span></li>
           </ul>
         </div>
 
         <div class="pass-checkout">
           <p id="pass-selected-summary" class="pass-summary"></p>
-          <button id="btn-paypal" class="btn btn-primary btn-xl" type="button">Continue with PayPal (PortOne SPB)</button>
+          <button id="btn-paypal" class="btn btn-primary btn-xl" type="button" data-i18n="paypalBtn">Continue with PayPal (PortOne SPB)</button>
           <div id="portone-paypal-container" class="portone-ui-container hidden" aria-hidden="true"></div>
           <p id="pass-checkout-status" class="pass-checkout-status hidden" role="status" aria-live="polite"></p>
-          <p class="pass-beta-note">Beta build · one-time USD payment · no subscription · live checkout opens at public launch</p>
+          <p class="pass-beta-note" data-i18n="passBetaNote">Beta build · one-time USD payment · no subscription · live checkout opens at public launch</p>
         </div>
 
         <div id="beta-notice" class="beta-notice hidden" role="status">
-          <p class="beta-notice-title">PortOne PayPal checkout is ready — activates automatically once PG review &amp; keys are applied</p>
-          <p class="beta-notice-text">Live PayPal payments aren’t switched on in this beta build yet. While PortOne review wraps up, you can test the whole app right now with a free <strong>Beta Preview Pass</strong> — unlimited photos and every pass feature on this device.</p>
-          <button id="btn-beta-pass" class="btn btn-gold btn-xl" type="button">✨ Activate Beta Preview Pass</button>
-          <p class="beta-notice-micro">Beta Preview Pass is for testing only and stays on this device. You can switch it off in ⚙️ Settings.</p>
+          <p class="beta-notice-title" data-i18n="betaTitle">PortOne PayPal checkout is ready — activates automatically once PG review &amp; keys are applied</p>
+          <p class="beta-notice-text" data-i18n-html="betaText">Live PayPal payments aren’t switched on in this beta build yet. While PortOne review wraps up, you can test the whole app right now with a free <strong>Beta Preview Pass</strong> — unlimited photos and every pass feature on this device.</p>
+          <button id="btn-beta-pass" class="btn btn-gold btn-xl" type="button" data-i18n="betaBtn">✨ Activate Beta Preview Pass</button>
+          <p class="beta-notice-micro" data-i18n="betaMicro">Beta Preview Pass is for testing only and stays on this device. You can switch it off in ⚙️ Settings.</p>
         </div>
       </div>
     </section>
