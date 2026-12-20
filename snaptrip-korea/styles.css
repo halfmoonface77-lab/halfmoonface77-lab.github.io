@@ -2470,3 +2470,179 @@ body.modal-open {
     background: var(--card);
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Multi-day itinerary + PortOne PayPal checkout (2026-12-20)          */
+/* ------------------------------------------------------------------ */
+
+.multi-day-toggle {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 0;
+}
+
+.mode-btn-day {
+  font-size: 14.5px;
+  padding: 8px 4px;
+  gap: 3px;
+}
+
+.mode-btn.locked {
+  color: var(--ink-soft);
+  border: 1.5px dashed var(--line-strong);
+  background: transparent;
+}
+
+.mode-btn.locked:hover {
+  border-color: var(--crimson-border);
+  color: var(--accent-text);
+}
+
+.mode-btn.locked.active {
+  border-style: solid;
+}
+
+.multi-day-hint {
+  margin: 2px 4px 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.pass-price-wrap {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.pass-price-krw {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.pass-checkout-status {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: center;
+  background: var(--surface-2);
+  border: 1.5px solid var(--line);
+  color: var(--ink);
+}
+
+.pass-checkout-status.error {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  color: var(--amber-text);
+}
+
+.pass-checkout-status.info {
+  background: var(--crimson-soft);
+  border-color: var(--crimson-border);
+  color: var(--accent-text);
+}
+
+.portone-ui-container {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.portone-ui-container:empty {
+  min-height: 0;
+}
+
+.tl-day-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 20px 0 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--crimson-soft);
+  border: 2px solid var(--crimson-border);
+  color: var(--ink);
+  animation: rise 0.25s ease both;
+}
+
+.tl-day-head:first-child {
+  margin-top: 4px;
+}
+
+.tl-day-head.empty {
+  background: var(--surface-2);
+  border-style: dashed;
+  border-color: var(--line-strong);
+}
+
+.tl-day-badge {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--accent-text);
+}
+
+.tl-day-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tl-day-info strong {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.tl-day-info span {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.tl-day-cost {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.budget-table tr.budget-day-row th,
+.budget-table tr.budget-day-row td {
+  background: var(--surface-2);
+  font-weight: 800;
+}
+
+.budget-table tr.budget-combined-row th {
+  font-size: 13.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+  background: var(--card);
+  padding: 10px 12px;
+}
+
+@media (max-width: 420px) {
+  .multi-day-toggle {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+  }
+
+  .mode-btn-day {
+    font-size: 13px;
+    padding: 7px 2px;
+  }
+}

@@ -23,14 +23,16 @@
   var BETA_TIER = 'beta';
   var BETA_PASS_NAME = 'Beta Preview Pass';
   var PASSES = [
-    { id: 'pass-3day', days: 3, name: '3-Day Pass', price: '$2.99', photos: 'Up to 15 photos', itinerary: 'Up to 3-day itinerary' },
-    { id: 'pass-5day', days: 5, name: '5-Day Pass', price: '$4.99', photos: 'Up to 30 photos', itinerary: 'Up to 5-day itinerary' },
-    { id: 'pass-7day', days: 7, name: '7-Day Pass', price: '$6.99', photos: 'Up to 50 photos', itinerary: 'Up to 7-day itinerary', popular: true },
-    { id: 'pass-15day', days: 15, name: '15-Day Pass', price: '$9.99', photos: 'Up to 100 photos', itinerary: 'Up to 15-day itinerary' },
-    { id: 'pass-30day', days: 30, name: '30-Day Pass', price: '$14.99', photos: 'Unlimited photos', itinerary: 'Up to 30-day itinerary' }
+    { id: 'pass-3day', days: 3, name: '3-Day Pass', price: '$2.99', photos: 'Up to 15 photos', itinerary: 'Up to 3-day itinerary', usd: 2.99, usdCents: 299, krw: 4500, krwLabel: '₩4,500', photoLimit: 15 },
+    { id: 'pass-5day', days: 5, name: '5-Day Pass', price: '$4.99', photos: 'Up to 30 photos', itinerary: 'Up to 5-day itinerary', usd: 4.99, usdCents: 499, krw: 7500, krwLabel: '₩7,500', photoLimit: 30 },
+    { id: 'pass-7day', days: 7, name: '7-Day Pass', price: '$6.99', photos: 'Up to 50 photos', itinerary: 'Up to 7-day itinerary', popular: true, usd: 6.99, usdCents: 699, krw: 9900, krwLabel: '₩9,900', photoLimit: 50 },
+    { id: 'pass-15day', days: 15, name: '15-Day Pass', price: '$9.99', photos: 'Up to 100 photos', itinerary: 'Up to 15-day itinerary', usd: 9.99, usdCents: 999, krw: 14900, krwLabel: '₩14,900', photoLimit: 100 },
+    { id: 'pass-30day', days: 30, name: '30-Day Pass', price: '$14.99', photos: 'Unlimited photos', itinerary: 'Up to 30-day itinerary', usd: 14.99, usdCents: 1499, krw: 21900, krwLabel: '₩21,900', photoLimit: null }
   ];
+  var MULTI_DAY_OPTIONS = [3, 5, 7, 15, 30];
 
   var FX = E ? E.FX_USD_KRW : 1450;
+  var PORTONE_SDK_SRC = 'https://cdn.portone.io/v2/browser-sdk.js';
   var STORAGE_KEY = 'kpt_api_base_v1';
   // Built-in live AI endpoint (Cloudflare Worker deployed by the owner). Used whenever the
   // visitor has not saved a custom Worker address; '' (explicit Reset to demo) disables live AI.
@@ -92,6 +94,7 @@
     photos: [],
     places: [],
     mode: 'full_day',
+    days: 3,
     trip: null,
     source: 'demo',
     notice: null,
@@ -353,22 +356,65 @@
       var data = JSON.parse(raw);
       if (!data || !data.tier) return null;
       if (data.tier === BETA_TIER) {
-        return { tier: BETA_TIER, name: BETA_PASS_NAME, activatedAt: data.activatedAt || null };
+        return { tier: BETA_TIER, name: BETA_PASS_NAME, activatedAt: data.activatedAt || null, passToken: data.passToken || null };
       }
       var def = findPass(data.tier);
       if (!def) return null;
-      return { tier: def.id, name: def.name, activatedAt: data.activatedAt || null };
+      return {
+        tier: def.id,
+        name: def.name,
+        days: def.days,
+        photoLimit: def.photoLimit,
+        itinerary: def.itinerary,
+        photosLabel: def.photos,
+        activatedAt: data.activatedAt || null,
+        passToken: data.passToken || null,
+        paymentId: data.paymentId || null,
+        provider: data.provider || null,
+        expiresAt: data.expiresAt || null
+      };
     } catch (err) {
       return null;
     }
   }
 
-  function writeActivePass(tier) {
+  function writeActivePass(tier, extra) {
     try {
-      localStorage.setItem(PASS_KEY, JSON.stringify({ tier: tier, activatedAt: new Date().toISOString() }));
+      var rec = { tier: tier, activatedAt: new Date().toISOString() };
+      if (extra) {
+        if (extra.passToken) rec.passToken = extra.passToken;
+        if (extra.paymentId) rec.paymentId = extra.paymentId;
+        if (extra.provider) rec.provider = extra.provider;
+        if (extra.expiresAt) rec.expiresAt = extra.expiresAt;
+      }
+      localStorage.setItem(PASS_KEY, JSON.stringify(rec));
     } catch (err) {
       /* ignore */
     }
+  }
+
+  /** Highest itinerary day count unlocked on this device: 1 without a pass, 30 for beta, pass days for paid tiers. */
+  function passDayLimit() {
+    if (!state.activePass) return 1;
+    if (state.activePass.tier === BETA_TIER) return 30;
+    var def = findPass(state.activePass.tier);
+    return def ? def.days : 1;
+  }
+
+  function passStatusText() {
+    var p = state.activePass;
+    if (!p) return '';
+    if (p.tier === BETA_TIER) return p.name + ' active · Unlimited photos';
+    var def = findPass(p.tier);
+    if (!def) return p.name + ' active';
+    return p.name + ' active · ' + def.photos + ' · ' + def.itinerary;
+  }
+
+  function maxPlaces() {
+    if (!state.activePass) return MAX_PLACES;
+    if (state.activePass.tier === BETA_TIER) return 60;
+    var def = findPass(state.activePass.tier);
+    return Math.max(MAX_PLACES, Math.min(60, (def ? def.days : 3) * 4));
   }
 
   function hasPass() {
@@ -412,7 +458,7 @@
       bar.classList.toggle('trial-empty', !pass && left === 0);
       bar.setAttribute('data-state', pass ? 'active' : left === 0 ? 'used' : 'trial');
       if (pass) {
-        textEl.textContent = pass.name + ' active · Unlimited photos';
+        textEl.textContent = passStatusText();
         if (dots) dots.innerHTML = trialDotsHtml(TRIAL_PHOTOS, TRIAL_PHOTOS);
       } else {
         textEl.textContent = 'Free trial: ' + left + ' of ' + TRIAL_PHOTOS + ' photos left';
@@ -432,7 +478,7 @@
       rBar.classList.toggle('trial-empty', !pass && left === 0);
       rBar.setAttribute('data-state', pass ? 'active' : left === 0 ? 'used' : 'trial');
       if (pass) {
-        rText.textContent = pass.name + ' active · Unlimited photos';
+        rText.textContent = passStatusText();
         if (rDots) rDots.innerHTML = trialDotsHtml(TRIAL_PHOTOS, TRIAL_PHOTOS);
       } else if (left > 0) {
         rText.textContent = (state.shared ? 'Shared plan · ' : 'Free trial result · ') + left + ' of ' + TRIAL_PHOTOS + ' photos left';
@@ -450,7 +496,7 @@
     var el = $('#settings-pass-status');
     if (!el) return;
     if (state.activePass) {
-      el.textContent = state.activePass.name + ' active — unlimited photos & all pass features on this device.';
+      el.textContent = passStatusText() + ' on this device.';
     } else {
       el.textContent = 'Free trial: ' + trialRemaining() + ' of ' + TRIAL_PHOTOS + ' photos left · Travel Passes from $2.99.';
     }
@@ -459,6 +505,8 @@
   function resetTrialAndPass() {
     state.trialUsed = 0;
     state.activePass = null;
+    state.mode = 'full_day';
+    state.days = 3;
     try {
       localStorage.removeItem(TRIAL_KEY);
       localStorage.removeItem(PASS_KEY);
@@ -466,6 +514,11 @@
       /* ignore */
     }
     renderTrialStatus();
+    var results = $('#screen-results');
+    if (results && !results.classList.contains('hidden') && state.trip) {
+      rebuildTrip();
+      renderResults();
+    }
     toast('Trial reset — ' + TRIAL_PHOTOS + ' free photos available again.', 'success');
   }
 
@@ -477,6 +530,12 @@
       var left = ctx.remaining;
       return 'Your free trial has ' + left + (left === 1 ? ' photo' : ' photos') + ' left, and you picked ' + ctx.requested + ' photos. ' +
         'Choose a Travel Pass to analyze all ' + ctx.requested + ' photos and unlock full multi-day routes & budgets.';
+    }
+    if (ctx && ctx.reason === 'multi_day') {
+      var pdef = ctx.suggestedPassId ? findPass(ctx.suggestedPassId) : null;
+      var passName = pdef ? pdef.name : 'Travel Pass';
+      return 'Multi-day itineraries like ' + ctx.requestedDays + ' days are included with the ' + passName + ' and longer Travel Passes. ' +
+        'Choose a pass to unlock day-by-day routes and budgets — half-day and 1-day plans stay free.';
     }
     return 'Pick the pass that fits your trip — more photos, full multi-day routes & budgets, and every Travel Pass perk.';
   }
@@ -496,7 +555,7 @@
         (p.popular ? '<span class="pass-pop">Most Popular</span>' : '') +
         '<span class="pass-row">' +
           '<span class="pass-name"><span class="pass-check" aria-hidden="true"></span>' + esc(p.name) + '</span>' +
-          '<span class="pass-price">' + esc(p.price) + '</span>' +
+          '<span class="pass-price-wrap"><span class="pass-price">' + esc(p.price) + '</span><span class="pass-price-krw">' + esc(p.krwLabel) + '</span></span>' +
         '</span>' +
         '<span class="pass-meta">' + esc(p.photos + ' · ' + p.itinerary) + '</span>';
       cards.appendChild(btn);
@@ -506,7 +565,7 @@
     var sel = findPass(state.selectedPassId) || PASSES[0];
     var sum = $('#pass-selected-summary');
     if (sum) {
-      sum.innerHTML = 'Selected: <strong>' + esc(sel.name) + '</strong> · ' + esc(sel.price) + ' · ' + esc(sel.photos + ' · ' + sel.itinerary);
+      sum.innerHTML = 'Selected: <strong>' + esc(sel.name) + '</strong> · ' + esc(sel.price) + ' · ' + esc(sel.krwLabel) + ' · ' + esc(sel.photos + ' · ' + sel.itinerary);
     }
   }
 
@@ -520,7 +579,9 @@
     var modal = $('#pass-modal');
     if (!modal) return;
     state.modalCtx = ctx || null;
+    if (ctx && ctx.suggestedPassId && findPass(ctx.suggestedPassId)) state.selectedPassId = ctx.suggestedPassId;
     if (!findPass(state.selectedPassId)) state.selectedPassId = 'pass-7day';
+    resetCheckoutUi();
     var notice = $('#beta-notice');
     if (notice) notice.classList.add('hidden');
     var paypal = $('#btn-paypal');
@@ -563,6 +624,8 @@
   }
 
   function showBetaCheckoutNotice() {
+    setCheckoutBusy(false);
+    setCheckoutStatus('');
     var notice = $('#beta-notice');
     if (!notice) return;
     notice.classList.remove('hidden');
@@ -577,6 +640,214 @@
     }
   }
 
+  function setCheckoutStatus(text, kind) {
+    var el = $('#pass-checkout-status');
+    if (!el) return;
+    if (!text) {
+      el.className = 'pass-checkout-status hidden';
+      el.textContent = '';
+      return;
+    }
+    el.textContent = text;
+    el.className = 'pass-checkout-status' + (kind ? ' ' + kind : '');
+  }
+
+  function setCheckoutBusy(busy) {
+    var btn = $('#btn-paypal');
+    if (!btn) return;
+    btn.disabled = !!busy;
+    btn.setAttribute('aria-busy', busy ? 'true' : 'false');
+  }
+
+  function resetCheckoutUi() {
+    setCheckoutBusy(false);
+    setCheckoutStatus('');
+    var container = $('#portone-paypal-container');
+    if (container) {
+      container.innerHTML = '';
+      container.classList.add('hidden');
+      container.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function postJson(url, body, ms) {
+    return fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, ms || 12000)
+      .then(function (res) {
+        return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; });
+      });
+  }
+
+  var portoneSdkPromise = null;
+  function loadPortOneSdk() {
+    if (window.PortOne) return Promise.resolve(window.PortOne);
+    if (portoneSdkPromise) return portoneSdkPromise;
+    portoneSdkPromise = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = PORTONE_SDK_SRC;
+      script.async = true;
+      script.onload = function () {
+        if (window.PortOne) resolve(window.PortOne);
+        else { portoneSdkPromise = null; reject(new Error('portone_sdk_unavailable')); }
+      };
+      script.onerror = function () {
+        portoneSdkPromise = null;
+        reject(new Error('portone_sdk_failed'));
+      };
+      document.head.appendChild(script);
+    });
+    return portoneSdkPromise;
+  }
+
+  function startCheckout() {
+    var pass = findPass(state.selectedPassId) || PASSES[0];
+    var notice = $('#beta-notice');
+    if (notice) notice.classList.add('hidden');
+    resetCheckoutUi();
+    if (!state.apiBase) {
+      showBetaCheckoutNotice();
+      return;
+    }
+    setCheckoutBusy(true);
+    setCheckoutStatus('Preparing secure checkout…', 'info');
+    postJson(apiUrl(state.apiBase, '/api/payments/prepare'), { passId: pass.id }, 10000)
+      .then(function (out) {
+        var data = out.data;
+        if (!out.res.ok || !data || data.ok === false) {
+          setCheckoutStatus('');
+          showBetaCheckoutNotice();
+          return;
+        }
+        if (!data.configured || !data.storeId || !data.channelKey || !data.paymentId) {
+          setCheckoutStatus('');
+          showBetaCheckoutNotice();
+          return;
+        }
+        setCheckoutStatus('Opening secure checkout…', 'info');
+        return loadPortOneSdk().then(function (PortOne) {
+          launchPortOnePayment(PortOne, data, pass);
+        });
+      })
+      .catch(function () {
+        setCheckoutStatus('');
+        showBetaCheckoutNotice();
+      });
+  }
+
+  function launchPortOnePayment(PortOne, prep, pass) {
+    var request = {
+      storeId: prep.storeId,
+      channelKey: prep.channelKey,
+      paymentId: prep.paymentId,
+      orderName: prep.orderName,
+      totalAmount: prep.totalAmount,
+      currency: prep.currency,
+      payMethod: prep.payMethod,
+      customData: { passId: prep.passId }
+    };
+    if (prep.provider === 'paypal_spb') {
+      request.uiType = prep.uiType || 'PAYPAL_SPB';
+      request.windowType = 'UI';
+    }
+    var settled = false;
+    function onSuccess(resp) {
+      if (settled) return;
+      settled = true;
+      var pid = (resp && (resp.paymentId || resp.id)) || prep.paymentId;
+      verifyCheckoutPayment(prep, pid);
+    }
+    function onFail(err) {
+      if (settled) return;
+      settled = true;
+      setCheckoutBusy(false);
+      var msg = err && (err.message || err.msg) ? String(err.message || err.msg).slice(0, 160) : '';
+      setCheckoutStatus('Payment was not completed.' + (msg ? ' ' + msg : '') + ' You can close this and try again.', 'error');
+    }
+
+    if (prep.provider === 'paypal_spb' && typeof PortOne.loadPaymentUI === 'function') {
+      var container = $('#portone-paypal-container');
+      if (container) {
+        container.classList.remove('hidden');
+        container.setAttribute('aria-hidden', 'false');
+        container.innerHTML = '';
+      }
+      try {
+        var maybe = PortOne.loadPaymentUI(request, {
+          onPaymentSuccess: onSuccess,
+          onPaymentFail: onFail
+        });
+        if (maybe && typeof maybe.then === 'function') {
+          maybe.then(function (resp) {
+            if (resp && (resp.paymentId || resp.id)) onSuccess(resp);
+          }, onFail);
+        }
+      } catch (err) {
+        onFail(err);
+      }
+      return;
+    }
+
+    if (typeof PortOne.requestPayment !== 'function') {
+      setCheckoutBusy(false);
+      setCheckoutStatus('PortOne checkout is unavailable right now. Please try again.', 'error');
+      return;
+    }
+    Promise.resolve()
+      .then(function () { return PortOne.requestPayment(request); })
+      .then(function (resp) {
+        if (resp && (resp.code || resp.message) && !resp.paymentId) onFail(resp);
+        else onSuccess(resp);
+      }, onFail);
+  }
+
+  function verifyCheckoutPayment(prep, paymentId) {
+    setCheckoutStatus('Verifying your payment…', 'info');
+    postJson(apiUrl(state.apiBase, '/api/payments/verify'), { paymentId: paymentId, passId: prep.passId }, 12000)
+      .then(function (out) {
+        var data = out.data;
+        if (!out.res.ok || !data || data.ok === false || !data.verified || !data.passToken) {
+          setCheckoutBusy(false);
+          setCheckoutStatus('We could not verify this payment. If you were charged, please contact support before trying again.', 'error');
+          toast('Payment verification failed.', 'error');
+          return;
+        }
+        activatePaidPass(prep.passId, data);
+      })
+      .catch(function () {
+        setCheckoutBusy(false);
+        setCheckoutStatus('Could not reach the payment server. Please try again.', 'error');
+      });
+  }
+
+  function activatePaidPass(tier, data) {
+    var def = findPass(tier) || PASSES[0];
+    var extra = {
+      passToken: data.passToken || null,
+      paymentId: data.paymentId || null,
+      provider: data.provider || null,
+      expiresAt: data.expires_at || null
+    };
+    writeActivePass(def.id, extra);
+    state.activePass = {
+      tier: def.id,
+      name: def.name,
+      days: def.days,
+      photoLimit: def.photoLimit,
+      itinerary: def.itinerary,
+      photosLabel: def.photos,
+      activatedAt: new Date().toISOString(),
+      passToken: extra.passToken,
+      paymentId: extra.paymentId,
+      provider: extra.provider,
+      expiresAt: extra.expiresAt
+    };
+    var continuePending = state.pendingAnalysis && state.photos.length > 0;
+    closePassModal();
+    renderTrialStatus();
+    renderModeToggle();
+    toast(def.name + ' activated — ' + def.itinerary + ' unlocked on this device.', 'success');
+    if (continuePending) analyzePhotos();
+  }
+
   function activateBetaPass(options) {
     var o = options || {};
     writeActivePass(BETA_TIER);
@@ -584,6 +855,7 @@
     var continuePending = state.pendingAnalysis && state.photos.length > 0;
     closePassModal();
     renderTrialStatus();
+    renderModeToggle();
     if (!o.silent) toast('Beta Preview Pass activated — all photos & passes unlocked on this device.', 'success');
     if (continuePending) analyzePhotos();
   }
@@ -1128,8 +1400,10 @@
     return list;
   }
 
-  function encodePlanToken(ids, mode) {
-    var json = JSON.stringify({ v: 1, m: mode === 'half_day' ? 'h' : 'f', s: ids });
+  function encodePlanToken(ids, mode, days) {
+    var payload = { v: 1, m: mode === 'half_day' ? 'h' : mode === 'multi_day' ? 'm' : 'f', s: ids };
+    if (mode === 'multi_day') payload.d = days || 3;
+    var json = JSON.stringify(payload);
     var bytes = new TextEncoder().encode(json);
     var bin = '';
     for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
@@ -1158,13 +1432,13 @@
       return;
     }
     try {
-      history.replaceState(null, '', location.pathname + location.search + '#plan=' + encodePlanToken(ids, state.mode));
+      history.replaceState(null, '', location.pathname + location.search + '#plan=' + encodePlanToken(ids, state.mode, state.days));
     } catch (err) { /* ignore */ }
   }
 
   function buildShareUrl() {
     var ids = selectedSpots().map(function (s) { return s.id; });
-    return location.origin + location.pathname + location.search + '#plan=' + encodePlanToken(ids, state.mode);
+    return location.origin + location.pathname + location.search + '#plan=' + encodePlanToken(ids, state.mode, state.days);
   }
 
   function rebuildTrip() {
@@ -1172,7 +1446,9 @@
     if (!spots.length || !E) {
       state.trip = null;
     } else {
-      state.trip = E.buildTrip(spots, { mode: state.mode, startTime: START_TIME, date: todayLocal(), fxRate: FX });
+      var opts = { mode: state.mode, startTime: START_TIME, date: todayLocal(), fxRate: FX };
+      if (state.mode === 'multi_day') opts.days = state.days;
+      state.trip = E.buildTrip(spots, opts);
     }
     updateHash();
     var seq = ++state.planSeq;
@@ -1189,6 +1465,7 @@
       date: todayLocal(),
       fx_rate: FX
     };
+    if (state.mode === 'multi_day') body.days = state.days;
     fetchWithTimeout(
       apiUrl(state.apiBase, '/api/plan'),
       { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
@@ -1200,6 +1477,8 @@
       .then(function (data) {
         if (!data || data.ok === false || !data.plan || !data.budget) return;
         if (seq !== state.planSeq) return; // a newer edit already replaced this plan
+        // Older Worker builds ignore `days` and answer with a 1-day plan — keep the local multi-day itinerary.
+        if (state.mode === 'multi_day' && data.plan.mode !== 'multi_day') return;
         state.trip = { plan: data.plan, budget: data.budget };
         renderTimeline();
         renderBudget();
@@ -1225,11 +1504,34 @@
   }
 
   function renderModeToggle() {
-    $$('.mode-btn').forEach(function (btn) {
+    $$('#mode-toggle .mode-btn').forEach(function (btn) {
       var active = btn.getAttribute('data-mode') === state.mode;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    var row = $('#multi-day-row');
+    var limit = passDayLimit();
+    if (row) {
+      row.innerHTML = '';
+      MULTI_DAY_OPTIONS.forEach(function (d) {
+        var unlocked = limit >= d;
+        var active = state.mode === 'multi_day' && state.days === d;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mode-btn mode-btn-day' + (active ? ' active' : '') + (unlocked ? '' : ' locked');
+        btn.setAttribute('data-mode', 'multi_day');
+        btn.setAttribute('data-days', String(d));
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.innerHTML = '<span aria-hidden="true">' + (unlocked ? '🗓️' : '🔒') + '</span> ' + d + '-Day';
+        row.appendChild(btn);
+      });
+    }
+    var hint = $('#multi-day-hint');
+    if (hint) {
+      if (!state.activePass) hint.textContent = '3 to 30-day itineraries are included with a Travel Pass — tap a day count to see passes.';
+      else if (state.activePass.tier === BETA_TIER) hint.textContent = 'Beta Preview Pass · 3 to 30-day itineraries unlocked on this device.';
+      else hint.textContent = state.activePass.name + ' · multi-day itineraries up to ' + limit + ' days.';
+    }
   }
 
   function optionListHtml(selectedId, placeholder, query, excludeIds) {
@@ -1397,7 +1699,7 @@
     selectedSpots().forEach(function (s) { used[s.id] = true; });
     var searchEl = $('#add-place-search');
     sel.innerHTML = optionListHtml('', 'Select a place to add…', searchEl ? searchEl.value : '', used);
-    sel.disabled = state.places.length >= MAX_PLACES;
+    sel.disabled = state.places.length >= maxPlaces();
   }
 
   function applyCardFilter(input) {
@@ -1471,6 +1773,48 @@
     return li;
   }
 
+  function dayDateLabel(dateStr) {
+    if (!dateStr) return '';
+    var d = new Date(dateStr + 'T12:00:00');
+    if (isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+
+  function renderMultiDayTimeline(tl, plan) {
+    $('#route-summary').textContent =
+      plan.day_count + '-day itinerary · ' + plan.total_stops + (plan.total_stops === 1 ? ' stop' : ' stops') +
+      ' · ' + plan.active_days + (plan.active_days === 1 ? ' active day' : ' active days');
+    var firstDate = plan.days.length && plan.days[0].date ? plan.days[0].date : null;
+    var lastDate = plan.days.length && plan.days[plan.days.length - 1].date ? plan.days[plan.days.length - 1].date : null;
+    $('#route-date-note').textContent = firstDate
+      ? 'Planned for ' + dayDateLabel(firstDate) + (lastDate && lastDate !== firstDate ? ' – ' + dayDateLabel(lastDate) : '') + ' — opening-day warnings use each day’s date.'
+      : '';
+
+    plan.days.forEach(function (day) {
+      var head = document.createElement('li');
+      head.className = 'tl-day-head' + (day.empty ? ' empty' : '');
+      var dayLabel = 'Day ' + day.day + (day.date ? ' · ' + dayDateLabel(day.date) : '');
+      var cityText = day.cities && day.cities.length ? day.cities.join(' → ') : 'Free day';
+      var costLine = day.empty ? '' : krwRange(day.budget.total.krw_low, day.budget.total.krw_high) + ' · ≈ ' + usdRange(day.budget.total.usd_low, day.budget.total.usd_high);
+      head.innerHTML =
+        '<div class="tl-day-badge">' + esc(dayLabel) + '</div>' +
+        '<div class="tl-day-info"><strong>' + esc(cityText) + '</strong><span>' + esc(day.summary) + '</span></div>' +
+        (costLine ? '<div class="tl-day-cost">' + esc(costLine) + '</div>' : '');
+      tl.appendChild(head);
+      if (day.empty) return;
+      day.stops.forEach(function (stop) {
+        if (stop.leg) tl.appendChild(legHtml(stop.leg));
+        tl.appendChild(stopHtml(stop));
+      });
+      if (day.skipped_spot_ids && day.skipped_spot_ids.length) {
+        var note = document.createElement('li');
+        note.className = 'empty-state';
+        note.textContent = 'Day ' + day.day + ' fits ' + day.stops.length + ' of ' + (day.stops.length + day.skipped_spot_ids.length) + ' places.';
+        tl.appendChild(note);
+      }
+    });
+  }
+
   function renderTimeline() {
     var tl = $('#timeline');
     tl.innerHTML = '';
@@ -1482,6 +1826,10 @@
       return;
     }
     var plan = trip.plan;
+    if (plan.mode === 'multi_day') {
+      renderMultiDayTimeline(tl, plan);
+      return;
+    }
     $('#route-summary').textContent =
       (plan.mode === 'half_day' ? 'Half-day' : 'Full day') + ' · ' + plan.start_time + '–' + plan.end_time +
       ' · ' + plan.stops.length + (plan.stops.length === 1 ? ' stop' : ' stops');
@@ -1515,6 +1863,24 @@
       return;
     }
     var b = trip.budget;
+    var plan = trip.plan;
+    if (plan && plan.mode === 'multi_day') {
+      plan.days.forEach(function (day) {
+        if (day.empty) return;
+        var trd = document.createElement('tr');
+        trd.className = 'budget-day-row';
+        trd.innerHTML =
+          '<th scope="row">Day ' + day.day + (day.cities.length ? ' · ' + esc(day.cities.join(' → ')) : '') +
+            '<small>' + day.stops.length + (day.stops.length === 1 ? ' stop' : ' stops') + ' · ' + esc(day.start_time + '–' + day.end_time) + '</small></th>' +
+          '<td class="num">' + krwRange(day.budget.total.krw_low, day.budget.total.krw_high) + '</td>' +
+          '<td class="num">' + usdRange(day.budget.total.usd_low, day.budget.total.usd_high) + '</td>';
+        body.appendChild(trd);
+      });
+      var sep = document.createElement('tr');
+      sep.className = 'budget-combined-row';
+      sep.innerHTML = '<th colspan="3">All ' + plan.day_count + ' days combined (per person)</th>';
+      body.appendChild(sep);
+    }
     b.rows.forEach(function (row) {
       var tr = document.createElement('tr');
       tr.innerHTML =
@@ -1526,7 +1892,7 @@
     var totalTr = document.createElement('tr');
     totalTr.className = 'total';
     totalTr.innerHTML =
-      '<th scope="row">Total per person<small>Estimate range · ' + b.rows.length + ' items</small></th>' +
+      '<th scope="row">Total per person<small>' + (plan && plan.mode === 'multi_day' ? plan.day_count + ' days · ' : 'Estimate range · ') + b.rows.length + ' items</small></th>' +
       '<td class="num">' + krwRange(b.total.krw_low, b.total.krw_high) + '</td>' +
       '<td class="num usd">' + usdRange(b.total.usd_low, b.total.usd_high) + '</td>';
     body.appendChild(totalTr);
@@ -1580,8 +1946,8 @@
   function addPlace(spotId) {
     var spot = state.byId.get(spotId);
     if (!spot) return;
-    if (state.places.length >= MAX_PLACES) {
-      toast('You can plan up to ' + MAX_PLACES + ' places at once.');
+    if (state.places.length >= maxPlaces()) {
+      toast('You can plan up to ' + maxPlaces() + ' places at once' + (hasPass() ? ' with your Travel Pass.' : ' — a Travel Pass unlocks multi-day routes with more places.'));
       return;
     }
     var exists = state.places.some(function (p) { return p.spotId === spot.id; });
@@ -1595,10 +1961,36 @@
     toast(spot.name_en + ' added to your route');
   }
 
-  function setMode(mode) {
-    if (mode !== 'half_day' && mode !== 'full_day') return;
-    if (state.mode === mode) return;
-    state.mode = mode;
+  function suggestedPassForDays(days) {
+    for (var i = 0; i < PASSES.length; i++) {
+      if (PASSES[i].days >= days) return PASSES[i];
+    }
+    return PASSES[PASSES.length - 1];
+  }
+
+  function handleModeClick(ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.mode-btn') : null;
+    if (!btn) return;
+    setMode(btn.getAttribute('data-mode'), btn.getAttribute('data-days'), btn);
+  }
+
+  function setMode(mode, days, triggerEl) {
+    if (mode === 'multi_day') {
+      var d = parseInt(days, 10) || 3;
+      if (passDayLimit() < d) {
+        var suggested = suggestedPassForDays(d);
+        if (suggested) state.selectedPassId = suggested.id;
+        openPassModal({ reason: 'multi_day', requestedDays: d, suggestedPassId: suggested ? suggested.id : null }, triggerEl || null);
+        return;
+      }
+      if (state.mode === 'multi_day' && state.days === d) return;
+      state.mode = 'multi_day';
+      state.days = d;
+    } else {
+      if (mode !== 'half_day' && mode !== 'full_day') return;
+      if (state.mode === mode) return;
+      state.mode = mode;
+    }
     rebuildTrip();
     renderResults();
   }
@@ -1650,29 +2042,46 @@
     });
   }
 
+  function appendStopLines(lines, stop) {
+    if (stop.leg) {
+      var fare = stop.leg.fare_krw > 0 ? E.formatWon(stop.leg.fare_krw) : 'free';
+      lines.push('   ↳ ' + (stop.leg.interday ? '[Next day transfer] ' : '') + stop.leg.label + ' · ' + stop.leg.minutes + ' min · ' + fare +
+        (stop.leg.taxi_krw ? ' (taxi ~' + E.formatWon(stop.leg.taxi_krw) + ')' : '') + ' · ' + stop.leg.detail);
+    }
+    lines.push(stop.order + '. ' + stop.arrive + '–' + stop.leave + '  ' + stop.name_en + (stop.name_ko ? ' (' + stop.name_ko + ')' : '') +
+      ' · ' + (isNumber(stop.admission_krw) ? (stop.admission_krw > 0 ? E.formatWon(stop.admission_krw) : 'Free') : 'Admission not listed') +
+      (stop.warning ? ' · ⚠ ' + stop.warning : ''));
+    if (stop.nearest_station) lines.push('   📍 ' + stop.nearest_station);
+  }
+
   function buildNotesText() {
     var trip = state.trip;
     if (!trip || !trip.plan.stops.length) return '';
     var plan = trip.plan;
     var b = trip.budget;
-    var dateObj = new Date(todayLocal() + 'T12:00:00');
     var lines = [];
-    lines.push('SnapTrip Korea — ' + (plan.mode === 'half_day' ? 'Half-day' : 'Full-day') + ' plan · ' +
-      dateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) +
-      ' · ' + plan.start_time + '–' + plan.end_time);
-    plan.stops.forEach(function (stop) {
-      if (stop.leg) {
-        var fare = stop.leg.fare_krw > 0 ? E.formatWon(stop.leg.fare_krw) : 'free';
-        lines.push('   ↳ ' + stop.leg.label + ' · ' + stop.leg.minutes + ' min · ' + fare +
-          (stop.leg.taxi_krw ? ' (taxi ~' + E.formatWon(stop.leg.taxi_krw) + ')' : '') + ' · ' + stop.leg.detail);
-      }
-      lines.push(stop.order + '. ' + stop.arrive + '–' + stop.leave + '  ' + stop.name_en + (stop.name_ko ? ' (' + stop.name_ko + ')' : '') +
-        ' · ' + (isNumber(stop.admission_krw) ? (stop.admission_krw > 0 ? E.formatWon(stop.admission_krw) : 'Free') : 'Admission not listed') +
-        (stop.warning ? ' · ⚠ ' + stop.warning : ''));
-      if (stop.nearest_station) lines.push('   📍 ' + stop.nearest_station);
-    });
+    if (plan.mode === 'multi_day') {
+      lines.push('SnapTrip Korea — ' + plan.day_count + '-day itinerary · ' + plan.total_stops + (plan.total_stops === 1 ? ' stop' : ' stops') +
+        (plan.date ? ' · starts ' + plan.date : ''));
+      plan.days.forEach(function (day) {
+        lines.push('');
+        lines.push('Day ' + day.day + (day.date ? ' (' + day.date + ')' : '') + ' · ' + (day.cities.length ? day.cities.join(' → ') : 'Free day'));
+        if (day.empty) {
+          lines.push('   Free day — add another place or explore freely.');
+          return;
+        }
+        lines.push('   ' + day.summary + ' · Day estimate: ' + krwRange(day.budget.total.krw_low, day.budget.total.krw_high) + ' (≈ ' + usdRange(day.budget.total.usd_low, day.budget.total.usd_high) + ')');
+        day.stops.forEach(function (stop) { appendStopLines(lines, stop); });
+      });
+    } else {
+      var dateObj = new Date(todayLocal() + 'T12:00:00');
+      lines.push('SnapTrip Korea — ' + (plan.mode === 'half_day' ? 'Half-day' : 'Full-day') + ' plan · ' +
+        dateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) +
+        ' · ' + plan.start_time + '–' + plan.end_time);
+      plan.stops.forEach(function (stop) { appendStopLines(lines, stop); });
+    }
     lines.push('');
-    lines.push('Budget per person: ' + krwRange(b.total.krw_low, b.total.krw_high) + ' (≈ ' + usdRange(b.total.usd_low, b.total.usd_high) + ')');
+    lines.push('Budget per person' + (plan.mode === 'multi_day' ? ' (' + plan.day_count + ' days)' : '') + ': ' + krwRange(b.total.krw_low, b.total.krw_high) + ' (≈ ' + usdRange(b.total.usd_low, b.total.usd_high) + ')');
     b.rows.forEach(function (r) {
       lines.push('  - ' + r.label + ': ' + krwRange(r.krw_low, r.krw_high) + ' (≈ ' + usdRange(r.usd_low, r.usd_high) + ')');
     });
@@ -1701,10 +2110,11 @@
       var data = decodePlanToken(m[1]);
       var ids = (Array.isArray(data && data.s) ? data.s : []).filter(function (id) { return state.byId.has(id); });
       if (!ids.length) throw new Error('empty plan');
-      state.places = ids.slice(0, MAX_PLACES).map(function (id) {
+      state.places = ids.slice(0, 60).map(function (id) {
         return placeFromSpot(state.byId.get(id), { confidence: 'high', source: 'shared', note: '' });
       });
-      state.mode = data.m === 'h' ? 'half_day' : 'full_day';
+      state.mode = data.m === 'h' ? 'half_day' : data.m === 'm' ? 'multi_day' : 'full_day';
+      state.days = data.m === 'm' ? Math.max(3, Math.min(30, parseInt(data.d, 10) || 3)) : 3;
       state.source = 'shared';
       state.shared = true;
       state.notice = {
@@ -1730,6 +2140,7 @@
     state.source = 'demo';
     state.notice = null;
     state.mode = 'full_day';
+    state.days = 3;
     renderPhotoList();
     clearHash();
     showScreen('upload');
@@ -1770,7 +2181,7 @@
       var card = ev.target.closest ? ev.target.closest('.pass-card') : null;
       if (card) selectPass(card.getAttribute('data-pass'));
     });
-    $('#btn-paypal').addEventListener('click', showBetaCheckoutNotice);
+    $('#btn-paypal').addEventListener('click', startCheckout);
     $('#btn-beta-pass').addEventListener('click', function () { activateBetaPass(); });
     document.addEventListener('keydown', function (ev) {
       if (!state.modalOpen) return;
@@ -1860,9 +2271,10 @@
 
     $('#btn-restart').addEventListener('click', resetAll);
 
-    $$('.mode-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () { setMode(btn.getAttribute('data-mode')); });
-    });
+    var modeToggle = $('#mode-toggle');
+    if (modeToggle) modeToggle.addEventListener('click', handleModeClick);
+    var multiRow = $('#multi-day-row');
+    if (multiRow) multiRow.addEventListener('click', handleModeClick);
 
     var cards = $('#place-cards');
     cards.addEventListener('change', function (ev) {

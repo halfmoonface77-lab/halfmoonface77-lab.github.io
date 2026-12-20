@@ -2,7 +2,7 @@
  * Caches the app shell + curated spot database so the PWA opens offline.
  * Never caches /api calls or cross-origin requests (photos never linger in caches).
  */
-const CACHE_NAME = 'snaptrip-korea-shell-v8'; // v8: 3-photo free trial + 5-tier Travel Pass UI (2026-12-19)
+const CACHE_NAME = 'snaptrip-korea-shell-v9'; // v9: multi-day 3–30 itinerary + PortOne V2 PayPal SPB checkout (2026-12-20)
 
 const SHELL_ASSETS = [
   './',

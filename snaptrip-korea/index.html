@@ -151,10 +151,12 @@
         <button id="btn-restart" class="btn btn-ghost btn-small" type="button">↺ Start over</button>
       </div>
 
-      <div class="mode-toggle" role="group" aria-label="Plan length">
+      <div id="mode-toggle" class="mode-toggle" role="group" aria-label="Plan length">
         <button type="button" class="mode-btn" data-mode="half_day" aria-pressed="false">🌤️ Half-day <small>~4.5 h</small></button>
-        <button type="button" class="mode-btn active" data-mode="full_day" aria-pressed="true">☀️ Full day <small>~9 h</small></button>
+        <button type="button" class="mode-btn active" data-mode="full_day" aria-pressed="true">☀️ 1-Day <small>~9 h</small></button>
       </div>
+      <div id="multi-day-row" class="mode-toggle multi-day-toggle" role="group" aria-label="Multi-day itinerary length (Travel Pass)"></div>
+      <p id="multi-day-hint" class="multi-day-hint"></p>
 
       <div class="section-head">
         <h3 class="section-title">Recognized places</h3>
@@ -220,7 +222,7 @@
       <footer class="app-footer">
         <p>Estimates only — admission fees, meal costs, opening hours, closed days and travel times are planning estimates based on 2026 data and can change without notice. Check official sites before you go. 1 USD ≈ ₩1,450.</p>
         <p class="footer-brand">Korea travel guides, food maps and cheat sheets by K-Culture Insider · SnapTrip Korea</p>
-        <p class="footer-price">SnapTrip Korea · Try 3 photos free — then Travel Passes from $2.99 to $14.99 USD (one-time).</p>
+        <p class="footer-price">SnapTrip Korea · Try 3 photos free — then Travel Passes from $2.99 (₩4,500) to $14.99 (₩21,900), one-time.</p>
       </footer>
     </section>
   </main>
@@ -242,7 +244,7 @@
         <div class="pass-perks">
           <p class="pass-perks-title"><span aria-hidden="true">✅</span> Every Travel Pass includes</p>
           <ul class="pass-perks-list">
-            <li><span aria-hidden="true">🗺️</span><span><strong>Full multi-day route &amp; budget table</strong> — transit, admission and food</span></li>
+            <li><span aria-hidden="true">🗺️</span><span><strong>Full multi-day route &amp; budget table</strong> — 3 to 30 days, with transit, admission and food</span></li>
             <li><span aria-hidden="true">💾</span><span><strong>Save &amp; export itinerary</strong> — share link and copy-for-notes</span></li>
             <li><span aria-hidden="true">📘</span><span><strong>Korea Travel Guide (KDP) integration</strong> — country guides &amp; cheat sheets</span></li>
           </ul>
@@ -251,11 +253,13 @@
         <div class="pass-checkout">
           <p id="pass-selected-summary" class="pass-summary"></p>
           <button id="btn-paypal" class="btn btn-primary btn-xl" type="button">Continue with PayPal (PortOne SPB)</button>
+          <div id="portone-paypal-container" class="portone-ui-container hidden" aria-hidden="true"></div>
+          <p id="pass-checkout-status" class="pass-checkout-status hidden" role="status" aria-live="polite"></p>
           <p class="pass-beta-note">Beta build · one-time USD payment · no subscription · live checkout opens at public launch</p>
         </div>
 
         <div id="beta-notice" class="beta-notice hidden" role="status">
-          <p class="beta-notice-title">PayPal checkout opens at public launch — PortOne SPB integration ready</p>
+          <p class="beta-notice-title">PortOne PayPal checkout is ready — activates automatically once PG review &amp; keys are applied</p>
           <p class="beta-notice-text">Live PayPal payments aren’t switched on in this beta build yet. While PortOne review wraps up, you can test the whole app right now with a free <strong>Beta Preview Pass</strong> — unlimited photos and every pass feature on this device.</p>
           <button id="btn-beta-pass" class="btn btn-gold btn-xl" type="button">✨ Activate Beta Preview Pass</button>
           <p class="beta-notice-micro">Beta Preview Pass is for testing only and stays on this device. You can switch it off in ⚙️ Settings.</p>

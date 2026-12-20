@@ -589,10 +589,256 @@ function buildBudget(plan, options) {
   };
 }
 
-/** Convenience: plan + budget in one call. */
+/* ------------------------------------------------------------------ */
+/* Multi-day itinerary (3–30 days)                                     */
+/* ------------------------------------------------------------------ */
+
+const MAX_ITINERARY_DAYS = 30;
+
+/** Add `offset` calendar days to a YYYY-MM-DD string (UTC math, no timezone drift). */
+function addDaysIso(dateStr, offset) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return null;
+  const parts = String(dateStr).split('-').map(Number);
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + (offset || 0)));
+  if (isNaN(d.getTime())) return null;
+  return d.toISOString().slice(0, 10);
+}
+
+/** Group spots by city (largest cluster first, ties in first-seen order) and order each cluster by nearest neighbour. */
+function groupSpotsByCityForItinerary(spots) {
+  const list = (Array.isArray(spots) ? spots : []).filter(Boolean);
+  const byCity = new Map();
+  list.forEach(function (s, i) {
+    const city = s.city || 'Other';
+    let g = byCity.get(city);
+    if (!g) {
+      g = { city: city, firstIndex: i, spots: [] };
+      byCity.set(city, g);
+    }
+    g.spots.push(s);
+  });
+  return Array.from(byCity.values())
+    .sort(function (a, b) { return b.spots.length - a.spots.length || a.firstIndex - b.firstIndex; })
+    .map(function (g) { return { city: g.city, spots: orderSpots(g.spots) }; });
+}
+
+/** Sum per-day budgets into one multi-day budget (KRW + USD ranges, combined rows). */
+function combineDayBudgets(dayBudgets, fxRate) {
+  const byKey = new Map();
+  let taxiAlt = 0;
+  let mealCount = 0;
+  const toUsd = function (v) { return Math.round(v / fxRate); };
+  (dayBudgets || []).forEach(function (b) {
+    if (!b) return;
+    taxiAlt += b.taxi_alternative_krw || 0;
+    mealCount += b.meal_count || 0;
+    (b.rows || []).forEach(function (r) {
+      let row = byKey.get(r.key);
+      if (!row) {
+        row = { key: r.key, label: r.label, krw_low: 0, krw_high: 0, bases: [] };
+        byKey.set(r.key, row);
+      }
+      row.krw_low += r.krw_low;
+      row.krw_high += r.krw_high;
+      if (r.basis && row.bases.indexOf(r.basis) === -1) row.bases.push(r.basis);
+    });
+  });
+  const rows = Array.from(byKey.values()).map(function (r) {
+    const lo = Math.max(0, Math.round(r.krw_low));
+    const hi = Math.max(lo, Math.round(r.krw_high));
+    return {
+      key: r.key,
+      label: r.label,
+      krw_low: lo,
+      krw_high: hi,
+      usd_low: toUsd(lo),
+      usd_high: toUsd(hi),
+      basis: r.bases.length > 1 ? r.bases.slice(0, 2).join(' · ') + (r.bases.length > 2 ? ' …' : '') : r.bases[0] || '',
+    };
+  });
+  const krwLow = rows.reduce(function (a, r) { return a + r.krw_low; }, 0);
+  const krwHigh = rows.reduce(function (a, r) { return a + r.krw_high; }, 0);
+  return {
+    fx_rate: fxRate,
+    rows: rows,
+    total: { krw_low: krwLow, krw_high: krwHigh, usd_low: toUsd(krwLow), usd_high: toUsd(krwHigh) },
+    taxi_alternative_krw: taxiAlt,
+    meal_count: mealCount,
+  };
+}
+
+/**
+ * buildItinerary(spots, { days: 1..30, startTime: '09:30', date: 'YYYY-MM-DD', fxRate })
+ *
+ * Groups spots by city cluster, orders each cluster by nearest neighbour, spreads them
+ * across Day 1..N (evenly, city clusters kept contiguous), and returns for every day a
+ * full_day plan + KRW/USD budget. When the next day starts in another city the transfer
+ * (KTX / intercity rail) is added as an interday leg with its own fare. Fewer spots than
+ * days leaves honest free days instead of inventing stops.
+ */
+function buildItinerary(spots, options) {
+  const opts = options || {};
+  const rawDays = parseInt(opts.days, 10);
+  const dayCount = Math.max(1, Math.min(MAX_ITINERARY_DAYS, isFinite(rawDays) ? rawDays : 1));
+  const fxRate = Number(opts.fxRate) > 0 ? Number(opts.fxRate) : FX_USD_KRW;
+  const startParsed = parseHHMM(opts.startTime || '09:30');
+  const startMin = startParsed === null ? 570 : startParsed;
+  const dateStr = opts.date || null;
+  const list = (Array.isArray(spots) ? spots : []).filter(Boolean);
+
+  const groups = groupSpotsByCityForItinerary(list);
+  const ordered = [];
+  groups.forEach(function (g) {
+    g.spots.forEach(function (s) { ordered.push(s); });
+  });
+  const total = ordered.length;
+
+  const buckets = [];
+  for (let d = 0; d < dayCount; d++) buckets.push([]);
+  for (let i = 0; i < total; i++) {
+    const dayIdx = Math.min(dayCount - 1, Math.floor((i * dayCount) / total));
+    buckets[dayIdx].push(ordered[i]);
+  }
+
+  const days = [];
+  const allStops = [];
+  const allLegs = [];
+  const skipped = [];
+  const orderedIds = [];
+  let prevLastSpot = null;
+  let endMin = null;
+
+  for (let d = 0; d < dayCount; d++) {
+    const dayDate = dateStr ? addDaysIso(dateStr, d) : null;
+    const bucket = buckets[d];
+    if (!bucket.length) {
+      const emptyPlan = buildPlan([], { mode: 'full_day', startTime: formatHHMM(startMin), date: dayDate, fxRate: fxRate });
+      const emptyBudget = buildBudget(emptyPlan, { fxRate: fxRate });
+      days.push({
+        day: d + 1,
+        date: dayDate,
+        empty: true,
+        cities: [],
+        city: '',
+        summary: dayCount > 1 ? 'Free day — no stops planned yet. Add another place or explore at your own pace.' : 'No stops planned yet.',
+        start_time: null,
+        end_time: null,
+        total_minutes: 0,
+        total_stops: 0,
+        stops: [],
+        legs: [],
+        ordered_spot_ids: [],
+        skipped_spot_ids: [],
+        budget: emptyBudget,
+      });
+      continue;
+    }
+
+    // Intercity transfer from the previous day's last stop (KTX / intercity rail).
+    let transferLeg = null;
+    let dayStartMin = startMin;
+    if (prevLastSpot) {
+      const leg = legBetween(prevLastSpot, bucket[0]);
+      if (leg.mode === 'ktx' || (prevLastSpot.city && bucket[0].city && prevLastSpot.city !== bucket[0].city)) {
+        transferLeg = leg;
+        dayStartMin = Math.min(23 * 60 + 59, startMin + (leg.minutes || 0));
+      }
+    }
+
+    const plan = buildPlan(bucket, {
+      mode: 'full_day',
+      startTime: formatHHMM(dayStartMin),
+      date: dayDate,
+      fxRate: fxRate,
+    });
+
+    if (transferLeg && plan.stops.length) {
+      transferLeg.depart = formatHHMM(startMin);
+      transferLeg.arrive = plan.start_time;
+      transferLeg.wait_min = 0;
+      transferLeg.interday = true;
+      transferLeg.from_day = d;
+      transferLeg.to_day = d + 1;
+      plan.legs = [transferLeg].concat(plan.legs);
+      plan.stops[0].leg = transferLeg;
+    }
+
+    const dayPlan = Object.assign({}, plan, {
+      start_time: transferLeg ? formatHHMM(startMin) : plan.start_time,
+      total_minutes: plan.stops.length ? plan.stops[plan.stops.length - 1].leave_min - startMin : 0,
+    });
+    const dayBudget = buildBudget(dayPlan, { fxRate: fxRate });
+
+    const cities = [];
+    dayPlan.stops.forEach(function (stop) {
+      stop.day = d + 1;
+      if (stop.city && cities.indexOf(stop.city) === -1) cities.push(stop.city);
+      allStops.push(stop);
+    });
+    (dayPlan.legs || []).forEach(function (l) { allLegs.push(l); });
+    (dayPlan.skipped_spot_ids || []).forEach(function (id) { skipped.push(id); });
+    (dayPlan.ordered_spot_ids || []).forEach(function (id) { orderedIds.push(id); });
+
+    const daySummary = dayPlan.stops.length + (dayPlan.stops.length === 1 ? ' stop' : ' stops') +
+      (cities.length ? ' in ' + cities.join(' → ') : '') + ' · ' + dayPlan.start_time + '–' + dayPlan.end_time;
+
+    days.push({
+      day: d + 1,
+      date: dayDate,
+      empty: false,
+      cities: cities,
+      city: cities.join(' → '),
+      summary: daySummary,
+      start_time: dayPlan.start_time,
+      end_time: dayPlan.end_time,
+      total_minutes: dayPlan.total_minutes,
+      total_stops: dayPlan.stops.length,
+      stops: dayPlan.stops,
+      legs: dayPlan.legs,
+      ordered_spot_ids: dayPlan.ordered_spot_ids,
+      skipped_spot_ids: dayPlan.skipped_spot_ids,
+      transfer_leg: transferLeg,
+      budget: dayBudget,
+    });
+
+    if (dayPlan.stops.length) {
+      const lastStop = dayPlan.stops[dayPlan.stops.length - 1];
+      prevLastSpot = bucket.filter(function (s) { return s.id === lastStop.spot_id; })[0] || null;
+      endMin = lastStop.leave_min;
+    }
+  }
+
+  const budget = combineDayBudgets(days.map(function (d) { return d.budget; }), fxRate);
+  const activeDays = days.filter(function (d) { return !d.empty; });
+  return {
+    mode: 'multi_day',
+    day_count: dayCount,
+    days: days,
+    active_days: activeDays.length,
+    date: dateStr,
+    fx_rate: fxRate,
+    start_time: formatHHMM(startMin),
+    end_time: endMin === null ? null : formatHHMM(endMin),
+    total_minutes: days.reduce(function (a, d) { return a + (d.total_minutes || 0); }, 0),
+    total_stops: allStops.length,
+    stops: allStops,
+    legs: allLegs,
+    ordered_spot_ids: orderedIds,
+    skipped_spot_ids: skipped,
+    budget: budget,
+  };
+}
+
+/** Convenience: plan + budget in one call (multi-day when `mode: 'multi_day'` or `days > 1`). */
 function buildTrip(spots, options) {
-  const plan = buildPlan(spots, options);
-  const budget = buildBudget(plan, options);
+  const opts = options || {};
+  const wantsMulti = opts.mode === 'multi_day' || opts.mode === 'itinerary' || ((!opts.mode || opts.mode === 'multi_day') && opts.days !== undefined && Number(opts.days) > 1);
+  if (wantsMulti) {
+    const itinerary = buildItinerary(spots, opts);
+    return { plan: itinerary, budget: itinerary.budget, itinerary: itinerary };
+  }
+  const plan = buildPlan(spots, opts);
+  const budget = buildBudget(plan, opts);
   return { plan: plan, budget: budget };
 }
 
@@ -600,6 +846,7 @@ global.KPTEngine = Object.freeze({
   FX_USD_KRW,
   FARES,
   HALF_DAY_MINUTES,
+  MAX_ITINERARY_DAYS,
   round1,
   round100,
   formatNumber,
@@ -620,8 +867,10 @@ global.KPTEngine = Object.freeze({
   transitFareForCity,
   taxiFareKrw,
   legBetween,
+  addDaysIso,
   buildPlan,
   buildBudget,
+  buildItinerary,
   buildTrip
 });
 })(typeof globalThis !== "undefined" ? globalThis : this);
