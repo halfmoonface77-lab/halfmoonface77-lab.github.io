@@ -397,6 +397,10 @@
     toastPhotoReadyMany: { en: '{n} photos ready · 768px on-device resize', ko: '사진 {n}장 준비 완료 · 기기에서 768px로 축소' },
     toastTrialReset: { en: 'Trial reset — {n} free photos available again.', ko: '체험 초기화 — 무료 사진 {n}장이 다시 생겼어요.' },
     toastPickPlace: { en: 'Pick a place for each photo to build your route.', ko: '사진마다 장소를 골라야 동선을 만들 수 있어요.' },
+    toastLiveRateLimit: { en: 'Live AI is busy right now (rate limit). Your photos are still here and your free trial count was NOT used — please try again in a moment.', ko: '지금 실시간 AI가 몰려서 처리할 수 없어요(요청 한도). 올린 사진은 그대로 있고 무료 체험 횟수는 차감되지 않았어요 — 잠시 후 다시 시도해 주세요.' },
+    toastLiveTimeout: { en: 'Live AI took too long to answer. Your photos are still here and your free trial count was NOT used — please try again.', ko: '실시간 AI 응답이 너무 늦었어요. 올린 사진은 그대로 있고 무료 체험 횟수는 차감되지 않았어요 — 다시 시도해 주세요.' },
+    toastLiveServer: { en: 'Live AI could not analyze the photo right now. Your photos are still here and your free trial count was NOT used — please try again.', ko: '지금 실시간 AI가 사진을 분석하지 못했어요. 올린 사진은 그대로 있고 무료 체험 횟수는 차감되지 않았어요 — 다시 시도해 주세요.' },
+    toastLiveNetwork: { en: 'Live AI could not be reached. Your photos are still here and your free trial count was NOT used — please try again.', ko: '실시간 AI에 연결하지 못했어요. 올린 사진은 그대로 있고 무료 체험 횟수는 차감되지 않았어요 — 다시 시도해 주세요.' },
     toastSampleUnavailable: { en: 'Sample data is unavailable right now.', ko: '지금은 샘플 데이터를 불러올 수 없어요.' },
     toastAddPlaceToShare: { en: 'Add at least one place to share a plan.', ko: '일정을 공유하려면 장소를 하나 이상 추가하세요.' },
     toastLinkCopied: { en: 'Link copied! Paste it to share your plan.', ko: '링크 복사 완료! 붙여넣어 일정을 공유하세요.' },
@@ -865,7 +869,7 @@
       return Promise.resolve();
     }
     setApiStatus('unknown', 'apiStatusChecking');
-    return fetchWithTimeout(apiUrl(state.apiBase, '/api/health'), { method: 'GET' }, 3500)
+    return fetchWithTimeout(apiUrl(state.apiBase, '/api/health'), { method: 'GET' }, 5000)
       .then(function (res) {
         if (!res.ok) throw new Error('http ' + res.status);
         return res.json();
@@ -1877,9 +1881,16 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Analysis (live API with local demo fallback)                        */
+  /* Analysis (live API; explicit demo mode only falls back to demo)      */
   /* ------------------------------------------------------------------ */
 
+  /**
+   * Call the live /api/analyze endpoint.
+   * Always resolves to a structured result so callers never have to guess:
+   *   { ok: true, data }                                          live analysis succeeded
+   *   { ok: false, reason: 'demo_mode' }                          explicit demo mode (no endpoint)
+   *   { ok: false, reason: 'rate_limit'|'network'|'server'|'timeout', status }
+   */
   function callAnalyzeApi() {
     var images = state.photos.filter(function (p) { return p.dataUrl; }).slice(0, MAX_PHOTOS).map(function (p) {
       var hasExif = p.exif && (p.exif.gps || p.exif.takenAt);
@@ -1889,7 +1900,8 @@
         exif: hasExif ? { gps: p.exif.gps || null, takenAt: p.exif.takenAt || null } : null
       };
     });
-    if (!state.apiBase || !images.length) return Promise.resolve(null); // demo mode sends nothing
+    if (!state.apiBase) return Promise.resolve({ ok: false, reason: 'demo_mode' }); // explicit demo mode sends nothing
+    if (!images.length) return Promise.resolve({ ok: false, reason: 'server', status: 0 });
     return fetchWithTimeout(
       apiUrl(state.apiBase, '/api/analyze'),
       {
@@ -1900,16 +1912,32 @@
       32000
     )
       .then(function (res) {
-        if (!res.ok) return null;
-        return res.json();
+        if (!res.ok) {
+          var reason = res.status === 429 ? 'rate_limit' : 'server';
+          return { ok: false, reason: reason, status: res.status };
+        }
+        return Promise.resolve()
+          .then(function () { return res.json(); })
+          .then(function (data) {
+            if (!data || data.ok === false || !Array.isArray(data.photos) || !data.photos.length) {
+              return { ok: false, reason: 'server', status: res.status };
+            }
+            return { ok: true, data: data };
+          }, function () {
+            return { ok: false, reason: 'server', status: res.status };
+          });
       })
-      .then(function (data) {
-        if (!data || data.ok === false || !Array.isArray(data.photos) || !data.photos.length) return null;
-        return data;
-      })
-      .catch(function () {
-        return null;
+      .catch(function (err) {
+        var isTimeout = err && String(err.message || err) === 'timeout';
+        return { ok: false, reason: isTimeout ? 'timeout' : 'network', status: 0 };
       });
+  }
+
+  function liveFailureToastKey(reason) {
+    if (reason === 'rate_limit') return 'toastLiveRateLimit';
+    if (reason === 'timeout') return 'toastLiveTimeout';
+    if (reason === 'network') return 'toastLiveNetwork';
+    return 'toastLiveServer';
   }
 
   function analyzePhotos() {
@@ -1922,24 +1950,37 @@
       return Promise.resolve();
     }
     state.pendingAnalysis = false;
-    consumeTrial(state.photos.length);
-    renderTrialStatus();
     var steps = ['stepReading', 'stepIdentifying', 'stepEstimating', 'stepBuilding'];
+    var liveFailure = null;
     return runProcessing(steps, function () {
-      return callAnalyzeApi().then(function (live) {
-        if (live) {
+      return callAnalyzeApi().then(function (res) {
+        if (res && res.ok) {
           state.source = 'live';
-          state.places = buildPlacesFromLive(live);
+          state.places = buildPlacesFromLive(res.data);
           state.notice = { type: 'info', key: 'noticeLive' };
-        } else {
+          consumeTrial(state.photos.length);
+        } else if (res && res.reason === 'demo_mode') {
+          // Explicit demo mode only: no live endpoint is configured, so match locally.
           state.source = 'demo';
           state.places = buildPlacesFromDemo();
-          state.notice = { type: 'demo', key: state.apiBase ? 'noticeDemoReachable' : 'noticeDemoNoAI' };
+          state.notice = { type: 'demo', key: 'noticeDemoNoAI' };
+          consumeTrial(state.photos.length);
+        } else {
+          // Live AI mode failed. Never show random demo guesses and never consume the trial.
+          liveFailure = res || { ok: false, reason: 'network', status: 0 };
+          return;
         }
         state.shared = false;
         state.mode = 'full_day';
       });
     }).then(function () {
+      if (liveFailure) {
+        // Keep the selected photos and stay on the upload screen so the visitor can retry.
+        showScreen('upload');
+        renderTrialStatus();
+        toast(t(liveFailureToastKey(liveFailure.reason)), 'error');
+        return;
+      }
       finishAnalysis();
       if (!selectedSpots().length) toast(t('toastPickPlace'));
     });
