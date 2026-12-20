@@ -299,6 +299,27 @@ p {
   color: #ffffff;
 }
 
+/* Korean typography: keep Korean words together (break at spaces) and balance headline lines */
+html[lang="ko"] h1,
+html[lang="ko"] h2,
+html[lang="ko"] h3,
+html[lang="ko"] .dropzone-title,
+html[lang="ko"] .place-name,
+html[lang="ko"] .section-title {
+  word-break: keep-all;
+}
+
+html[lang="ko"] .hero h1 {
+  font-size: clamp(1.85rem, 8vw, 2.35rem);
+  text-wrap: balance;
+}
+
+html[lang="ko"] .hero-sub,
+html[lang="ko"] .share-hint,
+html[lang="ko"] .sample-caption {
+  word-break: keep-all;
+}
+
 /* ------------------------------------------------------------------ */
 /* Settings panel                                                      */
 /* ------------------------------------------------------------------ */
