@@ -30,6 +30,8 @@ export const PAYMENT_CONFIG = {
   portone: {
     // 포트원 콘솔 > 결제 연동 > 연동 정보 > 식별코드 · API Keys (V2 API) 의 Store ID
     storeId: 'store-799156a4-2337-486b-ac27-7d2b9b88bbcd',
+    // 현재 채널의 PG 모듈 — 'inicis_v2'(KG이니시스) 또는 'kicc_v2'(이지페이 KICC)
+    pg: 'inicis_v2',
     // 포트원 콘솔 > 결제 연동 > 채널 관리 > 테스트 채널
     //  · KG이니시스 (inicis_v2, MID INIpayTest) — 사주 500원 기본 채널
     testChannelKey: 'channel-key-9cea128e-e32d-43c5-97cf-c9d289789421',
@@ -268,6 +270,10 @@ async function payWithPortOne({ productId, productName, sajuKey, orderId, amount
       name: (productNames && productNames[id]) || `궁금하면 500원 · ${id}`,
       amount,
     }));
+  }
+  if (PAYMENT_CONFIG.portone.pg === 'inicis_v2') {
+    // 500원권 결제라 KG이니시스 V2 에 '1,000원 미만 결제 허용' 옵션을 넘긴다 (PC: below1000 / 모바일: below1000=Y)
+    payload.bypass = { inicis_v2: { acceptmethod: ['below1000'], P_RESERVED: ['below1000=Y'] } };
   }
   if (customer && (customer.fullName || customer.phoneNumber || customer.email)) {
     payload.customer = {};
