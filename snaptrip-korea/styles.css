@@ -2839,6 +2839,10 @@ body.modal-open {
 .origin-note { grid-column: 1 / -1; font-size: 13px; color: var(--muted); font-weight: 600; line-height: 1.35; }
 .origin-note.ok { color: var(--green-text); }
 .origin-note:empty { display: none; }
+.origin-geo-btn { grid-column: 1 / -1; width: 100%; min-height: 48px; padding: 10px 14px; font-size: 16px; font-weight: 800; }
+.origin-geo-help { grid-column: 1 / -1; background: var(--amber-soft); color: var(--amber-text); border: 1.5px solid var(--amber-border); border-left: 5px solid var(--crimson); border-radius: 12px; padding: 10px 12px; font-size: 15.5px; font-weight: 700; line-height: 1.5; word-break: keep-all; }
+.origin-geo-help strong { font-weight: 800; }
+.origin-geo-help.hidden { display: none; }
 
 /* Place card slimmer + bigger text */
 .section-head { margin: 20px 0 10px; }

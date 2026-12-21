@@ -146,6 +146,8 @@
     origin: 'my_location',
     originCoords: null,
     geoBusy: false,
+    geoError: null,
+    geoAutoTried: false,
     lodging: 'auto',
     experiences: {},
     expTouched: {},
@@ -364,9 +366,17 @@
     originResolved: { en: '{name} · {min} min to stop 1', ko: '{name} · 첫 장소까지 {min}분' },
     originFlightNote: { en: 'Includes ICN arrival (AREX) + round-trip flight estimate.', ko: '인천공항 입국(공항철도) + 왕복 항공권 추정치가 포함돼요.' },
     originGeoFound: { en: 'Location set — routes now start from where you are.', ko: '현재 위치로 설정됐어요 — 지금 있는 곳에서 출발해요.' },
-    originGeoDenied: { en: 'Location permission was denied. Pick a departure point from the list instead.', ko: '위치 권한이 거부됐어요. 목록에서 출발지를 골라 주세요.' },
-    originGeoUnsupported: { en: 'Location is not available on this device. Pick a departure point from the list.', ko: '이 기기에서는 위치를 쓸 수 없어요. 목록에서 출발지를 골라 주세요.' },
+    originGeoDenied: { en: 'Location permission was denied. Follow the steps below to allow it, or pick a departure point from the list.', ko: '위치 권한이 거부됐어요. 아래 안내대로 허용한 뒤 다시 시도하거나 목록에서 출발지를 골라 주세요.' },
+    originGeoFailed: { en: 'Could not get your location. Check that location services are on, then tap the button above to try again.', ko: '현재 위치를 가져오지 못했어요. 기기 위치 서비스가 켜져 있는지 확인한 뒤 위 버튼을 다시 눌러 주세요.' },
+    originGeoUnsupported: { en: 'Location is not available on this device. Pick a departure point from the list instead.', ko: '이 기기에서는 위치를 쓸 수 없어요. 목록에서 출발지를 골라 주세요.' },
     originGeoOutside: { en: 'You seem to be outside Korea — choose an overseas departure to include flights.', ko: '한국 밖에 계신 것 같아요 — 해외 출발을 선택하면 항공권까지 계산해 드려요.' },
+    originGeoUse: { en: '📍 Use my location', ko: '📍 내 위치 잡기' },
+    originGeoRefresh: { en: '🔄 Refresh GPS', ko: '🔄 내 위치 다시 잡기' },
+    originGeoRetry: { en: '🔓 Retry location access', ko: '🔓 위치 권한 다시 시도' },
+    originGeoHelp: {
+      en: 'Location permission is blocked. ① If opened inside an in-app browser, tap <strong>⋮</strong> → <strong>Open in Chrome / Safari</strong>. <br>② Tap the icon left of the address bar → <strong>Permissions → Allow Location</strong>, then tap the button above.',
+      ko: '위치 권한이 막혀 있어요. ① 피클 등 앱 안에서 열었다면 오른쪽 위 <strong>⋮</strong> → <strong>Chrome(기본 브라우저)으로 열기</strong> <br>② Chrome 주소창 왼쪽 아이콘 → <strong>권한 → 위치 허용</strong> 후 위 버튼을 다시 눌러 주세요.'
+    },
 
     /* map + directions */
     mapToggle: { en: '🗺️ Show route map', ko: '🗺️ 동선 지도 보기' },
@@ -1789,6 +1799,7 @@
     upload.classList.toggle('hidden', name !== 'upload');
     processing.classList.toggle('hidden', name !== 'processing');
     results.classList.toggle('hidden', name !== 'results');
+    if (name === 'results') maybeAutoRequestOriginGeolocation();
   }
 
   /* ------------------------------------------------------------------ */
@@ -2539,9 +2550,33 @@
     }
   }
 
+  function renderOriginGeoControls() {
+    var btn = $('#btn-origin-geo');
+    var help = $('#origin-geo-help');
+    var isMy = state.origin === 'my_location';
+    var blocked = state.geoError === 'denied' || state.geoError === 'unsupported' || state.geoError === 'failed';
+    var showHelp = isMy && blocked;
+    if (btn) {
+      var labelKey = 'originGeoUse';
+      var secondary = false;
+      if (isMy && blocked) {
+        labelKey = 'originGeoRetry';
+      } else if (isMy && state.originCoords) {
+        labelKey = 'originGeoRefresh';
+        secondary = true;
+      }
+      btn.textContent = t(labelKey);
+      btn.className = 'btn origin-geo-btn ' + (secondary ? 'btn-secondary' : 'btn-primary');
+      btn.disabled = !!state.geoBusy;
+      btn.setAttribute('aria-busy', state.geoBusy ? 'true' : 'false');
+    }
+    if (help) help.classList.toggle('hidden', !showHelp);
+  }
+
   function renderOriginBar() {
     var sel = $('#origin-select');
     if (sel && sel.value !== state.origin) sel.value = state.origin;
+    renderOriginGeoControls();
     var note = $('#origin-note');
     if (!note) return;
     var plan = state.trip && state.trip.plan;
@@ -2554,6 +2589,9 @@
       } else if (leg) {
         note.textContent = t('originGeoReady', { min: leg.minutes });
         note.className = 'origin-note ok';
+      } else if (state.geoError === 'failed') {
+        note.textContent = t('originGeoFailed');
+        note.className = 'origin-note';
       } else {
         note.textContent = t('originGeoHint');
         note.className = 'origin-note';
@@ -2571,11 +2609,14 @@
     }
   }
 
-  function requestOriginGeolocation() {
+  function requestOriginGeolocation(opts) {
+    var auto = !!(opts && opts.auto);
     if (!navigator.geolocation || !navigator.geolocation.getCurrentPosition) {
-      toast(t('originGeoUnsupported'), 'error');
       state.originCoords = null;
       state.geoBusy = false;
+      state.geoError = 'unsupported';
+      if (!auto) toast(t('originGeoUnsupported'), 'error');
+      if (auto) { renderOriginBar(); return; }
       rebuildTrip();
       renderResults();
       return;
@@ -2590,20 +2631,23 @@
           var lng = pos && pos.coords ? pos.coords.longitude : null;
           if (!E.isInKoreaCoords(lat, lng)) {
             state.originCoords = null;
-            toast(t('originGeoOutside'), 'error');
+            state.geoError = null;
+            if (!auto) toast(t('originGeoOutside'), 'error');
             rebuildTrip();
             renderResults();
             return;
           }
           state.originCoords = { lat: lat, lng: lng };
+          state.geoError = null;
           rebuildTrip();
           renderResults();
           toast(t('originGeoFound'), 'success');
         },
-        function () {
+        function (err) {
           state.geoBusy = false;
           state.originCoords = null;
-          toast(t('originGeoDenied'), 'error');
+          state.geoError = (err && err.code === 1) ? 'denied' : 'failed';
+          if (!auto) toast(t(state.geoError === 'denied' ? 'originGeoDenied' : 'originGeoFailed'), 'error');
           rebuildTrip();
           renderResults();
         },
@@ -2611,10 +2655,22 @@
       );
     } catch (err) {
       state.geoBusy = false;
-      toast(t('originGeoUnsupported'), 'error');
+      state.geoError = 'unsupported';
+      if (!auto) toast(t('originGeoUnsupported'), 'error');
+      if (auto) { renderOriginBar(); return; }
       rebuildTrip();
       renderResults();
     }
+  }
+
+  /** On results entry, ask for GPS once without a click so the browser prompt appears right away.
+   *  Geo is only auto-tried once per results session (state.geoAutoTried); the dedicated
+   *  button stays available for a manual retry after denial or in an in-app browser. */
+  function maybeAutoRequestOriginGeolocation() {
+    if (state.geoAutoTried) return;
+    if (state.origin !== 'my_location' || state.originCoords || state.geoBusy) return;
+    state.geoAutoTried = true;
+    requestOriginGeolocation({ auto: true });
   }
 
   function setOrigin(originId) {
@@ -3801,6 +3857,8 @@
     state.origin = 'my_location';
     state.originCoords = null;
     state.geoBusy = false;
+    state.geoError = null;
+    state.geoAutoTried = false;
     state.lodging = 'auto';
     state.experiences = {};
     state.expTouched = {};
@@ -3995,6 +4053,15 @@
     var originSel = $('#origin-select');
     if (originSel) {
       originSel.addEventListener('change', function (ev) { setOrigin(ev.target.value); });
+    }
+    var geoBtn = $('#btn-origin-geo');
+    if (geoBtn) {
+      geoBtn.addEventListener('click', function () {
+        // The dedicated button always re-requests GPS, even when My location is already selected.
+        state.origin = 'my_location';
+        setOriginSelectValue('my_location');
+        requestOriginGeolocation();
+      });
     }
     var budgetControls = $('#budget-controls');
     if (budgetControls) {
