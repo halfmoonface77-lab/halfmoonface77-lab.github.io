@@ -1,17 +1,18 @@
 /**
- * payment.js — 결제 어댑터
+ * payment.js — 결제 어댑터 (포트원 V2)
  *
- * 지금은 PG 가맹점 키가 없으므로 'test' 모드로 동작한다(체험 결제 — 실제 청구 없음).
- *  · test 모드: 결제 없이 즉시 열람, 열람 기록에 mode:'test' 로 남긴다
- *  · live 모드: PAYMENT_CONFIG.mode='live' + 키를 채우면 토스페이먼츠 / 포트원으로 전환
+ * · test 모드(현재): 포트원 '테스트 채널'로 실제 결제창을 호출한다.
+ *   Store ID + Channel Key 로 PortOne.requestPayment() 를 부르면
+ *   KG이니시스 테스트 결제창(MID INIpayTest)이 뜬다. 테스트 승인은 실제 과금 대상이 아니며
+ *   포트원/이니시스 테스트 정책에 따라 자동 취소된다.
+ * · live 모드: 포트원 실연동 채널 키 + 서버 검증(confirmEndpoint) 후 열람을 해제한다.
  *
  * 실결제로 바꿀 때 체크리스트
- *  1) PAYMENT_CONFIG.mode = 'live'
- *  2) 토스: clientKey(공개키) 입력 / 포트원: storeId·channelKey(또는 impKey) 입력
- *  3) 서버 검증 엔드포인트를 PAYMENT_CONFIG.confirmEndpoint 에 넣는다
- *     (토스 /v1/payments/confirm, 포트원 /payments/{imp_uid} 조회 — 금액·주문번호 재검증 필수)
- *  4) 토스 리다이렉트로 돌아온 화면에서 confirmRedirectPayment() 를 호출한다(서버 검증 성공 시에만 열람 해제)
- *  5) 서버 검증 없이 live 모드를 켜지 않는다 — 클라이언트만으로는 결제를 신뢰할 수 없다.
+ *  1) 포트원 콘솔 > 결제 연동 > 채널 관리에서 실연동 채널(KG이니시스 · inicis_v2)을 만들고
+ *     PAYMENT_CONFIG.portone.liveChannelKey 에 채널 키를 넣는다.
+ *  2) PAYMENT_CONFIG.mode = 'live'
+ *  3) 서버 검증 엔드포인트(PortOne V2 결제 조회 → 금액·주문번호 재검증)를 PAYMENT_CONFIG.confirmEndpoint 에 넣는다.
+ *  4) 서버 검증 없이 live 모드를 켜지 않는다 — 클라이언트만으로는 결제를 신뢰할 수 없다.
  *
  * ⚠️ 테스트 모드에서도 열람 기록은 실제와 같은 저장소에 남는다(mode:'test' 표시).
  */
@@ -24,17 +25,24 @@ export const PAYMENT_CONFIG = {
   bundleSize: 3,
   currency: 'KRW',
   companyName: '궁금하면 500원',
-  provider: 'toss', // 'toss' | 'portone'
-  confirmEndpoint: '', // 예: '/api/payments/confirm' (서버 검증)
+  provider: 'portone', // 'portone' | 'toss'
+  confirmEndpoint: '', // 예: '/api/payments/confirm' (서버 검증, live 전용)
+  portone: {
+    // 포트원 콘솔 > 결제 연동 > 연동 정보 > 식별코드 · API Keys (V2 API) 의 Store ID
+    storeId: 'store-799156a4-2337-486b-ac27-7d2b9b88bbcd',
+    // 포트원 콘솔 > 결제 연동 > 채널 관리 > 테스트 채널
+    //  · KG이니시스 (inicis_v2, MID INIpayTest) — 사주 500원 기본 채널
+    testChannelKey: 'channel-key-9cea128e-e32d-43c5-97cf-c9d289789421',
+    //  · 이지페이(KICC) (kicc_v2, MID T0022470) — 예비 테스트 채널
+    kiccTestChannelKey: 'channel-key-269be820-ad8c-4475-b583-cd965783ea1e',
+    // 실연동 채널 키 — PG 계약 후 콘솔의 실연동 채널에서 복사해 넣는다(지금은 비어 있음)
+    liveChannelKey: '',
+    impKey: '', // 포트원 V1 레거시(사용 안 함)
+  },
   toss: {
     clientKey: '', // 클라이언트 키 (공개 가능)
     successUrl: './?payment=success',
     failUrl: './?payment=fail',
-  },
-  portone: {
-    storeId: '',
-    channelKey: '',
-    impKey: '',
   },
 };
 
@@ -42,6 +50,12 @@ const STORAGE_KEY = 'saju500.unlocks.v1';
 
 export function isTestMode() {
   return PAYMENT_CONFIG.mode !== 'live';
+}
+
+/** 현재 모드에서 쓸 포트원 채널 키 (테스트 채널 / 실연동 채널) */
+export function portoneChannelKey() {
+  const p = PAYMENT_CONFIG.portone;
+  return isTestMode() ? p.testChannelKey : p.liveChannelKey;
 }
 
 function readUnlocks() {
@@ -93,7 +107,7 @@ export function clearUnlocks() {
 
 /**
  * @param {object} p
- * @param {string} p.productId 'health'|'money'|'career'|'match'
+ * @param {string} p.productId 'health'|'money'|'career'|'match' 등
  * @param {string} p.productName
  * @param {string} p.sajuKey 사주 식별자 (열람 잠금 키)
  * @returns {Promise<{ok:boolean, mode:string, paymentId?:string, orderId:string, amount:number, error?:string}>}
@@ -102,28 +116,17 @@ export async function requestPayment({ productId, productName, sajuKey }) {
   const orderId = makeOrderId(productId);
   const amount = PAYMENT_CONFIG.price;
 
-  if (isTestMode()) {
-    // 테스트 결제: 실제 승인 없이 체험 열람. 사용자가 모달에서 확인한 뒤 호출된다.
-    await new Promise((r) => setTimeout(r, 700));
-    const record = {
-      productId,
-      productName,
-      amount,
-      orderId,
-      paymentId: `test_${orderId}`,
-      mode: 'test',
-      paidAt: new Date().toISOString(),
-    };
-    saveUnlock(sajuKey, productId, record);
-    return { ok: true, mode: 'test', paymentId: record.paymentId, orderId, amount };
+  if (PAYMENT_CONFIG.provider === 'toss') {
+    if (isTestMode()) {
+      return { ok: false, mode: 'test', orderId, amount, error: '토스 테스트 결제는 설정되지 않았어요. 포트원 테스트 채널을 사용해 주세요.' };
+    }
+    try {
+      return await payWithToss({ productId, productName, sajuKey, orderId, amount });
+    } catch (e) {
+      return { ok: false, mode: 'live', orderId, amount, error: e && e.message ? e.message : '결제를 시작하지 못했어요.' };
+    }
   }
-
-  try {
-    if (PAYMENT_CONFIG.provider === 'toss') return await payWithToss({ productId, productName, sajuKey, orderId, amount });
-    return await payWithPortOne({ productId, productName, sajuKey, orderId, amount });
-  } catch (e) {
-    return { ok: false, mode: 'live', orderId, amount, error: e && e.message ? e.message : '결제를 시작하지 못했어요.' };
-  }
+  return payWithPortOne({ productId, productName, sajuKey, orderId, amount, bundle: false });
 }
 
 /* ───────────────────────── 3개 묶음 ───────────────────────── */
@@ -143,36 +146,41 @@ export async function requestBundlePayment({ productIds, sajuKey, productNames }
   const amount = PAYMENT_CONFIG.bundlePrice;
   const ids = Array.isArray(productIds) ? [...new Set(productIds.map((x) => String(x || '').trim()).filter(Boolean))] : [];
   const orderId = makeOrderId('bundle');
+  const mode = isTestMode() ? 'test' : 'live';
   if (ids.length !== PAYMENT_CONFIG.bundleSize) {
-    return { ok: false, mode: isTestMode() ? 'test' : 'live', orderId, amount, error: `묶음은 ${PAYMENT_CONFIG.bundleSize}개를 골라야 해요.` };
+    return { ok: false, mode, orderId, amount, error: `묶음은 ${PAYMENT_CONFIG.bundleSize}개를 골라야 해요.` };
   }
   const already = ids.filter((id) => hasUnlock(sajuKey, id));
   if (already.length) {
-    return { ok: false, mode: isTestMode() ? 'test' : 'live', orderId, amount, error: '이미 열린 질문이 섞여 있어요.' };
+    return { ok: false, mode, orderId, amount, error: '이미 열린 질문이 섞여 있어요.' };
   }
   const productName = `궁금하면 500원 · 3개 묶음`;
 
-  if (isTestMode()) {
-    await new Promise((r) => setTimeout(r, 700));
-    const paymentId = `test_${orderId}`;
-    saveBundleUnlocks(sajuKey, ids, { orderId, amount, paymentId, mode: 'test', productNames });
-    return { ok: true, mode: 'test', paymentId, orderId, amount, productIds: ids };
-  }
-
-  try {
-    if (PAYMENT_CONFIG.provider === 'toss') {
-      return await payWithToss({ productId: ids.join(','), productName, sajuKey, orderId, amount, bundle: true });
+  if (PAYMENT_CONFIG.provider === 'toss') {
+    if (isTestMode()) {
+      return { ok: false, mode: 'test', orderId, amount, error: '토스 테스트 결제는 설정되지 않았어요. 포트원 테스트 채널을 사용해 주세요.' };
     }
-    return await payWithPortOne({ productId: ids.join(','), productName, sajuKey, orderId, amount, bundle: true });
-  } catch (e) {
-    return { ok: false, mode: 'live', orderId, amount, error: e && e.message ? e.message : '결제를 시작하지 못했어요.' };
+    try {
+      return await payWithToss({ productId: ids.join(','), productName, sajuKey, orderId, amount, bundle: true });
+    } catch (e) {
+      return { ok: false, mode: 'live', orderId, amount, error: e && e.message ? e.message : '결제를 시작하지 못했어요.' };
+    }
   }
+  return payWithPortOne({
+    productId: ids.join(','),
+    productName,
+    sajuKey,
+    orderId,
+    amount,
+    bundle: true,
+    productNames,
+  });
 }
 
 /** 묶음으로 열린 상품 3개에 열람 기록을 같이 남긴다 */
 export function saveBundleUnlocks(sajuKey, productIds, { orderId, amount, paymentId, mode, productNames }) {
   const share = Math.round(amount / productIds.length);
-  productIds.forEach((id, i) => {
+  productIds.forEach((id) => {
     saveUnlock(sajuKey, id, {
       productId: id,
       productName: (productNames && productNames[id]) || `궁금하면 500원 · ${id}`,
@@ -186,7 +194,6 @@ export function saveBundleUnlocks(sajuKey, productIds, { orderId, amount, paymen
       mode,
       paidAt: new Date().toISOString(),
     });
-    void i;
   });
 }
 
@@ -210,33 +217,166 @@ async function payWithToss({ productId, productName, sajuKey, orderId, amount, b
   return { ok: true, mode: 'live', orderId, amount };
 }
 
-async function payWithPortOne({ productId, productName, sajuKey, orderId, amount, bundle }) {
-  const { storeId, channelKey, impKey } = PAYMENT_CONFIG.portone;
-  const IMP = window.IMP;
-  if (!IMP) throw new Error('포트원 SDK(IMP)를 불러오지 못했어요.');
-  if (impKey) IMP.init(impKey);
-  const res = await IMP.request_pay({
-    storeId: storeId || undefined,
-    channelKey: channelKey || undefined,
-    pg: channelKey ? undefined : 'tosspayments',
-    pay_method: 'card',
-    merchant_uid: orderId,
-    name: productName,
-    amount,
-    buyer_name: '궁금한 사람',
-    custom_data: { sajuKey, productId, bundle: !!bundle },
-  });
-  if (!res || !res.success) return { ok: false, mode: 'live', orderId, amount, error: (res && res.error_msg) || '결제가 취소됐어요.' };
-  const ids = String(productId).split(',').filter(Boolean);
-  const paymentId = res.imp_uid || res.txId;
-  if (bundle) {
-    saveBundleUnlocks(sajuKey, ids, { orderId, amount, paymentId, mode: 'live' });
-  } else {
-    saveUnlock(sajuKey, productId, {
-      productId, productName, amount, orderId, paymentId, mode: 'live', paidAt: new Date().toISOString(),
-    });
+/* ───────────────────────── 포트원 V2 ───────────────────────── */
+
+/** 모바일 리다이렉트로 돌아올 주소 — 상품 정보를 쿼리에 담아 둔다 */
+function portOneRedirectUrl({ productId, bundle }) {
+  let base = '';
+  try {
+    base = `${location.origin}${location.pathname}`;
+  } catch {
+    base = 'https://halfmoonface77-lab.github.io/saju500/';
   }
-  return { ok: true, mode: 'live', orderId, amount, paymentId, productIds: bundle ? ids : undefined };
+  const q = new URLSearchParams({ payment: 'portone', productId: String(productId || ''), bundle: bundle ? '1' : '0' });
+  return `${base}?${q.toString()}`;
+}
+
+/**
+ * 포트원 V2 결제창 호출 (테스트 채널 = 실제 테스트 결제창 / 실연동 채널 = 실결제).
+ * PC·반환값 방식에서는 결과가 Promise 로 돌아오고, 모바일 리다이렉트 방식에서는
+ * redirectUrl(?payment=portone…)로 돌아온다 → completePortOneRedirect() 가 마무리한다.
+ */
+async function payWithPortOne({ productId, productName, sajuKey, orderId, amount, bundle, productNames }) {
+  const mode = isTestMode() ? 'test' : 'live';
+  const ids = String(productId).split(',').filter(Boolean);
+  const storeId = PAYMENT_CONFIG.portone.storeId;
+  const channelKey = portoneChannelKey();
+  const PortOne = typeof window !== 'undefined' ? window.PortOne : undefined;
+
+  if (!PortOne || typeof PortOne.requestPayment !== 'function') {
+    return { ok: false, mode, orderId, amount, error: '포트원 결제 모듈을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' };
+  }
+  if (!storeId || !channelKey) {
+    return { ok: false, mode, orderId, amount, error: '포트원 결제 채널이 설정되지 않았어요. 고객문의로 알려주세요.' };
+  }
+
+  const payload = {
+    storeId,
+    channelKey,
+    paymentId: orderId,
+    orderName: productName,
+    totalAmount: amount,
+    currency: PAYMENT_CONFIG.currency,
+    payMethod: 'CARD',
+    redirectUrl: portOneRedirectUrl({ productId: ids.join(','), bundle: !!bundle }),
+  };
+  if (bundle) {
+    payload.products = ids.map((id) => ({
+      id,
+      name: (productNames && productNames[id]) || `궁금하면 500원 · ${id}`,
+      amount,
+    }));
+  }
+
+  let res;
+  try {
+    res = await PortOne.requestPayment(payload);
+  } catch (e) {
+    return { ok: false, mode, orderId, amount, error: (e && e.message) || '결제를 시작하지 못했어요.' };
+  }
+
+  // 반환값 방식(PC): 실패·취소면 code 가 들어 있다.
+  if (!res || res.code) {
+    return {
+      ok: false,
+      mode,
+      orderId,
+      amount,
+      code: res && res.code,
+      error: (res && (res.message || res.pgMessage)) || '결제가 취소됐어요.',
+    };
+  }
+
+  const paymentId = res.paymentId || orderId;
+
+  if (mode === 'live') {
+    const verified = await confirmPaymentOnServer({
+      provider: 'portone',
+      paymentId,
+      paymentKey: paymentId,
+      orderId,
+      amount,
+      productId: ids.join(','),
+      bundle: !!bundle,
+    });
+    if (!verified || !verified.ok) {
+      return { ok: false, mode, orderId, amount, error: (verified && (verified.error || verified.message)) || '결제 확인에 실패했어요.' };
+    }
+  }
+
+  if (bundle) {
+    saveBundleUnlocks(sajuKey, ids, { orderId, amount, paymentId, mode, productNames });
+    return { ok: true, mode, orderId, amount, paymentId, productIds: ids };
+  }
+  saveUnlock(sajuKey, productId, {
+    productId,
+    productName,
+    amount,
+    orderId,
+    paymentId,
+    mode,
+    paidAt: new Date().toISOString(),
+  });
+  return { ok: true, mode, orderId, amount, paymentId };
+}
+
+/**
+ * 모바일 리다이렉트(?payment=portone&productId=…&paymentId=…&code=…)로 돌아왔을 때
+ * 결과를 확인하고 열람 잠금을 해제한다. 테스트 결제는 반환된 paymentId 로 바로 열고,
+ * 실결제(live)는 서버 검증(confirmEndpoint)을 통과한 경우에만 연다.
+ */
+export async function completePortOneRedirect({ sajuKey, query }) {
+  const params = query && typeof query.get === 'function' ? query : new URLSearchParams(query || '');
+  const paymentId = params.get('paymentId') || params.get('txId') || '';
+  const code = params.get('code');
+  const ids = String(params.get('productId') || '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const isBundle = params.get('bundle') === '1' || ids.length > 1;
+  const mode = isTestMode() ? 'test' : 'live';
+  const amount = isBundle ? PAYMENT_CONFIG.bundlePrice : PAYMENT_CONFIG.price;
+
+  if (code) {
+    return { ok: false, mode, code, error: params.get('message') || params.get('pgMessage') || '결제가 취소됐어요.' };
+  }
+  if (!paymentId) return { ok: false, mode, error: '결제 승인 정보가 없어요.' };
+  if (isBundle && ids.length !== PAYMENT_CONFIG.bundleSize) {
+    return { ok: false, mode, error: '묶음 상품 정보가 올바르지 않아요.' };
+  }
+  if (!isBundle && ids.length !== 1) {
+    return { ok: false, mode, error: '상품 정보가 올바르지 않아요.' };
+  }
+
+  if (mode === 'live') {
+    const verified = await confirmPaymentOnServer({
+      provider: 'portone',
+      paymentId,
+      paymentKey: paymentId,
+      orderId: paymentId,
+      amount,
+      productId: ids.join(','),
+      bundle: isBundle,
+    });
+    if (!verified || !verified.ok) {
+      return { ok: false, mode, error: (verified && (verified.error || verified.message)) || '결제 확인에 실패했어요.' };
+    }
+  }
+
+  if (isBundle) {
+    saveBundleUnlocks(sajuKey, ids, { orderId: paymentId, amount, paymentId, mode });
+    return { ok: true, mode, amount, paymentId, productIds: ids, bundle: true };
+  }
+  saveUnlock(sajuKey, ids[0], {
+    productId: ids[0],
+    productName: `궁금하면 500원 · ${ids[0]}`,
+    amount,
+    orderId: paymentId,
+    paymentId,
+    mode,
+    paidAt: new Date().toISOString(),
+  });
+  return { ok: true, mode, amount, paymentId, productIds: ids, bundle: false };
 }
 
 /**
@@ -281,14 +421,14 @@ export async function confirmRedirectPayment({ sajuKey, productId, query }) {
   return { ok: true, orderId, amount, productIds: ids };
 }
 
-export async function confirmPaymentOnServer({ paymentKey, orderId, amount }) {
+export async function confirmPaymentOnServer({ paymentKey, orderId, amount, provider, paymentId, productId, bundle }) {
   if (!PAYMENT_CONFIG.confirmEndpoint) {
     return { ok: false, error: '서버 검증 엔드포인트가 설정되지 않았어요(PAYMENT_CONFIG.confirmEndpoint).' };
   }
   const res = await fetch(PAYMENT_CONFIG.confirmEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ paymentKey, orderId, amount }),
+    body: JSON.stringify({ paymentKey, orderId, amount, provider, paymentId, productId, bundle }),
   });
   return res.json();
 }

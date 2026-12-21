@@ -35,6 +35,7 @@ import {
   saveUnlock,
   isTestMode,
   confirmRedirectPayment,
+  completePortOneRedirect,
 } from './payment.js';
 import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText, aiRetryHelpful, fetchSituationReport, getRxCache, clearRxEntry, rxCacheId as rxAiCacheId, fetchSituationFollowUp } from './ai.js';
 import { todayPicks, pickShareText } from './todayPicks.js';
@@ -226,6 +227,12 @@ function boot() {
   const payState = state.route.params.get('payment');
   if (payState === 'success') handlePaymentReturn();
   if (payState === 'fail') toast('결제가 취소됐어요. 다시 시도할 수 있어요.');
+
+  // 포트원 V2 리다이렉트(모바일 결제창)로 돌아온 경우 — ?payment=portone&productId=…&paymentId=…
+  const searchParams = new URLSearchParams(location.search);
+  if (searchParams.get('payment') === 'portone' && (searchParams.get('paymentId') || searchParams.get('code'))) {
+    handlePortOneReturn(searchParams);
+  }
 
   window.addEventListener('hashchange', () => {
     state.route = parseHash();
@@ -1258,7 +1265,7 @@ function gateView(q, report, saju) {
         <li>바로 해볼 수 있는 행동 3가지</li>
         <li>이번 달과 한 해 흐름, 조심할 시기</li>
       </ul>
-      <div class="mode-note" style="font-size:calc(14.5px * var(--fs));margin-top:16px;border-left:3px solid #ddd8fa;padding-left:12px;color:#64748b">${isTestMode() ? '지금은 <b>500원 테스트 결제(체험)</b> 모드예요. 실제 돈은 나가지 않고 바로 열람돼요.' : '토스페이먼츠로 결제돼요.'}</div>
+      <div class="mode-note" style="font-size:calc(14.5px * var(--fs));margin-top:16px;border-left:3px solid #ddd8fa;padding-left:12px;color:#64748b">${isTestMode() ? '지금은 <b>포트원 테스트 결제</b> 모드예요. 테스트 결제창에서 결제하면 열람돼요(실제 과금 없음).' : `${PAYMENT_CONFIG.provider === 'toss' ? '토스페이먼츠' : '포트원'} 결제창으로 이동합니다.`}</div>
     </div>
 
     <div class="sticky-cta">
@@ -1317,7 +1324,7 @@ function reportView(q, report, saju, unlock, ai = {}) {
       <h1 class="headline">${mdLite(report.oneLiner)}</h1>
       <div class="kw-tags">${reportTags(saju, report).map((t) => `<span class="kw-tag">${esc(t)}</span>`).join('')}</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px">
-        ${unlock ? `<div class="paid-badge" style="margin:0">${unlock.mode === 'test' ? '테스트 결제(체험) · ' : '결제 완료 · '}${new Date(unlock.paidAt).toLocaleDateString('ko-KR')}</div>` : ''}
+        ${unlock ? `<div class="paid-badge" style="margin:0">${unlock.mode === 'test' ? '테스트 결제 · ' : '결제 완료 · '}${new Date(unlock.paidAt).toLocaleDateString('ko-KR')}</div>` : ''}
         ${
           ai.source === 'ai'
             ? `<div class="ai-badge" style="margin:0">✦ AI 풀이${ai.aiAt ? ` · ${new Date(ai.aiAt).toLocaleDateString('ko-KR')} 저장` : ''}</div>`
@@ -1452,7 +1459,7 @@ function rxView() {
         <li><b>6개월 타이밍 레이더</b> — 기회 달·주의 달 핵심 날 4건</li>
         <li><b>내 캘린더에 심기 (.ics)</b> — 구글·애플 캘린더에 바로 추가</li>
       </ul>
-      <div class="mode-note" style="font-size:calc(14.5px * var(--fs));margin-top:16px;border-left:3px solid #ddd8fa;padding-left:12px;color:#64748b">${isTestMode() ? '지금은 <b>500원 테스트 결제(체험)</b> 모드예요. 실제 돈은 나가지 않고 바로 열람돼요.' : '토스페이먼츠로 결제돼요.'}</div>
+      <div class="mode-note" style="font-size:calc(14.5px * var(--fs));margin-top:16px;border-left:3px solid #ddd8fa;padding-left:12px;color:#64748b">${isTestMode() ? '지금은 <b>포트원 테스트 결제</b> 모드예요. 테스트 결제창에서 결제하면 열람돼요(실제 과금 없음).' : `${PAYMENT_CONFIG.provider === 'toss' ? '토스페이먼츠' : '포트원'} 결제창으로 이동합니다.`}</div>
     </div>
 
     <div class="sticky-cta">
@@ -1583,7 +1590,7 @@ function renderRxResult(saju, situation, check, report, timeline, unlock, ai, to
       <h1 class="headline">${mdLite(report.oneLiner)}</h1>
       <div class="kw-tags">${tags.map((t) => `<span class="kw-tag">${esc(t)}</span>`).join('')}</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px">
-        ${unlock ? `<div class="paid-badge" style="margin:0">${unlock.mode === 'test' ? '테스트 결제(체험) · ' : '결제 완료 · '}${new Date(unlock.paidAt || Date.now()).toLocaleDateString('ko-KR')}</div>` : ''}
+        ${unlock ? `<div class="paid-badge" style="margin:0">${unlock.mode === 'test' ? '테스트 결제 · ' : '결제 완료 · '}${new Date(unlock.paidAt || Date.now()).toLocaleDateString('ko-KR')}</div>` : ''}
         ${
           ai.source === 'ai'
             ? `<div class="ai-badge" style="margin:0">✦ AI 처방${ai.aiAt ? ` · ${new Date(ai.aiAt).toLocaleDateString('ko-KR')} 저장` : ''}</div>`
@@ -1760,7 +1767,7 @@ function openRxSheet(text) {
           <span>결제 금액 <em style="font-style:normal;color:#8f88a3;font-size:calc(12px * var(--fs))">처방 쪽지 + 꼬리질문 1회 + .ics 캘린더</em></span>
           <b>${PAYMENT_CONFIG.price.toLocaleString('ko-KR')}원</b>
         </div>
-        <p class="mode-note">${isTestMode() ? '지금은 체험용 결제예요. 실제 결제는 곧 열려요.' : `${PAYMENT_CONFIG.provider === 'toss' ? '토스페이먼츠' : '포트원'} 결제창으로 이동합니다.`}</p>
+        <p class="mode-note">${isTestMode() ? '지금은 포트원 테스트 결제예요. 테스트 결제창이 열리고 실제 과금은 없어요.' : `${PAYMENT_CONFIG.provider === 'toss' ? '토스페이먼츠' : '포트원'} 결제창으로 이동합니다.`}</p>
         <div class="btn-row">
           <button class="btn btn-ghost" data-modal-close>취소</button>
           <button class="btn btn-primary" data-modal-pay="rx">${isTestMode() ? '500원 테스트 결제하고 열기' : '500원 결제하기'}</button>
@@ -2428,7 +2435,7 @@ function openPaymentSheet(productId) {
         </div>
         <p class="mode-note">${
           isTestMode()
-            ? '지금은 체험용 결제예요. 실제 결제는 곧 열려요.'
+            ? '지금은 포트원 테스트 결제예요. 테스트 결제창이 열리고 실제 과금은 없어요.'
             : `${PAYMENT_CONFIG.provider === 'toss' ? '토스페이먼츠' : '포트원'} 결제창으로 이동합니다.`
         }</p>
         <div class="btn-row">
@@ -2493,7 +2500,7 @@ function openBundleSheet() {
         </div>
         <p class="mode-note">${
           isTestMode()
-            ? '지금은 체험용 결제예요. 실제 결제는 곧 열려요.'
+            ? '지금은 포트원 테스트 결제예요. 테스트 결제창이 열리고 실제 과금은 없어요.'
             : `${PAYMENT_CONFIG.provider === 'toss' ? '토스페이먼츠' : '포트원'} 결제창으로 이동합니다.`
         }</p>
         <div class="btn-row">
@@ -2613,6 +2620,36 @@ async function handlePaymentReturn() {
   toast(isBundle ? `${BUNDLE.size}개를 열었어요. 리포트로 갈게요.` : '결제가 확인됐어요. 리포트를 열게요.');
   state.picks = [];
   go(`q/${firstId}`);
+}
+
+/** 포트원 V2 리다이렉트(모바일)로 돌아왔을 때: 결제 결과를 확인하고 열람 잠금을 해제한다 */
+async function handlePortOneReturn(params) {
+  const rawId = params.get('productId') || '';
+  const firstId = rawId.split(',')[0] || '';
+  // 주소창의 결제 결과 쿼리를 지워 새로고침해도 다시 처리되지 않게 한다
+  try {
+    history.replaceState(null, '', location.pathname + location.hash);
+  } catch {
+    /* 무시 */
+  }
+  if (!state.saju) {
+    toast('결제 결과를 받았어요. 사주를 다시 입력하면 열람돼요.');
+    return;
+  }
+  const saved = await completePortOneRedirect({ sajuKey: sajuKeyOf(state.saju), query: params });
+  if (!saved.ok) {
+    toast(saved.error || '결제를 확인하지 못했어요. 다시 시도해 주세요.');
+    return;
+  }
+  track('pay_complete', {
+    product: saved.bundle ? 'bundle' : firstId || 'health',
+    amount: saved.amount || (saved.bundle ? BUNDLE.price : PAYMENT_CONFIG.price),
+    mode: saved.mode || 'test',
+    via: 'redirect',
+  });
+  toast(saved.mode === 'test' ? '테스트 결제 완료 — 열었어요' : '결제가 확인됐어요 — 열었어요');
+  state.picks = [];
+  if (firstId) go(`q/${firstId}`);
 }
 
 /* ───────── 공유 카드 캔버스 ───────── */
