@@ -273,7 +273,7 @@
   "closed_days": "Open daily (each shop sets its own day off)",
   "closed_weekdays": [],
   "nearest_station": "Seongsu Stn (Line 2) Exit 3",
-  "tips_en": "Korea's 'Brooklyn' — converted shoe factories turned into cafés and pop-up stores. Many shops open 11:00–21:00; café prices run ₩6,000–8,000. Seongsu is Seoul's trendy converted-factory neighborhood — spend the afternoon in cafes and pop-up stores along Yeonmujang-gil. The CU Seongsu convenience store's foreign-card sales jumped 115.1% in the first half of 2026 — try a triangle kimbap, a ramyeon cup and a chocolate protein shake. Seoul Forest is a short walk away (ginkgo and cherry trees, usually best Nov 5–15), and every café sets its own hours and closing day.",
+  "tips_en": "Korea's 'Brooklyn' — converted shoe factories and warehouses turned into cafés and pop-up stores along Yeonmujang-gil. Many shops open 11:00–21:00 and café prices run ₩6,000–8,000; each café sets its own closing day. Try the CU Seongsu convenience store's triangle kimbap, cup ramyeon and chocolate protein shake — a favorite with foreign visitors. Seoul Forest is a short walk away (ginkgo and cherry trees, usually best Nov 5–15).",
   "best_time_en": "Weekday afternoon — pop-ups are busiest on weekends",
   "blog_url": "https://www.kculture-insider.com/2026/10/korean-convenience-store-guide-2026-cu-gs25-foreign-tourists-seongsu-what-to-buy.html",
   "kdp_chapter": "Ch. 3 — Shopping & K-Culture Districts",
@@ -492,7 +492,7 @@
   "closed_days": "Open daily (residential lanes — quiet hours apply)",
   "closed_weekdays": [],
   "nearest_station": "Toseong Stn (Line 1) Exit 6 → village bus Saha 1-1 / Seo-gu 2 to Gamjeong Elementary",
-  "tips_en": "Free hillside art village. Take the village bus from Toseong Station Exit 6 — tourist taxis are restricted in the lanes. Keep voices low and don't photograph homes up close. Go before 9:30 a.m. — by midmorning tour buses turn the narrow stairways into a slow shuffle of selfie sticks. From Toseong Station Exit 6 take village bus Seo-gu 2, Seo-gu 2-2 or Saha 1-1 to Gamjeong Elementary School, then walk 5 minutes. People live here: stay within official visiting hours and keep noise down; groups of 10 or more must buy the 2,000 KRW village map.",
+  "tips_en": "Free hillside art village. From Toseong Station Exit 6 take village bus Saha 1-1, Seo-gu 2 or Seo-gu 2-2 to Gamjeong Elementary School, then walk 5 minutes — tourist taxis are restricted in the lanes. Go before 9:30 a.m.; by midmorning tour buses turn the narrow stairways into a slow shuffle of selfie sticks. People live here: stay within official visiting hours (09:00–18:00 Mar–Oct / 09:00–17:00 Nov–Feb), keep noise down and don't photograph homes up close; groups of 10 or more must buy the 2,000 KRW village map.",
   "best_time_en": "09:00–11:00 before the crowds",
   "blog_url": "https://www.kculture-insider.com/2026/09/busan-korea-travel-food-guide-biff-2026.html",
   "kdp_chapter": "Ch. 6 — Busan in a Day",
@@ -4060,7 +4060,7 @@
  {
   "id": "cheomseongdae",
   "name_en": "Cheomseongdae",
-  "name_ko": null,
+  "name_ko": "첨성대",
   "city": "Gyeongju",
   "category": "landmark",
   "lat": 35.8347306,
@@ -4071,13 +4071,16 @@
   "open_hours": "09:00–22:00; winter closes 21:00",
   "closed_days": null,
   "closed_weekdays": [],
-  "nearest_station": "Gyeongju city centre (near Wolji Pond and Daereungwon)",
-  "tips_en": "Free; National Treasure No. 31, built in 647 AD; the city has created a Thousand-Year Starlight Path for evening strolls around it. Closes at 21:00 in winter — an hour before the other sites.",
-  "best_time_en": null,
+  "nearest_station": "Gyeongju Station (KTX) → bus 60, 61 or 710/711 to Cheomseongdae / Wolseong-dong (about 28 min, ₩1,500), then walk 5 min",
+  "tips_en": "Free; National Treasure No. 31, built in 647 AD. Come after dark — the stone observatory is lit at night and the Thousand-Year Starlight Path links it with Daereungwon and Wolji Pond for an easy evening walk; winter closing is 21:00, an hour before the other sites. From Gyeongju Station (KTX) take city bus 60, 61 or 710/711 to the Cheomseongdae / Wolseong-dong stop (about 28 min, ₩1,500), then walk 5 minutes.",
+  "best_time_en": "Evening to night — illuminated after sunset",
   "blog_url": "https://www.kculture-insider.com/2026/09/gyeongju-korea-silla-capital-travel-food-guide.html",
   "kdp_chapter": "ch19 · Gyeongju After Dark",
   "aliases": [
-   "cheomseongdae"
+   "cheomseongdae",
+   "cheomseongdae observatory",
+   "첨성대",
+   "경주 첨성대"
   ],
   "last_verified": "2026-12-19"
  },

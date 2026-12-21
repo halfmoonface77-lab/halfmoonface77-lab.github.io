@@ -476,12 +476,15 @@
     legUnknown: { en: 'Location not mapped', ko: '위치 좌표 없음' },
     legWalkDetail: { en: '{km} km on foot', ko: '도보 {km} km' },
     legKtxDetail: { en: '{from} → {to} (high-speed rail estimate)', ko: '{from} → {to} (고속철도 예상)' },
+    legKtxDetailFull: { en: '{from} → {to} · KTX ~{rail} (+ {access} min to station, {wait} min wait, {egress} min to {dest})', ko: '{from} → {to} · KTX 약 {rail} (+ 역까지 {access}분, 대기 {wait}분, 역에서 {egress}분)' },
     legUnknownDetail: { en: 'No map coordinates for {name} — check the address before you go.', ko: '{name}의 지도 좌표가 없어요 — 가기 전에 주소를 확인하세요.' },
     nearestStation: { en: 'Nearest station', ko: '가까운 역' },
     taxiInstead: { en: '🚕 Taxi instead: <strong>~{fare}</strong> · {min} min', ko: '🚕 대신 택시: <strong>약 {fare}</strong> · {min}분' },
     waitOpens: { en: '⏳ Opens later — wait about {min} min', ko: '⏳ 늦게 여는 곳 — 약 {min}분 대기' },
     kmApart: { en: '📏 {km} km apart', ko: '📏 {km} km 거리' },
     minutesShort: { en: '{n} min', ko: '{n}분' },
+    durationHourOnly: { en: '{h} h', ko: '{h}시간' },
+    durationHoursMin: { en: '{h} h {m} min', ko: '{h}시간 {m}분' },
     toTime: { en: 'to {time}', ko: '~ {time}' },
     bestTime: { en: '⭐ Best: {v}', ko: '⭐ 추천 시간: {v}' },
     freeEntry: { en: 'Free entry', ko: '무료 입장' },
@@ -489,7 +492,14 @@
     warnClosedToday: { en: 'May be closed today ({days}). Tap Change to swap this stop.', ko: '오늘 휴무일 수 있음 ({days}). 장소 변경을 눌러 다른 곳으로 바꿔보세요.' },
     warnRegularClosing: { en: 'regular closing day', ko: '정기 휴무일' },
     warnClosesOnArrival: { en: 'Likely closed when you arrive ({hours}).', ko: '도착 시점에 문을 닫을 수 있음 ({hours}).' },
-    warnClosesAt: { en: 'Closes at {time} — you may be cut short.', ko: '{time}에 닫음 — 일정이 짧아질 수 있어요.' },
+    warnClosesAt: { en: 'Closes at {time} — this stop ends {min} min after closing.', ko: '{time} 마감 — 마감 시간을 {min}분 초과해요.' },
+    alertClosingHead: { en: '⏰ Closing time exceeded', ko: '⏰ 마감 시간 초과' },
+    alertClosingOvertime: { en: '{name}: planned {arrive}–{leave}, which ends {min} min after the {close} closing time.', ko: '{name}: {arrive}–{leave} 일정 — 마감 {close}보다 {min}분 초과해요.' },
+    alertClosingArrival: { en: '{name}: planned arrival {arrive} is after the {close} closing time — likely already closed.', ko: '{name}: 도착 예정 {arrive}은 마감 {close} 이후 — 이미 문을 닫았을 수 있어요.' },
+    alertClosingDay: { en: 'Day {day} · ', ko: '{day}일차 · ' },
+    alertMultiCityHead: { en: '🗺️ Too much travel for one day — we recommend 2+ days', ko: '🗺️ 하루에 보기엔 이동이 많아요 — 2일 이상 일정을 권장합니다' },
+    alertMultiCityBody: { en: 'This one-day plan crosses {n} cities ({cities}) and spends about {time} moving, including station transfers and KTX. Splitting it over 2 or more days is much easier — multi-day itineraries (3-Day and up) are available above.', ko: '{cities} {n}개 도시를 하루에 도는 일정이에요. 역 이동·대기와 KTX를 포함해 이동에만 약 {time}이 걸려요. 2일 이상으로 나눠 보는 걸 권장합니다 — 위의 여러 날 일정(3일~)을 이용해 보세요.' },
+    alertMultiCityDay: { en: 'Day {day} mixes {n} cities ({cities}) with about {time} of travel.', ko: '{day}일차는 {cities} {n}개 도시를 도는 날이에요 — 이동에만 약 {time}이 걸려요.' },
     halfDay: { en: 'Half-day', ko: '반나절' },
     fullDay: { en: 'Full day', ko: '1일' },
     stopsOne: { en: '{n} stop', ko: '{n}곳' },
@@ -512,6 +522,7 @@
     totalSubRange: { en: 'Estimate range · {n} items', ko: '예상 범위 · {n}개 항목' },
     totalSubMulti: { en: '{days} days · {n} items', ko: '{days}일 · {n}개 항목' },
     taxiAltNote: { en: '🚕 Taxi for every leg instead: about {v} (daytime meter, before the 22:00 night surcharge).', ko: '🚕 전 구간을 택시로 이동하면 약 {v} (주간 미터 기준, 22시 야간 할증 전).' },
+    taxiAltNoteCity: { en: '🚕 City legs by taxi instead: about {v} — excludes {n} long-distance KTX leg(s), which are NOT included in this taxi estimate (daytime meter, before the 22:00 night surcharge).', ko: '🚕 시내 구간만 택시로 이동하면 약 {v} — 장거리 KTX {n}구간은 이 택시비 계산에 포함되지 않아요 (주간 미터 기준, 22시 야간 할증 전).' },
     budgetNote: { en: '1 USD ≈ ₩{fx} · Seoul subway ₩1,550 / bus ₩1,500 · Busan metro ₩1,600 · Taxi base ₩4,800 (first 1.6 km) · Estimates only — prices checked Dec 2026. Estimated from 2026 visitor data. Actual prices and hours may vary.', ko: '1 USD ≈ ₩{fx} · 서울 지하철 ₩1,550 / 버스 ₩1,500 · 부산 도시철도 ₩1,600 · 택시 기본요금 ₩4,800 (1.6 km까지) · 추정치 — 2026년 12월 요금 확인. 2026년 방문객 데이터 기준 추정. 실제 요금과 운영시간은 달라질 수 있어요.' },
     basisFree: { en: '{n} free', ko: '무료 {n}곳' },
     basisNoAdmission: { en: '{n} no admission info', ko: '입장료 정보 없음 {n}곳' },
@@ -520,6 +531,7 @@
 
     /* notes export */
     notesDayFree: { en: '   Free day — add another place or explore freely.', ko: '   여유 일정 — 장소를 더 추가하거나 자유롭게 둘러보세요.' },
+    notesAlertLine: { en: '{head}\n   {body}', ko: '{head}\n   {body}' },
     notesDayEstimate: { en: ' · Day estimate: ', ko: ' · 하루 예상: ' },
     notesHalfDayPlan: { en: 'Half-day plan · {date} · {start}–{end}', ko: '반나절 일정 · {date} · {start}–{end}' },
     notesFullDayPlan: { en: 'Full-day plan · {date} · {start}–{end}', ko: '1일 일정 · {date} · {start}–{end}' },
@@ -581,6 +593,30 @@
 
   function cityLabels(cities) {
     return (cities || []).map(cityLabel);
+  }
+
+  var STATION_KO = {
+    'Seoul Station': '서울역', 'Busan Station': '부산역', 'Gyeongju Station (KTX)': '경주역(KTX)',
+    'Ulsan Station (KTX)': '울산역(KTX)', 'Dongdaegu Station': '동대구역', 'Daejeon Station': '대전역',
+    'Suwon Station': '수원역', 'Gangneung Station': '강릉역', 'Jeonju Station': '전주역',
+    'Gwangju Songjeong Station': '광주송정역', 'Yeosu Expo Station': '여수엑스포역', 'Mokpo Station': '목포역',
+    'Pohang Station': '포항역', 'Andong Station': '안동역', 'Chuncheon Station': '춘천역',
+    'Osong Station': '오송역', 'Changwon Jungang Station': '창원중앙역', 'Jinju Station': '진주역',
+    'Suncheon Station': '순천역', 'Iksan Station': '익산역', 'Manjong Station': '만종역',
+    'Gapyeong Station': '가평역', 'Danyang Station': '단양역'
+  };
+
+  function stationLabel(name) {
+    return isKo() && STATION_KO[name] ? STATION_KO[name] : name;
+  }
+
+  function durationLong(min) {
+    var n = Math.max(0, Math.round(Number(min) || 0));
+    var h = Math.floor(n / 60);
+    var m = n % 60;
+    if (!h) return t('minutesShort', { n: m });
+    if (!m) return t('durationHourOnly', { h: h });
+    return t('durationHoursMin', { h: h, m: m });
   }
 
   function sampleLabel(key) {
@@ -693,6 +729,17 @@
       if (m) return t('legWalkDetail', { km: m[1] });
     }
     if (leg.mode === 'ktx') {
+      if (leg.from_station && leg.to_station && leg.rail_minutes != null) {
+        return t('legKtxDetailFull', {
+          from: stationLabel(leg.from_station),
+          to: stationLabel(leg.to_station),
+          rail: durationLong(leg.rail_minutes),
+          access: leg.access_min,
+          wait: leg.rail_wait_min,
+          egress: leg.egress_min,
+          dest: displayName(leg.to_name || '', ((state.byId.get(leg.to_id) || {}).name_ko) || '')
+        });
+      }
       var k = /^(.+?) → (.+?) \(high-speed rail estimate\)$/.exec(detail);
       if (k) return t('legKtxDetail', { from: cityLabel(k[1]), to: cityLabel(k[2]) });
       return detail.replace('(high-speed rail estimate)', '(고속철도 예상)');
@@ -717,8 +764,8 @@
       .replace(/Likely closed when you arrive \((.*?)\)\.(?= |$)/g, function (m, hours) {
         return t('warnClosesOnArrival', { hours: hours });
       })
-      .replace(/Closes at (\d{2}:\d{2}) — you may be cut short\./g, function (m, time) {
-        return t('warnClosesAt', { time: time });
+      .replace(/Closes at (\d{2}:\d{2}) — this stop ends (\d+) min after closing\./g, function (m, time, min) {
+        return t('warnClosesAt', { time: time, min: min });
       });
   }
 
@@ -774,12 +821,17 @@
       .replace(/Coffee, street snack or dessert/g, '커피, 길거리 간식 또는 디저트')
       .replace(/Hanbok rental, cable car, etc\. — skip it to save/g, '한복 대여, 케이블카 등 — 아끼려면 건너뛰세요')
       .replace(/No transit needed for this route/g, '이 동선에는 대중교통이 필요 없어요')
+      .replace(/High-speed rail estimate/g, '고속철도 예상 요금')
+      .replace(/last-mile bus:/g, '마지막 구간 버스:')
+      .replace(/(\d+) KTX rides?/g, 'KTX $1회')
+      .replace(/ \+ station transfers /g, ' + 역 이동 ')
+      .replace(/\(subway\/bus to and from the stations\)/g, '(역까지·역에서 지하철/버스)')
+      .replace(/rail /g, '철도 ')
       .replace(/(\d+) rides/g, '탑승 $1회')
       .replace(/(\d+) ride\b/g, '탑승 $1회')
       .replace(/Seoul subway/g, '서울 지하철')
       .replace(/ \/ bus /g, ' / 버스 ')
-      .replace(/Busan metro/g, '부산 도시철도')
-      .replace(/High-speed rail estimate/g, '고속철도 예상 요금');
+      .replace(/Busan metro/g, '부산 도시철도');
   }
 
   function localizeBudgetRow(row, trip) {
@@ -2121,6 +2173,9 @@
         if (seq !== state.planSeq) return; // a newer edit already replaced this plan
         // Older Worker builds ignore `days` and answer with a 1-day plan — keep the local multi-day itinerary.
         if (state.mode === 'multi_day' && data.plan.mode !== 'multi_day') return;
+        // Older Worker builds run an earlier engine (no engine_rev): keep the newer local engine
+        // result (closing-time alerts, realistic KTX legs, village-bus fares) on screen.
+        if (data.plan.engine_rev !== E.ENGINE_REV) return;
         state.trip = { plan: data.plan, budget: data.budget };
         renderTimeline();
         renderBudget();
@@ -2439,6 +2494,70 @@
     return formatDate(dateStr, 'short');
   }
 
+  function closingWarningText(w) {
+    var name = displayName(w.name_en, w.name_ko || '');
+    if (w.closed_on_arrival) {
+      return t('alertClosingArrival', { name: name, arrive: w.arrive, close: w.close_time || '' });
+    }
+    return t('alertClosingOvertime', {
+      name: name,
+      arrive: w.arrive,
+      leave: w.leave,
+      min: w.overtime_min,
+      close: w.close_time || ''
+    });
+  }
+
+  /** Top-of-route alerts: closing-time overruns and the too-many-cities-in-one-day advisory. */
+  function renderRouteAlerts() {
+    var box = $('#route-alerts');
+    if (!box) return;
+    var trip = state.trip;
+    var plan = trip && trip.plan;
+    if (!plan || !plan.stops || !plan.stops.length) {
+      box.className = 'route-alerts hidden';
+      box.innerHTML = '';
+      return;
+    }
+    var blocks = [];
+    var closing = [];
+    if (plan.mode === 'multi_day') {
+      (plan.days || []).forEach(function (day) {
+        (day.closing_warnings || []).forEach(function (w) {
+          closing.push(t('alertClosingDay', { day: day.day }) + closingWarningText(w));
+        });
+      });
+    } else {
+      (plan.closing_warnings || []).forEach(function (w) { closing.push(closingWarningText(w)); });
+    }
+    if (closing.length) {
+      blocks.push(
+        '<div class="route-alert route-alert-closing"><strong>' + esc(t('alertClosingHead')) + '</strong><ul>' +
+          closing.map(function (line) { return '<li>' + esc(line) + '</li>'; }).join('') +
+        '</ul></div>'
+      );
+    }
+    if (plan.mode !== 'multi_day' && plan.multi_city) {
+      var cities = cityLabels(plan.cities || []);
+      var body = t('alertMultiCityBody', {
+        n: cities.length,
+        cities: cities.join(' → '),
+        time: durationLong(plan.transit_minutes || 0)
+      });
+      blocks.push(
+        '<div class="route-alert route-alert-multicity"><strong>' + esc(t('alertMultiCityHead')) + '</strong>' +
+          '<p>' + esc(body) + '</p></div>'
+      );
+    }
+    if (!blocks.length) {
+      box.className = 'route-alerts hidden';
+      box.innerHTML = '';
+      return;
+    }
+    box.className = 'route-alerts';
+    box.innerHTML = blocks.join('');
+  }
+
   function daySummaryText(day) {
     if (day.empty) return t('dayFreeSummary');
     var cities = cityLabels(day.cities);
@@ -2475,6 +2594,17 @@
         (costLine ? '<div class="tl-day-cost">' + esc(costLine) + '</div>' : '');
       tl.appendChild(head);
       if (day.empty) return;
+      if (day.multi_city && (day.transit_minutes || 0) >= 180) {
+        var dayNote = document.createElement('li');
+        dayNote.className = 'tl-day-alert';
+        dayNote.textContent = '🗺️ ' + t('alertMultiCityDay', {
+          day: day.day,
+          n: day.cities.length,
+          cities: cityLabels(day.cities).join(' → '),
+          time: durationLong(day.transit_minutes)
+        });
+        tl.appendChild(dayNote);
+      }
       day.stops.forEach(function (stop) {
         if (stop.leg) tl.appendChild(legHtml(stop.leg));
         tl.appendChild(stopHtml(stop));
@@ -2491,6 +2621,7 @@
   function renderTimeline() {
     var tl = $('#timeline');
     tl.innerHTML = '';
+    renderRouteAlerts();
     var trip = state.trip;
     if (!trip || !trip.plan.stops.length) {
       tl.innerHTML = '<li class="empty-state">' + esc(t('choosePlaceForRoute')) + '</li>';
@@ -2504,8 +2635,8 @@
       return;
     }
     $('#route-summary').textContent = t('routeSummarySingle', {
-      mode: plan.mode === 'half_day' ? t('halfDay') : t('fullDay'),
-      start: plan.start_time,
+      mode: (plan.effective_mode || plan.mode) === 'half_day' ? t('halfDay') : t('fullDay'),
+      start: plan.display_start_time || plan.start_time,
       end: plan.end_time,
       stops: stopsText(plan.stops.length)
     });
@@ -2574,7 +2705,9 @@
     body.appendChild(totalTr);
 
     $('#taxi-alt').textContent = b.taxi_alternative_krw
-      ? t('taxiAltNote', { v: E.formatWon(b.taxi_alternative_krw) })
+      ? (b.taxi_excludes_intercity
+        ? t('taxiAltNoteCity', { v: E.formatWon(b.taxi_alternative_krw), n: b.ktx_leg_count || 1 })
+        : t('taxiAltNote', { v: E.formatWon(b.taxi_alternative_krw) }))
       : '';
     $('#budget-note').textContent = t('budgetNote', { fx: E.formatNumber(b.fx_rate) });
   }
@@ -2759,11 +2892,19 @@
         day.stops.forEach(function (stop) { appendStopLines(lines, stop); });
       });
     } else {
-      lines.push('SnapTrip Korea — ' + t(plan.mode === 'half_day' ? 'notesHalfDayPlan' : 'notesFullDayPlan', {
+      var planLen = plan.effective_mode || plan.mode;
+      lines.push('SnapTrip Korea — ' + t(planLen === 'half_day' ? 'notesHalfDayPlan' : 'notesFullDayPlan', {
         date: formatDate(todayLocal(), 'short'),
-        start: plan.start_time,
+        start: plan.display_start_time || plan.start_time,
         end: plan.end_time
       }));
+      if (plan.multi_city) {
+        var mc = cityLabels(plan.cities || []);
+        lines.push(t('notesAlertLine', {
+          head: t('alertMultiCityHead'),
+          body: t('alertMultiCityBody', { n: mc.length, cities: mc.join(' → '), time: durationLong(plan.transit_minutes || 0) })
+        }));
+      }
       plan.stops.forEach(function (stop) { appendStopLines(lines, stop); });
     }
     lines.push('');
