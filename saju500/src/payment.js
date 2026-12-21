@@ -110,9 +110,10 @@ export function clearUnlocks() {
  * @param {string} p.productId 'health'|'money'|'career'|'match' 등
  * @param {string} p.productName
  * @param {string} p.sajuKey 사주 식별자 (열람 잠금 키)
+ * @param {object} [p.customer] 구매자 정보 { fullName, phoneNumber, email } — KG이니시스 V2 결제창 필수
  * @returns {Promise<{ok:boolean, mode:string, paymentId?:string, orderId:string, amount:number, error?:string}>}
  */
-export async function requestPayment({ productId, productName, sajuKey }) {
+export async function requestPayment({ productId, productName, sajuKey, customer }) {
   const orderId = makeOrderId(productId);
   const amount = PAYMENT_CONFIG.price;
 
@@ -126,7 +127,7 @@ export async function requestPayment({ productId, productName, sajuKey }) {
       return { ok: false, mode: 'live', orderId, amount, error: e && e.message ? e.message : '결제를 시작하지 못했어요.' };
     }
   }
-  return payWithPortOne({ productId, productName, sajuKey, orderId, amount, bundle: false });
+  return payWithPortOne({ productId, productName, sajuKey, orderId, amount, bundle: false, customer });
 }
 
 /* ───────────────────────── 3개 묶음 ───────────────────────── */
@@ -142,7 +143,7 @@ export function bundlePrice() {
  * @param {string[]} p.productIds 서로 다른 3개
  * @param {string} p.sajuKey 사주 식별자
  */
-export async function requestBundlePayment({ productIds, sajuKey, productNames }) {
+export async function requestBundlePayment({ productIds, sajuKey, productNames, customer }) {
   const amount = PAYMENT_CONFIG.bundlePrice;
   const ids = Array.isArray(productIds) ? [...new Set(productIds.map((x) => String(x || '').trim()).filter(Boolean))] : [];
   const orderId = makeOrderId('bundle');
@@ -174,6 +175,7 @@ export async function requestBundlePayment({ productIds, sajuKey, productNames }
     amount,
     bundle: true,
     productNames,
+    customer,
   });
 }
 
@@ -236,7 +238,7 @@ function portOneRedirectUrl({ productId, bundle }) {
  * PC·반환값 방식에서는 결과가 Promise 로 돌아오고, 모바일 리다이렉트 방식에서는
  * redirectUrl(?payment=portone…)로 돌아온다 → completePortOneRedirect() 가 마무리한다.
  */
-async function payWithPortOne({ productId, productName, sajuKey, orderId, amount, bundle, productNames }) {
+async function payWithPortOne({ productId, productName, sajuKey, orderId, amount, bundle, productNames, customer }) {
   const mode = isTestMode() ? 'test' : 'live';
   const ids = String(productId).split(',').filter(Boolean);
   const storeId = PAYMENT_CONFIG.portone.storeId;
@@ -266,6 +268,12 @@ async function payWithPortOne({ productId, productName, sajuKey, orderId, amount
       name: (productNames && productNames[id]) || `궁금하면 500원 · ${id}`,
       amount,
     }));
+  }
+  if (customer && (customer.fullName || customer.phoneNumber || customer.email)) {
+    payload.customer = {};
+    if (customer.fullName) payload.customer.fullName = customer.fullName;
+    if (customer.phoneNumber) payload.customer.phoneNumber = customer.phoneNumber;
+    if (customer.email) payload.customer.email = customer.email;
   }
 
   let res;

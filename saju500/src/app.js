@@ -1767,6 +1767,7 @@ function openRxSheet(text) {
           <span>결제 금액 <em style="font-style:normal;color:#8f88a3;font-size:calc(12px * var(--fs))">처방 쪽지 + 꼬리질문 1회 + .ics 캘린더</em></span>
           <b>${PAYMENT_CONFIG.price.toLocaleString('ko-KR')}원</b>
         </div>
+        ${buyerFieldsHTML()}
         <p class="mode-note">${isTestMode() ? '지금은 포트원 테스트 결제예요. 테스트 결제창이 열리고 실제 과금은 없어요.' : `${PAYMENT_CONFIG.provider === 'toss' ? '토스페이먼츠' : '포트원'} 결제창으로 이동합니다.`}</p>
         <div class="btn-row">
           <button class="btn btn-ghost" data-modal-close>취소</button>
@@ -1780,6 +1781,12 @@ function openRxSheet(text) {
   });
   const payBtn = modalRoot.querySelector('[data-modal-pay]');
   payBtn.addEventListener('click', async () => {
+    const buyer = readBuyer();
+    if (!buyer.ok) {
+      toast(buyer.error);
+      focusBuyerField(buyer.field);
+      return;
+    }
     payBtn.disabled = true;
     payBtn.innerHTML = `<span class="spinner"></span>결제 중…`;
     track('pay_start', { product: 'situation', amount: PAYMENT_CONFIG.price });
@@ -1787,6 +1794,7 @@ function openRxSheet(text) {
       productId: pid,
       productName: `궁금하면 500원 · ${RX_PRODUCT.title}`,
       sajuKey: key,
+      customer: buyer.customer,
     });
     if (!res.ok) {
       payBtn.disabled = false;
@@ -2419,6 +2427,70 @@ function handleAction(action, btn, event) {
 
 /* ───────── 결제 시트 ───────── */
 
+const BUYER_KEY = 'saju500.buyer.v1';
+
+function loadBuyer() {
+  return loadJSON(BUYER_KEY) || {};
+}
+
+/** KG이니시스 V2 결제창은 이름·휴대폰·이메일을 요구한다 — 시트 안에 함께 받는다 */
+function buyerFieldsHTML() {
+  const saved = loadBuyer();
+  const name = saved.fullName || (state.input && state.input.name) || '';
+  return `
+    <div class="buyer-fields">
+      <p class="buyer-title">결제하시는 분 정보 <span>영수증·결제 안내에 쓰여요</span></p>
+      <div class="field">
+        <label for="buyer-name">이름</label>
+        <input id="buyer-name" data-buyer="fullName" type="text" autocomplete="name" maxlength="30" placeholder="예: 홍길동" value="${esc(name)}" />
+      </div>
+      <div class="field">
+        <label for="buyer-phone">휴대폰 번호</label>
+        <input id="buyer-phone" data-buyer="phoneNumber" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="010-1234-5678" value="${esc(saved.phoneNumber || '')}" />
+      </div>
+      <div class="field">
+        <label for="buyer-email">이메일</label>
+        <input id="buyer-email" data-buyer="email" type="email" inputmode="email" autocomplete="email" maxlength="50" placeholder="name@example.com" value="${esc(saved.email || '')}" />
+      </div>
+    </div>`;
+}
+
+/** 시트에 입력한 구매자 정보를 검증한다 (KG이니시스 V2 PC 결제는 이름·휴대폰·이메일이 모두 필수) */
+function readBuyer() {
+  const grab = (key) => {
+    const el = modalRoot.querySelector(`[data-buyer="${key}"]`);
+    return el ? el.value.trim() : '';
+  };
+  const fullName = grab('fullName');
+  const phoneNumber = grab('phoneNumber').replace(/[^0-9]/g, '');
+  const email = grab('email');
+  if (!fullName) return { ok: false, field: 'fullName', error: '결제하시는 분 이름을 입력해 주세요.' };
+  if (new TextEncoder().encode(fullName).length > 30) {
+    return { ok: false, field: 'fullName', error: '이름은 30바이트(한글 약 10자)까지 입력할 수 있어요.' };
+  }
+  if (!/^01[016789]\d{7,8}$/.test(phoneNumber)) {
+    return { ok: false, field: 'phoneNumber', error: '휴대폰 번호를 정확히 입력해 주세요 (예: 010-1234-5678).' };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 50) {
+    return { ok: false, field: 'email', error: '이메일 주소를 정확히 입력해 주세요 (예: name@example.com).' };
+  }
+  const customer = { fullName, phoneNumber, email };
+  try {
+    localStorage.setItem(BUYER_KEY, JSON.stringify(customer));
+  } catch {
+    /* 저장 불가 환경 무시 */
+  }
+  return { ok: true, customer };
+}
+
+function focusBuyerField(field) {
+  const el = modalRoot.querySelector(`[data-buyer="${field}"]`);
+  if (el) {
+    el.focus();
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+}
+
 function openPaymentSheet(productId) {
   const q = QUESTION_BY_ID[productId];
   const isMatch = productId === 'match';
@@ -2433,6 +2505,7 @@ function openPaymentSheet(productId) {
           <span>결제 금액</span>
           <b>${PAYMENT_CONFIG.price.toLocaleString('ko-KR')}원</b>
         </div>
+        ${buyerFieldsHTML()}
         <p class="mode-note">${
           isTestMode()
             ? '지금은 포트원 테스트 결제예요. 테스트 결제창이 열리고 실제 과금은 없어요.'
@@ -2453,6 +2526,12 @@ function openPaymentSheet(productId) {
   });
   const payBtn = modalRoot.querySelector('[data-modal-pay]');
   payBtn.addEventListener('click', async () => {
+    const buyer = readBuyer();
+    if (!buyer.ok) {
+      toast(buyer.error);
+      focusBuyerField(buyer.field);
+      return;
+    }
     payBtn.disabled = true;
     payBtn.innerHTML = `<span class="spinner"></span>결제 중…`;
     track('pay_start', { product: productId, amount: PAYMENT_CONFIG.price });
@@ -2460,6 +2539,7 @@ function openPaymentSheet(productId) {
       productId,
       productName: `궁금하면 500원 · ${name}`,
       sajuKey: sajuKeyOf(state.saju),
+      customer: buyer.customer,
     });
     if (!res.ok) {
       payBtn.disabled = false;
@@ -2498,6 +2578,7 @@ function openBundleSheet() {
           <span>결제 금액 <em style="font-style:normal;color:#8f88a3;font-size:calc(12px * var(--fs))">(단건 ${(PRICE * BUNDLE.size).toLocaleString('ko-KR')}원 → ${BUNDLE.save.toLocaleString('ko-KR')}원 할인)</em></span>
           <b>${BUNDLE.price.toLocaleString('ko-KR')}원</b>
         </div>
+        ${buyerFieldsHTML()}
         <p class="mode-note">${
           isTestMode()
             ? '지금은 포트원 테스트 결제예요. 테스트 결제창이 열리고 실제 과금은 없어요.'
@@ -2518,6 +2599,12 @@ function openBundleSheet() {
   });
   const payBtn = modalRoot.querySelector('[data-modal-pay]');
   payBtn.addEventListener('click', async () => {
+    const buyer = readBuyer();
+    if (!buyer.ok) {
+      toast(buyer.error);
+      focusBuyerField(buyer.field);
+      return;
+    }
     payBtn.disabled = true;
     payBtn.innerHTML = `<span class="spinner"></span>결제 중…`;
     track('pay_start', { product: 'bundle', amount: BUNDLE.price, questions: ids.join(',') });
@@ -2525,6 +2612,7 @@ function openBundleSheet() {
       productIds: ids,
       sajuKey: sajuKeyOf(state.saju),
       productNames: Object.fromEntries(ids.map((id) => [id, `궁금하면 500원 · ${QUESTION_BY_ID[id] ? QUESTION_BY_ID[id].title : id}`])),
+      customer: buyer.customer,
     });
     if (!res.ok) {
       payBtn.disabled = false;

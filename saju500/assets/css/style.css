@@ -1697,6 +1697,9 @@ details.advanced summary::before {
 .sheet {
   width: 100%;
   max-width: 480px;
+  max-height: 92vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--paper);
   border: 1px solid var(--line);
   border-bottom: 0;
@@ -1748,6 +1751,39 @@ details.advanced summary::before {
   margin-top: 14px;
   border-left: 3px solid var(--indigo-soft);
   padding-left: 12px;
+}
+
+/* 결제 시트 — 구매자 정보 (KG이니시스 V2 결제창 필수값) */
+.sheet .buyer-fields {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sheet .buyer-fields .buyer-title {
+  margin: 0;
+  font-size: calc(14px * var(--fs));
+  font-weight: 800;
+  color: var(--ink-dim);
+}
+
+.sheet .buyer-fields .buyer-title span {
+  margin-left: 6px;
+  font-weight: 500;
+  color: var(--ink-faint);
+}
+
+.sheet .buyer-fields .field > label {
+  font-size: calc(13px * var(--fs));
+}
+
+.sheet .buyer-fields .field input {
+  min-height: 46px;
+  padding: 12px 14px;
+  text-align: left;
+  font-size: calc(16px * var(--fs));
+  font-weight: 600;
 }
 
 .sheet .btn-row {
