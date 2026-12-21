@@ -139,7 +139,25 @@
     lang: 'en',
     apiStatusInfo: null,
     processingKeys: null,
-    processingIdx: 0
+    processingIdx: 0,
+    /* trip cost extras */
+    style: 'standard',
+    people: 1,
+    origin: 'my_location',
+    originCoords: null,
+    geoBusy: false,
+    lodging: 'auto',
+    experiences: {},
+    expTouched: {},
+    standardTotal: null,
+    /* collapsible UI */
+    multiOpen: false,
+    openSwapKey: null,
+    mapOpen: false,
+    leaflet: 'idle',
+    leafletWaiters: [],
+    mapInstance: null,
+    mapLayer: null
   };
 
   /* ------------------------------------------------------------------ */
@@ -284,16 +302,16 @@
     /* upload screen */
     heroEyebrow: { en: 'Korea travel planner', ko: '한국 여행 플래너' },
     heroTitle: { en: 'Snap a photo. Get the spot, cost &amp; <span class="hl">plan</span>.', ko: '사진 한 장으로 장소·비용·<span class="hl">일정</span>까지.' },
-    heroSub: { en: 'One photo → the place, the costs and a ready-made day route. Try 3 photos free · Unlock full multi-day passes.', ko: '사진 한 장 → 장소, 비용, 바로 쓰는 하루 동선. 무료 체험 3장 · 여러 날 패스 잠금 해제.' },
+    heroSub: { en: 'Photo → the place, costs & route. Try 3 photos free.', ko: '사진 한 장 → 장소·비용·동선. 무료 체험 3장.' },
     viewPasses: { en: '🎫 View Passes', ko: '🎫 패스 보기' },
     dropzoneAria: { en: 'Upload your Korea photos: drag and drop, or press Enter to choose files', ko: '한국 여행 사진 올리기: 끌어다 놓거나 Enter를 눌러 파일 선택' },
-    dropzoneTitle: { en: 'Upload Your Korea Photos', ko: '한국 여행 사진 올리기' },
-    dropzoneCta: { en: 'Tap to choose photos', ko: '눌러서 사진 선택' },
-    dropzoneSub: { en: 'JPG, PNG or WebP · up to 5 at a time · Resized on your device · Never stored', ko: 'JPG, PNG, WebP · 한 번에 최대 5장 · 기기에서 자동 축소 · 저장 안 함' },
+    dropzoneTitle: { en: 'Upload Korea Photos', ko: '한국 여행 사진 올리기' },
+    dropzoneCta: { en: '📷 Tap to choose photos', ko: '📷 여행 사진 올리기' },
+    dropzoneSub: { en: 'JPG · PNG · WebP · up to 5 · resized on device', ko: 'JPG·PNG·WebP · 최대 5장 · 기기에서 자동 축소' },
     analyzeBtn: { en: '<span aria-hidden="true">🔍</span> Analyze my photos', ko: '<span aria-hidden="true">🔍</span> 내 사진 분석하기' },
     uploadPrivacy: { en: '🔒 Your photos stay on this device in demo mode. With live AI turned on, resized copies go to your analysis API and are never stored.', ko: '🔒 데모 모드에서는 사진이 이 기기에만 머물러요. 실시간 AI가 켜져 있으면 축소한 사본만 분석 API로 보내고 저장하지 않아요.' },
-    sampleBtn: { en: '<span aria-hidden="true">✨</span> Try Sample Korea Photos', ko: '<span aria-hidden="true">✨</span> 샘플 한국 사진 체험' },
-    sampleCaption: { en: 'No photo handy? One tap for a free sample plan in seconds — it doesn’t use your trial photos.', ko: '사진이 없나요? 한 번 누르면 무료 샘플 일정이 몇 초 만에 나와요 — 무료 체험 횟수는 차감되지 않아요.' },
+    sampleBtn: { en: '<span aria-hidden="true">✨</span> Sample', ko: '<span aria-hidden="true">✨</span> 샘플 체험' },
+    sampleCaption: { en: 'No photo? Try a free sample — doesn’t use trial photos.', ko: '사진이 없나요? 무료 샘플 — 체험 횟수 차감 없음.' },
     sampleRowAria: { en: 'Sample photo sets', ko: '샘플 사진 세트' },
     sampleSeoulClassics: { en: '🏯 Seoul Classics', ko: '🏯 서울 클래식 명소' },
     sampleRoyalNight: { en: '🌃 Palace & Night View', ko: '🌃 궁궐 & 야경' },
@@ -324,7 +342,78 @@
     planLengthAria: { en: 'Plan length', ko: '일정 길이' },
     modeHalfDay: { en: '🌤️ Half-day <small>~4.5 h</small>', ko: '🌤️ 반나절 <small>약 4.5시간</small>' },
     modeFullDay: { en: '☀️ 1-Day <small>~9 h</small>', ko: '☀️ 1일 <small>약 9시간</small>' },
+    modeMultiDay: { en: '📅 Multi-day <small>3–30 d</small>', ko: '📅 여러 날 <small>3~30일</small>' },
     multiDayAria: { en: 'Multi-day itinerary length (Travel Pass)', ko: '여러 날 일정 길이 (여행 패스)' },
+
+    /* origin bar */
+    originLabel: { en: 'Start from', ko: '출발지' },
+    originAria: { en: 'Departure point', ko: '출발지 선택' },
+    originMyLocation: { en: '📍 My location', ko: '📍 내 위치에서 출발' },
+    originIcn: { en: '✈️ Incheon Airport (ICN)', ko: '✈️ 인천공항 (ICN)' },
+    originSeoul: { en: '🏙️ Seoul Station / Myeongdong', ko: '🏙️ 서울역/명동' },
+    originBusan: { en: '🚄 Busan Station', ko: '🚄 부산역' },
+    originJeju: { en: '🌴 Jeju Airport', ko: '🌴 제주공항' },
+    originOverseasGroup: { en: 'From abroad', ko: '해외 출발' },
+    originUs: { en: '🇺🇸 USA (LA/NY)', ko: '🇺🇸 미국 출발 (LA/NY)' },
+    originJp: { en: '🇯🇵 Japan (Tokyo)', ko: '🇯🇵 일본 출발 (도쿄)' },
+    originSg: { en: '🇸🇬 Singapore', ko: '🇸🇬 싱가포르 출발' },
+    originEu: { en: '🇪🇺 Europe (London/Paris)', ko: '🇪🇺 유럽 출발 (런던/파리)' },
+    originGeoHint: { en: 'Allow location to get directions from where you are.', ko: '위치 권한을 허용하면 현재 위치에서 출발해요.' },
+    originGeoBusy: { en: 'Finding your location…', ko: '현재 위치를 찾는 중…' },
+    originGeoReady: { en: 'Your location · {min} min to stop 1', ko: '현재 위치 · 첫 장소까지 {min}분' },
+    originResolved: { en: '{name} · {min} min to stop 1', ko: '{name} · 첫 장소까지 {min}분' },
+    originFlightNote: { en: 'Includes ICN arrival (AREX) + round-trip flight estimate.', ko: '인천공항 입국(공항철도) + 왕복 항공권 추정치가 포함돼요.' },
+    originGeoFound: { en: 'Location set — routes now start from where you are.', ko: '현재 위치로 설정됐어요 — 지금 있는 곳에서 출발해요.' },
+    originGeoDenied: { en: 'Location permission was denied. Pick a departure point from the list instead.', ko: '위치 권한이 거부됐어요. 목록에서 출발지를 골라 주세요.' },
+    originGeoUnsupported: { en: 'Location is not available on this device. Pick a departure point from the list.', ko: '이 기기에서는 위치를 쓸 수 없어요. 목록에서 출발지를 골라 주세요.' },
+    originGeoOutside: { en: 'You seem to be outside Korea — choose an overseas departure to include flights.', ko: '한국 밖에 계신 것 같아요 — 해외 출발을 선택하면 항공권까지 계산해 드려요.' },
+
+    /* map + directions */
+    mapToggle: { en: '🗺️ Show route map', ko: '🗺️ 동선 지도 보기' },
+    mapHide: { en: '🗺️ Hide map', ko: '🗺️ 지도 접기' },
+    mapAria: { en: 'Route map', ko: '동선 지도' },
+    mapLoading: { en: 'Loading map…', ko: '지도를 준비하는 중…' },
+    mapFallbackNote: { en: 'Simple map preview', ko: '간이 지도 미리보기' },
+    mapEmpty: { en: 'Add a place to draw the route map.', ko: '장소를 추가하면 동선 지도를 그려 드려요.' },
+    googleRoute: { en: '🗺️ Open full route in Google Maps', ko: '🗺️ 구글 지도로 전체 경로 열기' },
+    naverRoute: { en: '🧭 Open in Naver Map', ko: '🧭 네이버 지도로 열기' },
+    stopMapLink: { en: '📍 Map', ko: '📍 지도' },
+    originPin: { en: 'Start', ko: '출발' },
+
+    /* budget style / people / lodging / experiences */
+    styleAria: { en: 'Budget style', ko: '예산 스타일' },
+    styleBudget: { en: '💰 Budget', ko: '💰 알뜰' },
+    styleStandard: { en: '⚖️ Standard', ko: '⚖️ 표준' },
+    styleLuxury: { en: '✨ Luxury', ko: '✨ 여유' },
+    peopleAria: { en: 'Number of travelers', ko: '여행 인원' },
+    peopleLabel: { en: '👥 Travelers', ko: '👥 인원' },
+    peoplePlus: { en: '4+', ko: '4명+' },
+    lodgingLabel: { en: '🛏 Lodging', ko: '🛏 숙박' },
+    lodgingNone: { en: 'Day trip — no stay', ko: '당일치기 (숙박 없음)' },
+    lodgingHostel: { en: 'Guesthouse / hostel (~₩45,000)', ko: '게스트하우스/호스텔 (약 ₩45,000)' },
+    lodgingHotel3: { en: '3-star hotel (~₩110,000)', ko: '3성급 호텔 (약 ₩110,000)' },
+    lodgingHotel4: { en: '4-star+ hotel (~₩220,000)', ko: '4성급+ 호텔 (약 ₩220,000)' },
+    lodgingNights: { en: '{n} night(s)', ko: '{n}박' },
+    lodgingAutoNote: { en: 'Follows your budget style', ko: '예산 스타일에 맞춰 자동 선택' },
+    expSummary: { en: '🎟 Experiences & food (optional)', ko: '🎟 체험·음식 선택 (선택)' },
+    expEmpty: { en: 'Add a place to pick experiences.', ko: '장소를 추가하면 체험을 고를 수 있어요.' },
+    expAddOn: { en: '+{v}', ko: '+{v}' },
+    budgetHeroPerPerson: { en: 'Total trip estimate · per person', ko: '총 여행 경비 · 1인 기준' },
+    budgetHeroPerDay: { en: '≈ {v} per day', ko: '1일 평균 약 {v}' },
+    budgetHeroGroup: { en: 'Group of {n} total: {v}', ko: '{n}명 일행 합계: {v}' },
+    budgetHeroSaving: { en: 'Saves {v} vs Standard', ko: '표준 대비 {v} 절약' },
+    budgetHeroMore: { en: '+{v} vs Standard', ko: '표준 대비 +{v}' },
+    budgetHeroSame: { en: 'Standard style', ko: '표준 기준' },
+    budgetHeroRange: { en: 'range {v}', ko: '범위 {v}' },
+    budgetStyleNote: { en: 'Style: {style} · {people} traveler(s)', ko: '스타일: {style} · {people}명' },
+    passValueText: { en: '🔒 Day-by-day multi-day estimates (3–30 days), multi-night lodging & flight totals and full budget export are included with a Travel Pass.', ko: '🔒 3~30일 일자별 견적, 여러 박 숙박·항공 전체 견적, 전체 경비표 저장은 여행 패스에 포함돼요.' },
+    passValueCta: { en: '🎫 See Travel Passes', ko: '🎫 여행 패스 보기' },
+    tipOriginalPrefix: { en: '', ko: '원문 팁(영문): ' },
+    legArex: { en: 'AREX airport railroad', ko: '공항철도 (AREX)' },
+    legArexKtx: { en: 'AREX + KTX', ko: '공항철도 + KTX' },
+    legFlight: { en: 'Flight', ko: '항공' },
+    legTaxi: { en: 'Taxi', ko: '택시' },
+    legTransfer: { en: 'transfer', ko: '환승' },
     recognizedPlaces: { en: 'Recognized places', ko: '인식된 장소' },
     addPlaceLabel: { en: '＋ Add another place to the route', ko: '＋ 다른 장소 추가하기' },
     addPlaceSearchPlaceholder: { en: '🔍 Search places by name, city or category…', ko: '🔍 장소 이름·도시·카테고리로 검색…' },
@@ -335,7 +424,7 @@
     perPersonHint: { en: 'per person · estimate range', ko: '1인 기준 · 예상 범위' },
     thItem: { en: 'Item', ko: '항목' },
     shareBtn: { en: '<span aria-hidden="true">🔗</span> Copy Share Link', ko: '<span aria-hidden="true">🔗</span> 공유 링크 복사' },
-    copyNotesBtn: { en: '<span aria-hidden="true">📋</span> Copy for Notes', ko: '<span aria-hidden="true">📋</span> 메모용 복사' },
+    copyNotesBtn: { en: '<span aria-hidden="true">📋</span> Copy plan &amp; costs', ko: '<span aria-hidden="true">📋</span> 일정·경비표 복사' },
     shareHint: { en: 'Your link opens this exact route — no sign-in needed. Press <em>Copy Share Link</em> and paste it anywhere.', ko: '링크를 열면 이 동선 그대로 열려요 — 로그인 필요 없음. <em>공유 링크 복사</em>를 누르고 아무 곳에나 붙여넣으세요.' },
 
     /* CTA + footer */
@@ -540,7 +629,9 @@
     notesEstimatesOnly: { en: 'Estimates only · 1 USD ≈ ₩{fx}', ko: '추정치 · 1 USD ≈ ₩{fx}' },
     notesNextDayTransfer: { en: '[Next day transfer] ', ko: '[다음 날 이동] ' },
     notesTaxi: { en: ' (taxi ~{v})', ko: ' (택시 약 {v})' },
-    notesFree: { en: 'free', ko: '무료' }
+    notesFree: { en: 'free', ko: '무료' },
+    notesStyle: { en: 'Budget style: {style}', ko: '예산 스타일: {style}' },
+    notesGroup: { en: 'Group total ({n} people): {v}', ko: '{n}명 합계: {v}' }
   };
 
   function isKo() {
@@ -653,6 +744,22 @@
     return isKo() && def.itinerary_ko ? def.itinerary_ko : def.itinerary;
   }
 
+  /* Korean short tips for the most common spots (EN stays the curated DB tips_en). */
+  var TIP_KO = {
+    gyeongbokgung: '한복을 입으면 무료 입장. 광화문 수문장 교대식(10:00·14:00)을 놓치지 마세요. ₩10,000 궁궐 통합권으로 5곳을 6개월간 볼 수 있어요.',
+    'bukchon-hanok-village': '주민이 사는 동네예요. 조용히, 집 가까이 사진은 삼가세요. 오전 9~10시에 단체 관광객 전에 가면 좋아요. 안국역 2번 출구에서 도보 10분.',
+    insadong: '전통찻집과 공예품 가게가 이어진 거리 — 쌈지길 중정이 포토 스팟. 안국역 6번 출구에서 5분.',
+    'gwangjang-market': '먹자골목에서 빈대떡과 마약김밥을 드세요 — 현금 준비. 먹자골목은 매일 09:00–23:00, 상점은 일요일 휴무.',
+    'namsan-seoul-tower': '남산 오르미 엘리베이터 + 케이블카 왕복(약 ₩15,000) 또는 01A 셔틀버스. 전망대 성인 ₩29,000(2026). 2027년 1~3월 리모델링 휴관 예정.',
+    'haeundae-beach': '부산 대표 해변 — 무료. 해변열차·스카이캡슐은 미포에서 출발. 해운대역 3·5번 출구에서 도보 약 10분.',
+    changdeokgung: '유네스코 궁궐 + 후원(비밀의 정원) 시간제 투어 +₩5,000. 월요일 휴무. ₩10,000 궁궐 통합권 사용 가능.',
+    myeongdong: '길거리 음식 카트는 오전 늦게부터 — 화장품 가게 무료 샘플, 세금 환급엔 여권 챙기기. 17시 이후 가장 활기차요.',
+    'starfield-library': '무료. 코엑스 몰 B1의 거대한 책장 홀 — 오전이 한결 조용해요. 봉은사·코엑스 아쿠아리움과 묶기 좋아요.',
+    'lotte-world-tower': '서울스카이 전망대(117~123층) — 온라인 예약 추천, 성인 ₩33,000. 118층 유리 바닥 스카이 데크.',
+    'gamcheon-culture-village': '무료 언덕 예술 마을. 토성역 6번 출구에서 마을버스 사하1-1·서구2·서구2-2 타고 감정초등학교 하차 후 도보 5분. 오전 9:30 전에 가세요.',
+    'jagalchi-market': '1층에서 활어를 골라 2층에서 먹는 방식 — kg당 가격을 먼저 확인하세요. 매달 1·3·5번째 화요일 휴무, 05:00–22:00.'
+  };
+
   function applyStaticI18n() {
     document.documentElement.lang = isKo() ? 'ko' : 'en';
     document.title = t('docTitle');
@@ -669,6 +776,9 @@
     });
     $$('[data-i18n-aria-label]').forEach(function (el) {
       el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label')));
+    });
+    $$('[data-i18n-label]').forEach(function (el) {
+      el.setAttribute('label', t(el.getAttribute('data-i18n-label')));
     });
     updateLangToggleUi();
   }
@@ -714,9 +824,14 @@
 
   function localizeLegLabel(leg) {
     if (!isKo()) return leg.label;
+    if (leg.origin && leg.mode === 'arex') return t(leg.label && leg.label.indexOf('KTX') !== -1 ? 'legArexKtx' : 'legArex');
+    if (leg.origin && leg.mode === 'ktx') return t('legArexKtx');
+    if (leg.mode === 'arex') return t('legArex');
+    if (leg.mode === 'ktx') return t('legKtx');
     if (leg.mode === 'walk') return t('legWalk');
     if (leg.mode === 'subway' || leg.mode === 'bus') return t('legSubway');
-    if (leg.mode === 'ktx') return t('legKtx');
+    if (leg.mode === 'flight') return t('legFlight');
+    if (leg.mode === 'taxi') return t('legTaxi');
     if (leg.mode === 'unknown') return t('legUnknown');
     return leg.label;
   }
@@ -724,6 +839,27 @@
   function localizeLegDetail(leg) {
     var detail = String(leg.detail || '');
     if (!isKo()) return detail;
+    if (leg.origin) {
+      var originKo = (E.ORIGINS[leg.origin_id] && E.ORIGINS[leg.origin_id].name_ko) || leg.from_name_ko || leg.from_name || '';
+      var destKo = leg.to_name_ko || ((state.byId.get(leg.to_id) || {}).name_ko) || leg.to_name || '';
+      if (leg.mode === 'arex') {
+        var out = originKo + ' → 서울역 · 공항철도 ' + (leg.arex_minutes === E.AREX.all_stop_minutes ? '일반' : '직통') + ' ' + leg.arex_minutes + '분 (' + E.formatWon(leg.arex_krw) + ')';
+        if (leg.transfer_min != null) out += ' + ' + leg.transfer_min + '분 ' + destKo + ' 이동' + (leg.transfer_krw ? ' (' + E.formatWon(leg.transfer_krw) + ')' : '');
+        return out;
+      }
+      if (leg.mode === 'flight') {
+        return originKo + ' → ' + destKo + ' · 항공 약 ' + (leg.flight_minutes || 70) + '분 (' + E.formatWon(leg.flight_krw || 0) + ') + ' + (leg.transfer_min || 0) + '분 현지 이동';
+      }
+      if (leg.mode === 'taxi') {
+        return originKo + ' → ' + destKo + ' · 택시 약 ' + leg.minutes + '분 (' + E.formatWon(leg.fare_krw) + ')';
+      }
+      if (leg.mode === 'ktx') {
+        return originKo + ' → 서울역 · 공항철도 ' + leg.arex_minutes + '분 (' + E.formatWon(leg.arex_krw) + ') + ' + stationLabel(leg.from_station || '') + ' → ' + stationLabel(leg.to_station || '') + ' · KTX 약 ' + durationLong(leg.rail_minutes || 0) + ' + 역 이동';
+      }
+      if (leg.mode === 'walk' || leg.mode === 'subway' || leg.mode === 'bus') {
+        return originKo + '에서 ' + destKo + ' · ' + detail.replace(/^From your location · /, '').replace(/^From [^·]+ · /, '');
+      }
+    }
     if (leg.mode === 'walk') {
       var m = /^([\d.]+) km on foot$/.exec(detail);
       if (m) return t('legWalkDetail', { km: m[1] });
@@ -796,9 +932,35 @@
     'Dinner (1 meal)': '저녁 (1식)',
     'Café & snacks': '카페 & 간식',
     'Optional experience': '선택 체험',
+    'Experiences & food': '체험·음식',
     'Subway / bus': '지하철 / 버스',
-    'KTX / intercity': 'KTX / 시외'
+    'Taxi (city legs)': '택시 (시내 이동)',
+    'KTX / intercity': 'KTX / 시외',
+    'KTX first class': 'KTX 특실',
+    'Getting there': '출발지 이동',
+    'Round-trip flights (est.)': '왕복 항공권 (추정)',
+    'Lodging': '숙박'
   };
+
+  function expLabelKo(labelEn) {
+    var groups = [E.EXPERIENCE_PRESETS, E.CATEGORY_EXPERIENCES];
+    for (var g = 0; g < groups.length; g++) {
+      var map = groups[g] || {};
+      var keys = Object.keys(map);
+      for (var i = 0; i < keys.length; i++) {
+        var arr = map[keys[i]];
+        if (!Array.isArray(arr)) continue;
+        for (var j = 0; j < arr.length; j++) {
+          if (arr[j].label_en === labelEn) return arr[j].label_ko || labelEn;
+        }
+      }
+    }
+    return labelEn;
+  }
+
+  function originNameKo(id) {
+    return (E.ORIGINS[id] && E.ORIGINS[id].name_ko) || id;
+  }
 
   function localizeBasis(row, trip) {
     var basis = String(row.basis || '');
@@ -814,6 +976,37 @@
         if (unknown) parts.push(t('basisNoAdmission', { n: unknown }));
         if (parts.length) return parts.join(' + ');
       }
+    }
+    if (row.key === 'experiences') {
+      return basis.split(' + ').map(function (part) {
+        return part.replace(/^(.*?)(\s₩[\d,]+)$/, function (m, label, price) { return expLabelKo(label) + price; });
+      }).join(' + ');
+    }
+    if (row.key === 'origin' && trip && trip.plan && trip.plan.origin_leg) {
+      return localizeLegDetail(trip.plan.origin_leg);
+    }
+    if (row.key === 'flights') {
+      return '왕복 이코노미 항공권 (' + originNameKo(state.origin) + ') · 1인 항공권 추정';
+    }
+    if (row.key === 'lodging') {
+      return basis
+        .replace(/(\d+) nights? × /, '$1박 × ')
+        .replace(/ room/, ' 객실')
+        .replace(/ ÷ (\d+)/g, ' ÷ $1명');
+    }
+    if (row.key === 'transport' && row.label === 'Taxi (city legs)') {
+      return basis
+        .replace(/(\d+) taxi rides? · meter estimate( ÷ (\d+))? · (₩[\d,]+)/, '택시 $1회 · 미터 추정$2 · $3')
+        .replace(/ ÷ (\d+)/g, ' ÷ $1명')
+        .replace(/last-mile bus:/g, '마지막 구간 버스:')
+        .replace(/No taxi legs needed for this route/g, '이 동선에는 택시가 필요 없어요');
+    }
+    if (row.key === 'intercity' && row.label === 'KTX first class') {
+      return basis
+        .replace(/(\d+) KTX first-class rides?/g, 'KTX 특실 $1회')
+        .replace(/ \+ station transfers /g, ' + 역 이동 ')
+        .replace(/\(subway\/bus to and from the stations\)/g, '(역까지·역에서 지하철/버스)')
+        .replace(/rail /g, '철도 ');
     }
     return basis
       .replace(/Average meal near your stops/g, '주변 식당 평균')
@@ -1496,6 +1689,11 @@
     closePassModal();
     renderTrialStatus();
     renderModeToggle();
+    var results = $('#screen-results');
+    if (results && !results.classList.contains('hidden') && state.trip) {
+      rebuildTrip();
+      renderResults();
+    }
     toast(t('toastPassActivated', { name: displayPassName(def), itinerary: displayPassItinerary(def) }), 'success');
     if (continuePending) analyzePhotos();
   }
@@ -1508,6 +1706,11 @@
     closePassModal();
     renderTrialStatus();
     renderModeToggle();
+    var results = $('#screen-results');
+    if (results && !results.classList.contains('hidden') && state.trip) {
+      rebuildTrip();
+      renderResults();
+    }
     if (!o.silent) toast(t('toastBetaActivated'), 'success');
     if (continuePending) analyzePhotos();
   }
@@ -2135,20 +2338,95 @@
     return location.origin + location.pathname + location.search + '#plan=' + encodePlanToken(ids, state.mode, state.days);
   }
 
+  function effectiveLodging() {
+    if (state.lodging !== 'auto') return state.lodging;
+    if (state.mode === 'multi_day') {
+      var profile = E.BUDGET_STYLES[state.style] || E.BUDGET_STYLES.standard;
+      return profile.lodging;
+    }
+    return 'none';
+  }
+
+  function selectedExperiencesList() {
+    var list = [];
+    state.places.forEach(function (p) {
+      if (!p.spotId) return;
+      var spot = state.byId.get(p.spotId);
+      if (!spot) return;
+      var picked = state.experiences[p.key] || [];
+      if (!picked.length) return;
+      E.experiencesForSpot(spot).forEach(function (ex) {
+        if (picked.indexOf(ex.id) !== -1) {
+          list.push({ spot_id: spot.id, exp_id: ex.id, label_en: ex.label_en, label_ko: ex.label_ko, krw: ex.krw });
+        }
+      });
+    });
+    return list;
+  }
+
+  function buildTripOptions(styleOverride) {
+    var style = styleOverride || state.style;
+    var opts = {
+      mode: state.mode,
+      startTime: START_TIME,
+      date: todayLocal(),
+      fxRate: FX,
+      style: style,
+      people: state.people,
+      originId: state.origin,
+      originCoords: state.originCoords
+    };
+    if (state.mode === 'multi_day') opts.days = state.days;
+    var originDef = E.ORIGINS[state.origin];
+    if (originDef && originDef.type === 'overseas') {
+      opts.flights = E.flightsForOrigin(state.origin, style, FX);
+    }
+    var lodging;
+    if (state.lodging === 'auto') {
+      var profile = E.BUDGET_STYLES[style] || E.BUDGET_STYLES.standard;
+      lodging = state.mode === 'multi_day' ? profile.lodging : 'none';
+    } else {
+      lodging = state.lodging;
+    }
+    if (lodging && lodging !== 'none' && E.LODGING_TIERS[lodging]) {
+      opts.lodging = lodging;
+      opts.nights = state.mode === 'multi_day' ? Math.max(1, state.days - 1) : 1;
+    }
+    var exps = selectedExperiencesList();
+    if (exps.length) opts.experiences = exps;
+    return opts;
+  }
+
+  function hasTripExtras() {
+    return (state.origin !== 'my_location' || !!state.originCoords) ||
+      state.style !== 'standard' || state.people > 1 ||
+      effectiveLodging() !== 'none' || selectedExperiencesList().length > 0;
+  }
+
   function rebuildTrip() {
     var spots = selectedSpots();
     if (!spots.length || !E) {
       state.trip = null;
+      state.standardTotal = null;
     } else {
-      var opts = { mode: state.mode, startTime: START_TIME, date: todayLocal(), fxRate: FX };
-      if (state.mode === 'multi_day') opts.days = state.days;
+      var opts = buildTripOptions();
       state.trip = E.buildTrip(spots, opts);
+      state.standardTotal = null;
+      if (state.style !== 'standard') {
+        var stdOpts = buildTripOptions('standard');
+        // keep the same experience picks so the comparison is purely the budget style
+        if (opts.experiences) stdOpts.experiences = opts.experiences;
+        var stdTrip = E.buildTrip(spots, stdOpts);
+        if (stdTrip && stdTrip.budget) state.standardTotal = stdTrip.budget.total;
+      }
     }
     updateHash();
     var seq = ++state.planSeq;
     // Live mode: let the Worker's /api/plan compute the authoritative route + budget,
     // keeping the local engine result on screen until (or unless) it answers.
-    if (state.source === 'live' && spots.length) syncPlanWithApi(seq);
+    // When the visitor added trip extras (origin, style, people, lodging, experiences)
+    // the old Worker build does not know about them, so we keep the local engine result.
+    if (state.source === 'live' && spots.length && !hasTripExtras()) syncPlanWithApi(seq);
   }
 
   function syncPlanWithApi(seq) {
@@ -2179,6 +2457,7 @@
         state.trip = { plan: data.plan, budget: data.budget };
         renderTimeline();
         renderBudget();
+        renderMap();
       })
       .catch(function () {
         /* keep the locally computed plan when the Worker is unreachable */
@@ -2209,6 +2488,13 @@
 
   function renderModeToggle() {
     $$('#mode-toggle .mode-btn').forEach(function (btn) {
+      if (btn.getAttribute('data-multi-toggle')) {
+        var multiActive = state.mode === 'multi_day' || state.multiOpen;
+        btn.classList.toggle('active', state.mode === 'multi_day');
+        btn.setAttribute('aria-pressed', multiActive ? 'true' : 'false');
+        btn.setAttribute('aria-expanded', (state.mode === 'multi_day' || state.multiOpen) ? 'true' : 'false');
+        return;
+      }
       var active = btn.getAttribute('data-mode') === state.mode;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -2244,6 +2530,146 @@
         });
       }
     }
+    var panel = $('#multi-day-panel');
+    if (panel) {
+      var open = state.mode === 'multi_day' || state.multiOpen;
+      panel.classList.toggle('hidden', !open);
+      var passBtn = $('#btn-multi-passes');
+      if (passBtn) passBtn.classList.toggle('hidden', !!state.activePass);
+    }
+  }
+
+  function renderOriginBar() {
+    var sel = $('#origin-select');
+    if (sel && sel.value !== state.origin) sel.value = state.origin;
+    var note = $('#origin-note');
+    if (!note) return;
+    var plan = state.trip && state.trip.plan;
+    var leg = plan && plan.origin_leg;
+    var originDef = E.ORIGINS[state.origin];
+    if (state.origin === 'my_location') {
+      if (state.geoBusy) {
+        note.textContent = t('originGeoBusy');
+        note.className = 'origin-note';
+      } else if (leg) {
+        note.textContent = t('originGeoReady', { min: leg.minutes });
+        note.className = 'origin-note ok';
+      } else {
+        note.textContent = t('originGeoHint');
+        note.className = 'origin-note';
+      }
+    } else if (originDef && originDef.type === 'overseas') {
+      note.textContent = t('originFlightNote');
+      note.className = 'origin-note ok';
+    } else if (leg) {
+      var name = isKo() && originDef ? originDef.name_ko : (originDef ? originDef.name_en : state.origin);
+      note.textContent = t('originResolved', { name: name, min: leg.minutes });
+      note.className = 'origin-note ok';
+    } else {
+      note.textContent = '';
+      note.className = 'origin-note';
+    }
+  }
+
+  function requestOriginGeolocation() {
+    if (!navigator.geolocation || !navigator.geolocation.getCurrentPosition) {
+      toast(t('originGeoUnsupported'), 'error');
+      state.originCoords = null;
+      state.geoBusy = false;
+      rebuildTrip();
+      renderResults();
+      return;
+    }
+    state.geoBusy = true;
+    renderOriginBar();
+    try {
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          state.geoBusy = false;
+          var lat = pos && pos.coords ? pos.coords.latitude : null;
+          var lng = pos && pos.coords ? pos.coords.longitude : null;
+          if (!E.isInKoreaCoords(lat, lng)) {
+            state.originCoords = null;
+            toast(t('originGeoOutside'), 'error');
+            rebuildTrip();
+            renderResults();
+            return;
+          }
+          state.originCoords = { lat: lat, lng: lng };
+          rebuildTrip();
+          renderResults();
+          toast(t('originGeoFound'), 'success');
+        },
+        function () {
+          state.geoBusy = false;
+          state.originCoords = null;
+          toast(t('originGeoDenied'), 'error');
+          rebuildTrip();
+          renderResults();
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+      );
+    } catch (err) {
+      state.geoBusy = false;
+      toast(t('originGeoUnsupported'), 'error');
+      rebuildTrip();
+      renderResults();
+    }
+  }
+
+  function setOrigin(originId) {
+    if (!E.ORIGINS[originId]) return;
+    state.origin = originId;
+    if (originId === 'my_location') {
+      requestOriginGeolocation();
+      return;
+    }
+    rebuildTrip();
+    renderResults();
+  }
+
+  function setOriginSelectValue(originId) {
+    var sel = $('#origin-select');
+    if (sel) sel.value = originId;
+  }
+
+  function setStyle(style) {
+    if (!E.BUDGET_STYLES[style] || state.style === style) return;
+    state.style = style;
+    // Budget style is linked to experience picks: luxury selects every add-on, budget clears them,
+    // and returning to standard drops only the auto-selected add-ons (manual picks stay).
+    if (style === 'luxury') {
+      state.places.forEach(function (p) {
+        if (!p.spotId) return;
+        var spot = state.byId.get(p.spotId);
+        if (!spot) return;
+        state.experiences[p.key] = E.experiencesForSpot(spot).map(function (e) { return e.id; });
+      });
+    } else if (style === 'budget') {
+      state.experiences = {};
+      state.expTouched = {};
+    } else if (style === 'standard') {
+      state.places.forEach(function (p) {
+        if (!state.expTouched[p.key]) delete state.experiences[p.key];
+      });
+    }
+    rebuildTrip();
+    renderResults();
+  }
+
+  function setPeople(n) {
+    var v = Math.max(1, Math.min(9, parseInt(n, 10) || 1));
+    if (state.people === v) return;
+    state.people = v;
+    rebuildTrip();
+    renderResults();
+  }
+
+  function setLodging(value) {
+    if (value !== 'auto' && value !== 'none' && !E.LODGING_TIERS[value]) return;
+    state.lodging = value;
+    rebuildTrip();
+    renderResults();
   }
 
   function optionListHtml(selectedId, placeholder, query, excludeIds) {
@@ -2284,12 +2710,34 @@
     return parts.join('');
   }
 
-  function sourceBadge(source) {
-    if (source === 'sample') return '<span class="badge badge-src demo">' + esc(t('sourceSample')) + '</span>';
-    if (source === 'demo') return '<span class="badge badge-src demo">' + esc(t('sourceDemo')) + '</span>';
-    if (source === 'ai_estimate') return '<span class="badge badge-src">' + esc(t('sourceAi')) + '</span>';
-    if (source === 'shared') return '<span class="badge badge-src">' + esc(t('sourceShared')) + '</span>';
-    return '<span class="badge badge-src">' + esc(t('sourceCurated')) + '</span>';
+  function sourceText(source) {
+    if (source === 'sample') return t('sourceSample');
+    if (source === 'demo') return t('sourceDemo');
+    if (source === 'ai_estimate') return t('sourceAi');
+    if (source === 'shared') return t('sourceShared');
+    return t('sourceCurated');
+  }
+
+  function mapSearchUrl(item) {
+    var lat = item && isNumber(Number(item.lat)) && item.lat !== null && item.lat !== '' ? Number(item.lat) : null;
+    var lng = item && isNumber(Number(item.lng)) && item.lng !== null && item.lng !== '' ? Number(item.lng) : null;
+    if (isNumber(item && item.lat) && isNumber(item && item.lng)) {
+      lat = item.lat; lng = item.lng;
+    }
+    if (lat !== null && lng !== null && isFinite(lat) && isFinite(lng)) {
+      return 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
+    }
+    var q = [item && (item.name_ko || item.name_en), item && item.name_en, item && (item.city || '')].filter(Boolean).join(' ');
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q || 'Korea');
+  }
+
+  function tipText(spot) {
+    if (!spot || !spot.tips_en) return '';
+    var raw = String(spot.tips_en).replace(/\s+/g, ' ').trim();
+    if (isKo() && TIP_KO[spot.id]) return TIP_KO[spot.id];
+    var m = /^(.{20,150}?[.!?])(\s|$)/.exec(raw);
+    var short = m ? m[1] : (raw.length > 150 ? raw.slice(0, 150) + '…' : raw);
+    return isKo() ? t('tipOriginalPrefix') + short : short;
   }
 
   function buildPlaceCard(place, index) {
@@ -2301,12 +2749,18 @@
       ? '<img alt="" src="' + esc(place.thumbnail) + '">'
       : '<span aria-hidden="true">' + cat.icon + '</span>';
 
-    var badges =
-      '<span class="badge badge-num">' + (index + 1) + '</span>' +
-      '<span class="badge badge-cat">' + esc(cat.icon + ' ' + categoryLabel(cat)) + '</span>' +
-      '<span class="badge badge-conf ' + conf.cls + '">' + esc(confidenceLabel(conf)) + '</span>' +
-      sourceBadge(place.source) +
-      (place.gpsAssisted ? '<span class="badge badge-src">' + esc(t('badgeGpsAssisted')) + '</span>' : '');
+    // Max 2 badges: sequence number + category (or confidence when the match is not high).
+    var secondBadge = conf.cls === 'high'
+      ? '<span class="badge badge-cat">' + esc(cat.icon + ' ' + categoryLabel(cat)) + '</span>'
+      : '<span class="badge badge-conf ' + conf.cls + '">' + esc(confidenceLabel(conf)) + '</span>';
+    var badges = '<span class="badge badge-num">' + (index + 1) + '</span>' + secondBadge;
+    var facts =
+      '<p class="place-facts">' +
+        (conf.cls === 'high' ? '<span class="place-fact">' + esc(cat.icon + ' ' + categoryLabel(cat)) + '</span>' : '') +
+        '<span class="place-fact conf-fact ' + conf.cls + '">' + esc(confidenceLabel(conf)) + '</span>' +
+        '<span class="place-fact">' + esc(sourceText(place.source)) + '</span>' +
+        (place.gpsAssisted ? '<span class="place-fact">' + esc(t('badgeGpsAssisted')) + '</span>' : '') +
+      '</p>';
 
     var meta = '';
     if (spot) {
@@ -2343,7 +2797,8 @@
         (tour.overview ? '<p class="tour-info-overview">' + esc(String(tour.overview).slice(0, 260)) + '</p>' : '') +
         '</div>';
     }
-    var tip = spot && spot.tips_en ? '<p class="place-tip"><strong>' + esc(t('tipLabel')) + '</strong> ' + esc(spot.tips_en) + '</p>' : '';
+    var tipString = tipText(spot);
+    var tip = spot && tipString ? '<p class="place-tip"><strong>' + esc(t('tipLabel')) + '</strong> ' + esc(tipString) + '</p>' : '';
 
     var altIds = (place.alternatives || []).filter(function (id) { return id !== place.spotId && state.byId.has(id); });
     if (!spot && place.suggestionId && state.byId.has(place.suggestionId) && altIds.indexOf(place.suggestionId) === -1) {
@@ -2364,9 +2819,12 @@
       ? '<a class="btn btn-small btn-outline" href="' + esc(spot.blog_url) + '" target="_blank" rel="noopener noreferrer">' + esc(t('readGuide')) + '</a>'
       : '';
 
+    var mapLink = '<a class="place-map-link" href="' + esc(mapSearchUrl(spot || place)) + '" target="_blank" rel="noopener noreferrer">' + esc(t('stopMapLink')) + '</a>';
+
     var primaryName = displayName(place.name_en, place.name_ko);
     var secondName = secondaryName(place.name_en, place.name_ko);
     var filterPlaceholder = t('filterPlaces', { n: isKo() ? E.formatNumber(state.spots.length) : state.spots.length });
+    var swapOpen = state.openSwapKey === place.key;
 
     var article = document.createElement('article');
     article.className = 'place-card conf-' + conf.cls;
@@ -2376,8 +2834,14 @@
       '<div class="place-body">' +
         '<div class="place-badges">' + badges + '</div>' +
         '<h4 class="place-name">' + esc(primaryName) + (secondName ? '<span class="ko">' + esc(secondName) + '</span>' : '') + '</h4>' +
+        facts +
         note + meta + notInDb + tourHtml + tip +
         '<div class="place-actions">' +
+          '<button type="button" class="btn btn-small btn-outline change-place-btn" data-key="' + esc(place.key) + '" aria-expanded="' + (swapOpen ? 'true' : 'false') + '">' + esc(t('changePlace')) + '</button>' +
+          mapLink +
+          guide +
+        '</div>' +
+        '<div class="swap-panel' + (swapOpen ? '' : ' hidden') + '" data-key="' + esc(place.key) + '">' +
           '<div class="swap-wrap">' +
             '<label for="swap-' + esc(place.key) + '">' + esc(t('changePlace')) + '</label>' +
             '<input id="filter-' + esc(place.key) + '" class="place-filter text-input" type="search" data-key="' + esc(place.key) + '" placeholder="' + esc(filterPlaceholder) + '" aria-label="' + esc(t('filterPlacesAria')) + '" autocomplete="off">' +
@@ -2385,7 +2849,6 @@
               optionListHtml(place.spotId || '', place.spotId ? '' : t('choosePlace')) +
             '</select>' +
           '</div>' +
-          guide +
         '</div>' +
         altHtml +
       '</div>';
@@ -2431,10 +2894,44 @@
     if (current) sel.value = current;
   }
 
+  function originLabelFor(leg) {
+    var def = E.ORIGINS[leg.origin_id];
+    if (leg.origin_id === 'my_location') return isKo() ? '내 위치' : 'My location';
+    if (def) return isKo() ? (def.name_ko || def.name_en) : def.name_en;
+    return leg.from_name || '';
+  }
+
+  function originAnchorPoint(leg) {
+    if (!leg) return null;
+    if (leg.origin_id === 'my_location') return state.originCoords;
+    var def = E.ORIGINS[leg.origin_id];
+    if (!def) return null;
+    if (def.type === 'overseas') return { lat: E.ORIGINS.icn.lat, lng: E.ORIGINS.icn.lng };
+    if (isNumber(def.lat) && isNumber(def.lng)) return { lat: def.lat, lng: def.lng };
+    return null;
+  }
+
+  function appendOriginRow(tl, leg, startTime) {
+    var li = document.createElement('li');
+    li.className = 'tl-origin';
+    var anchor = originAnchorPoint(leg);
+    var mapLink = anchor
+      ? '<a class="tl-map-link" href="' + esc(mapSearchUrl({ lat: anchor.lat, lng: anchor.lng, name_en: originLabelFor(leg) })) + '" target="_blank" rel="noopener noreferrer">' + esc(t('stopMapLink')) + '</a>'
+      : '';
+    li.innerHTML =
+      '<div class="tl-time">' + esc(startTime || '') + '</div>' +
+      '<div class="tl-dot" aria-hidden="true"></div>' +
+      '<div class="tl-card">' +
+        '<div class="tl-head"><strong>📍 ' + esc(originLabelFor(leg)) + '</strong>' + mapLink + '</div>' +
+        '<p class="tl-meta"><span>' + esc(t('originPin')) + '</span></p>' +
+      '</div>';
+    tl.appendChild(li);
+  }
+
   function legHtml(leg) {
     var li = document.createElement('li');
-    li.className = 'tl-leg';
-    var icon = leg.mode === 'walk' ? '🚶' : leg.mode === 'ktx' ? '🚄' : leg.mode === 'bus' ? '🚌' : leg.mode === 'unknown' ? '❓' : '🚇';
+    li.className = 'tl-leg' + (leg.origin ? ' tl-leg-origin' : '');
+    var icon = leg.mode === 'walk' ? '🚶' : leg.mode === 'ktx' ? '🚄' : leg.mode === 'bus' ? '🚌' : leg.mode === 'unknown' ? '❓' : leg.mode === 'arex' ? '🚆' : leg.mode === 'flight' ? '✈️' : leg.mode === 'taxi' ? '🚕' : '🚇';
     var fare = leg.mode === 'unknown' ? '' : leg.fare_krw > 0 ? E.formatWon(leg.fare_krw) : esc(t('metaFree'));
     var taxi = leg.taxi_krw
       ? '<span class="taxi-alt-line">' + t('taxiInstead', { fare: E.formatWon(leg.taxi_krw), min: leg.taxi_minutes }) + '</span>'
@@ -2472,6 +2969,7 @@
     var primaryName = displayName(stop.name_en, stop.name_ko);
     var secondName = secondaryName(stop.name_en, stop.name_ko);
     var warning = localizeWarning(stop.warning);
+    var stopMap = '<a class="tl-map-link" href="' + esc(mapSearchUrl({ lat: stop.lat, lng: stop.lng, name_en: stop.name_en, name_ko: stop.name_ko, city: stop.city })) + '" target="_blank" rel="noopener noreferrer">' + esc(t('stopMapLink')) + '</a>';
     li.innerHTML =
       '<div class="tl-time">' + stop.arrive + '<small>' + esc(t('toTime', { time: stop.leave })) + '</small></div>' +
       '<div class="tl-dot" aria-hidden="true"></div>' +
@@ -2484,6 +2982,7 @@
           '<span class="tl-cost-line">🎫 <strong class="tl-admission">' + admission + '</strong>' + hours + '</span>' +
           station +
           (stop.best_time_en ? '<span>' + esc(t('bestTime', { v: stop.best_time_en })) + '</span>' : '') +
+          stopMap +
         '</p>' +
         (warning ? '<p class="tl-warning">⚠️ ' + esc(warning) + '</p>' : '') +
       '</div>';
@@ -2606,7 +3105,12 @@
         tl.appendChild(dayNote);
       }
       day.stops.forEach(function (stop) {
-        if (stop.leg) tl.appendChild(legHtml(stop.leg));
+        if (stop.leg && stop.leg.origin) {
+          appendOriginRow(tl, stop.leg, day.start_time);
+          tl.appendChild(legHtml(stop.leg));
+        } else if (stop.leg) {
+          tl.appendChild(legHtml(stop.leg));
+        }
         tl.appendChild(stopHtml(stop));
       });
       if (day.skipped_spot_ids && day.skipped_spot_ids.length) {
@@ -2642,8 +3146,12 @@
     });
     $('#route-date-note').textContent = t('dateNoteSingle', { date: formatDate(todayLocal(), 'long') });
 
+    if (plan.origin_leg) {
+      appendOriginRow(tl, plan.origin_leg, plan.start_time);
+      tl.appendChild(legHtml(plan.origin_leg));
+    }
     plan.stops.forEach(function (stop) {
-      if (stop.leg) tl.appendChild(legHtml(stop.leg));
+      if (stop.leg && !stop.leg.origin) tl.appendChild(legHtml(stop.leg));
       tl.appendChild(stopHtml(stop));
     });
 
@@ -2655,6 +3163,98 @@
     }
   }
 
+  function renderBudgetHero(b, plan, dayCount) {
+    var hero = $('#budget-hero');
+    if (!hero) return;
+    if (!b || !b.rows.length) {
+      hero.innerHTML = '';
+      return;
+    }
+    var perDayLow = Math.round(b.total.krw_low / dayCount);
+    var perDayHigh = Math.round(b.total.krw_high / dayCount);
+    var diffText;
+    var diffCls = 'same';
+    if (state.style === 'standard' || !state.standardTotal) {
+      diffText = t('budgetHeroSame');
+    } else {
+      var mid = (b.total.krw_low + b.total.krw_high) / 2;
+      var stdMid = (state.standardTotal.krw_low + state.standardTotal.krw_high) / 2;
+      var d = Math.round(stdMid - mid);
+      if (d > 0) { diffText = t('budgetHeroSaving', { v: E.formatWon(Math.abs(d)) }); diffCls = 'save'; }
+      else if (d < 0) { diffText = t('budgetHeroMore', { v: E.formatWon(Math.abs(d)) }); diffCls = 'more'; }
+      else diffText = t('budgetHeroSame');
+    }
+    var groupHtml = '';
+    if (b.people > 1 && b.group_total) {
+      groupHtml = '<p class="budget-hero-group">' + esc(t('budgetHeroGroup', {
+        n: b.people,
+        v: krwRange(b.group_total.krw_low, b.group_total.krw_high) + ' (≈ ' + usdRange(b.group_total.usd_low, b.group_total.usd_high) + ')'
+      })) + '</p>';
+    }
+    hero.innerHTML =
+      '<p class="budget-hero-label">' + esc(t('budgetHeroPerPerson')) + '</p>' +
+      '<p class="budget-hero-total">' + krwRange(b.total.krw_low, b.total.krw_high) +
+        '<span class="budget-hero-usd">≈ ' + usdRange(b.total.usd_low, b.total.usd_high) + '</span></p>' +
+      '<p class="budget-hero-sub">' + esc(t('budgetHeroPerDay', { v: krwRange(perDayLow, perDayHigh) })) +
+        ' <span class="budget-hero-diff ' + diffCls + '">' + esc(diffText) + '</span></p>' +
+      groupHtml;
+  }
+
+  function renderBudgetControls() {
+    $$('#budget-controls .style-btn').forEach(function (btn) {
+      var on = btn.getAttribute('data-style') === state.style;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    $$('#budget-controls .people-btn').forEach(function (btn) {
+      var v = parseInt(btn.getAttribute('data-people'), 10);
+      var on = v === 4 ? state.people >= 4 : state.people === v;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var lod = $('#lodging-select');
+    var eff = effectiveLodging();
+    if (lod && lod.value !== eff) lod.value = eff;
+    var lnote = $('#lodging-note');
+    if (lnote) {
+      var bits = [];
+      if (eff !== 'none') bits.push(t('lodgingNights', { n: state.mode === 'multi_day' ? Math.max(1, state.days - 1) : 1 }));
+      if (state.lodging === 'auto' && state.mode === 'multi_day') bits.push(t('lodgingAutoNote'));
+      lnote.textContent = bits.join(' · ');
+    }
+    var wrap = $('#experience-list');
+    if (wrap) {
+      var seen = {};
+      var html = [];
+      state.places.forEach(function (p) {
+        if (!p.spotId || seen[p.spotId]) return;
+        seen[p.spotId] = true;
+        var spot = state.byId.get(p.spotId);
+        if (!spot) return;
+        var exps = E.experiencesForSpot(spot);
+        if (!exps.length) return;
+        var picked = state.experiences[p.key] || [];
+        html.push('<div class="exp-group"><p class="exp-spot">' + esc(displayName(spot.name_en, spot.name_ko)) + '</p>');
+        exps.forEach(function (ex) {
+          var checked = picked.indexOf(ex.id) !== -1;
+          html.push('<label class="exp-item"><input type="checkbox" data-key="' + esc(p.key) + '" data-exp="' + esc(ex.id) + '"' + (checked ? ' checked' : '') + '>' +
+            '<span class="exp-name">' + esc(isKo() ? (ex.label_ko || ex.label_en) : ex.label_en) + '</span>' +
+            '<span class="exp-price">' + esc(t('expAddOn', { v: E.formatWon(ex.krw) })) + '</span></label>');
+        });
+        html.push('</div>');
+      });
+      wrap.innerHTML = html.length ? html.join('') : '<p class="exp-empty">' + esc(t('expEmpty')) + '</p>';
+    }
+    var sum = $('#exp-details summary');
+    if (sum) {
+      var chosen = selectedExperiencesList();
+      var total = chosen.reduce(function (a, e) { return a + (e.krw || 0); }, 0);
+      sum.textContent = t('expSummary') + (total ? ' · ' + E.formatWon(total) : '');
+    }
+    var pvn = $('#pass-value-note');
+    if (pvn) pvn.classList.toggle('hidden', !!state.activePass);
+  }
+
   function renderBudget() {
     var body = $('#budget-body');
     body.innerHTML = '';
@@ -2663,10 +3263,13 @@
       body.innerHTML = '<tr><td colspan="3" class="empty-state">' + esc(t('budgetEmpty')) + '</td></tr>';
       $('#taxi-alt').textContent = '';
       $('#budget-note').textContent = '';
+      renderBudgetHero(null, null, 1);
       return;
     }
     var b = trip.budget;
     var plan = trip.plan;
+    var dayCount = plan && plan.mode === 'multi_day' ? Math.max(1, plan.day_count) : 1;
+    renderBudgetHero(b, plan, dayCount);
     if (plan && plan.mode === 'multi_day') {
       plan.days.forEach(function (day) {
         if (day.empty) return;
@@ -2712,13 +3315,218 @@
     $('#budget-note').textContent = t('budgetNote', { fx: E.formatNumber(b.fx_rate) });
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Route map + external map directions                                 */
+  /* ------------------------------------------------------------------ */
+
+  function routeMapPoints() {
+    var trip = state.trip;
+    var out = [];
+    if (!trip || !trip.plan || !trip.plan.stops || !trip.plan.stops.length) return out;
+    var plan = trip.plan;
+    if (plan.origin_leg) {
+      var o = originAnchorPoint(plan.origin_leg);
+      if (o) out.push({ kind: 'origin', num: 0, lat: o.lat, lng: o.lng, name: originLabelFor(plan.origin_leg) });
+    }
+    var idx = 0;
+    plan.stops.forEach(function (stop) {
+      if (isNumber(stop.lat) && isNumber(stop.lng)) {
+        idx++;
+        out.push({ kind: 'stop', num: idx, lat: stop.lat, lng: stop.lng, name: displayName(stop.name_en, stop.name_ko) });
+      }
+    });
+    return out;
+  }
+
+  function buildGoogleDirectionsUrl(points) {
+    if (!points || !points.length) return '';
+    var coords = points.map(function (p) { return p.lat + ',' + p.lng; });
+    if (coords.length === 1) return 'https://www.google.com/maps/search/?api=1&query=' + coords[0];
+    var origin = coords[0];
+    var dest = coords[coords.length - 1];
+    var way = coords.slice(1, -1).join('|');
+    return 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(origin) +
+      '&destination=' + encodeURIComponent(dest) +
+      (way ? '&waypoints=' + encodeURIComponent(way) : '') + '&travelmode=transit';
+  }
+
+  function buildNaverDirectionsUrl(points) {
+    if (!points || !points.length) return '';
+    function pt(p) { return p.lng + ',' + p.lat + ',' + encodeURIComponent(p.name || (p.lat + ',' + p.lng)) + ',,'; }
+    if (points.length === 1) return 'https://map.naver.com/p/search/' + encodeURIComponent(points[0].name || (points[0].lat + ',' + points[0].lng));
+    var start = points[0];
+    var end = points[points.length - 1];
+    var via = points.slice(1, -1);
+    return 'https://map.naver.com/p/directions/' + pt(start) + '/' + pt(end) + '/' + (via.length ? via.map(pt).join(':') : '-') + '/transit';
+  }
+
+  function updateMapLinks(points) {
+    var g = $('#btn-google-route');
+    var n = $('#btn-naver-route');
+    if (g) {
+      g.classList.toggle('hidden', !points.length);
+      if (points.length) g.setAttribute('href', buildGoogleDirectionsUrl(points));
+    }
+    if (n) {
+      n.classList.toggle('hidden', !points.length);
+      if (points.length) n.setAttribute('href', buildNaverDirectionsUrl(points));
+    }
+  }
+
+  function renderSvgMap(points) {
+    var box = $('#route-map-fallback');
+    if (!box) return;
+    if (!points.length) {
+      box.innerHTML = '<p class="map-empty">' + esc(t('mapEmpty')) + '</p>';
+      return;
+    }
+    var W = 360, H = 230, PAD = 34;
+    var lats = points.map(function (p) { return p.lat; });
+    var lngs = points.map(function (p) { return p.lng; });
+    var minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
+    var minLng = Math.min.apply(null, lngs), maxLng = Math.max.apply(null, lngs);
+    var spanLat = Math.max(0.002, maxLat - minLat), spanLng = Math.max(0.002, maxLng - minLng);
+    var xy = points.map(function (p) {
+      var x = PAD + ((p.lng - minLng) / spanLng) * (W - PAD * 2);
+      var y = PAD + ((maxLat - p.lat) / spanLat) * (H - PAD * 2);
+      if (points.length === 1) { x = W / 2; y = H / 2; }
+      return { x: x, y: y, p: p };
+    });
+    var poly = xy.map(function (q) { return q.x.toFixed(1) + ',' + q.y.toFixed(1); }).join(' ');
+    var parts = [];
+    parts.push('<svg class="route-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(t('mapAria')) + '" preserveAspectRatio="xMidYMid meet">');
+    parts.push('<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="14" class="svg-bg"/>');
+    parts.push('<g class="svg-grid">' + [1, 2, 3].map(function (i) { return '<line x1="' + (i * W / 4) + '" y1="0" x2="' + (i * W / 4) + '" y2="' + H + '"/><line x1="0" y1="' + (i * H / 4) + '" x2="' + W + '" y2="' + (i * H / 4) + '"/>'; }).join('') + '</g>');
+    if (xy.length > 1) parts.push('<polyline class="svg-route" points="' + poly + '" fill="none"/>');
+    xy.forEach(function (q) {
+      if (q.p.kind === 'origin') {
+        parts.push('<circle class="svg-origin" cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="11"/>');
+        parts.push('<text class="svg-origin-text" x="' + q.x.toFixed(1) + '" y="' + (q.y + 4).toFixed(1) + '" text-anchor="middle">S</text>');
+      } else {
+        parts.push('<circle class="svg-stop" cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="11"/>');
+        parts.push('<text class="svg-stop-text" x="' + q.x.toFixed(1) + '" y="' + (q.y + 4).toFixed(1) + '" text-anchor="middle">' + q.p.num + '</text>');
+      }
+    });
+    parts.push('</svg>');
+    parts.push('<p class="map-fallback-note">' + esc(t('mapFallbackNote')) + '</p>');
+    box.innerHTML = parts.join('');
+  }
+
+  function renderLeafletMap(points) {
+    var el = $('#route-map');
+    if (!el || !window.L || !window.L.map) return false;
+    try {
+      if (!state.mapInstance) {
+        state.mapInstance = window.L.map('route-map', { scrollWheelZoom: false, attributionControl: true });
+        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(state.mapInstance);
+      }
+      if (state.mapLayer) state.mapLayer.remove();
+      state.mapLayer = window.L.layerGroup().addTo(state.mapInstance);
+      var latlngs = points.map(function (p) { return [p.lat, p.lng]; });
+      if (latlngs.length > 1) {
+        window.L.polyline(latlngs, { color: '#c8102e', weight: 4, dashArray: '8 6', opacity: 0.9 }).addTo(state.mapLayer);
+      }
+      points.forEach(function (p) {
+        var isOrigin = p.kind === 'origin';
+        var icon = window.L.divIcon({
+          className: 'map-pin-wrap',
+          html: '<span class="map-pin ' + (isOrigin ? 'origin' : 'stop') + '">' + (isOrigin ? 'S' : p.num) + '</span>',
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+        window.L.marker([p.lat, p.lng], { icon: icon, title: p.name }).addTo(state.mapLayer).bindPopup(esc(p.name));
+      });
+      if (latlngs.length === 1) state.mapInstance.setView(latlngs[0], 14);
+      else state.mapInstance.fitBounds(latlngs, { padding: [28, 28] });
+      state.mapInstance.invalidateSize();
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function ensureLeaflet(done) {
+    if (window.L && window.L.map) { state.leaflet = 'ready'; done(true); return; }
+    if (state.leaflet === 'failed') { done(false); return; }
+    if (state.leaflet === 'loading') { state.leafletWaiters.push(done); return; }
+    if (typeof document === 'undefined') { state.leaflet = 'failed'; done(false); return; }
+    state.leaflet = 'loading';
+    state.leafletWaiters = [done];
+    var finish = function (ok) {
+      if (state.leaflet !== 'loading') return;
+      state.leaflet = ok ? 'ready' : 'failed';
+      var list = state.leafletWaiters || [];
+      state.leafletWaiters = [];
+      list.forEach(function (fn) { try { fn(ok); } catch (err) { /* ignore */ } });
+    };
+    try {
+      var css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      css.onerror = function () { /* fallback SVG remains usable */ };
+      document.head.appendChild(css);
+      var s = document.createElement('script');
+      s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      s.async = true;
+      s.onload = function () { finish(!!(window.L && window.L.map)); };
+      s.onerror = function () { finish(false); };
+      document.head.appendChild(s);
+      setTimeout(function () { finish(!!(window.L && window.L.map)); }, 2500);
+    } catch (err) {
+      finish(false);
+    }
+  }
+
+  function renderMap() {
+    var body = $('#map-body');
+    var btn = $('#btn-map-toggle');
+    var status = $('#map-status');
+    var points = routeMapPoints();
+    updateMapLinks(points);
+    if (body) body.classList.toggle('hidden', !state.mapOpen);
+    if (btn) {
+      btn.setAttribute('aria-expanded', state.mapOpen ? 'true' : 'false');
+      btn.textContent = state.mapOpen ? t('mapHide') : t('mapToggle');
+    }
+    if (!state.mapOpen) return;
+    // Always draw the lightweight SVG preview first so the map works offline / without Leaflet.
+    var fb = $('#route-map-fallback');
+    var leafletEl = $('#route-map');
+    if (leafletEl) leafletEl.classList.add('hidden');
+    if (fb) fb.classList.remove('hidden');
+    renderSvgMap(points);
+    if (status) status.textContent = points.length ? '' : '';
+    if (!points.length) return;
+    if (status) status.textContent = t('mapLoading');
+    ensureLeaflet(function (ok) {
+      if (!ok) {
+        if (status) status.textContent = '';
+        return;
+      }
+      if (leafletEl) leafletEl.classList.remove('hidden');
+      if (fb) fb.classList.add('hidden');
+      var shown = renderLeafletMap(points);
+      if (!shown) {
+        if (leafletEl) leafletEl.classList.add('hidden');
+        if (fb) fb.classList.remove('hidden');
+      }
+      if (status) status.textContent = '';
+    });
+  }
+
   function renderResults() {
     renderBanner();
     renderModeToggle();
+    renderOriginBar();
     renderPlaceCards();
     renderAddPlace();
     renderTimeline();
+    renderBudgetControls();
     renderBudget();
+    renderMap();
   }
 
   /* ------------------------------------------------------------------ */
@@ -2746,7 +3554,10 @@
       place.suggestionId = null;
       place.alternatives = [];
       place.tourInfo = null;
+      delete state.experiences[place.key];
+      delete state.expTouched[place.key];
     }
+    state.openSwapKey = null;
     rebuildTrip();
     renderResults();
   }
@@ -2764,6 +3575,7 @@
       return;
     }
     state.places.push(placeFromSpot(spot, { confidence: 'high', source: 'curated_db', note: 'Added by you.' }));
+    state.openSwapKey = null;
     rebuildTrip();
     renderResults();
     toast(t('toastPlaceAdded', { name: spotShortName(spot) }));
@@ -2779,6 +3591,11 @@
   function handleModeClick(ev) {
     var btn = ev.target && ev.target.closest ? ev.target.closest('.mode-btn') : null;
     if (!btn) return;
+    if (btn.getAttribute('data-multi-toggle')) {
+      state.multiOpen = state.mode === 'multi_day' ? true : !state.multiOpen;
+      renderModeToggle();
+      return;
+    }
     setMode(btn.getAttribute('data-mode'), btn.getAttribute('data-days'), btn);
   }
 
@@ -2794,10 +3611,12 @@
       if (state.mode === 'multi_day' && state.days === d) return;
       state.mode = 'multi_day';
       state.days = d;
+      state.multiOpen = true;
     } else {
       if (mode !== 'half_day' && mode !== 'full_day') return;
       if (state.mode === mode) return;
       state.mode = mode;
+      state.multiOpen = false;
     }
     rebuildTrip();
     renderResults();
@@ -2910,6 +3729,16 @@
     lines.push('');
     var daysSuffix = plan.mode === 'multi_day' ? t('notesDaysSuffix', { n: plan.day_count }) : '';
     lines.push(t('notesBudgetPerPerson', { days: daysSuffix }) + krwRange(b.total.krw_low, b.total.krw_high) + ' (≈ ' + usdRange(b.total.usd_low, b.total.usd_high) + ')');
+    if (state.style !== 'standard') {
+      var styleName = t(state.style === 'budget' ? 'styleBudget' : 'styleLuxury');
+      lines.push('  · ' + t('notesStyle', { style: styleName }));
+    }
+    if (b.people > 1 && b.group_total) {
+      lines.push('  · ' + t('notesGroup', {
+        n: b.people,
+        v: krwRange(b.group_total.krw_low, b.group_total.krw_high) + ' (≈ ' + usdRange(b.group_total.usd_low, b.group_total.usd_high) + ')'
+      }));
+    }
     b.rows.forEach(function (r) {
       var lr = localizeBudgetRow(r, trip);
       lines.push('  - ' + lr.label + ': ' + krwRange(r.krw_low, r.krw_high) + ' (≈ ' + usdRange(r.usd_low, r.usd_high) + ')');
@@ -2967,6 +3796,20 @@
     state.notice = null;
     state.mode = 'full_day';
     state.days = 3;
+    state.style = 'standard';
+    state.people = 1;
+    state.origin = 'my_location';
+    state.originCoords = null;
+    state.geoBusy = false;
+    state.lodging = 'auto';
+    state.experiences = {};
+    state.expTouched = {};
+    state.standardTotal = null;
+    state.multiOpen = false;
+    state.openSwapKey = null;
+    state.mapOpen = false;
+    state.mapInstance = null;
+    state.mapLayer = null;
     renderPhotoList();
     clearHash();
     showScreen('upload');
@@ -3007,6 +3850,10 @@
 
     $('#btn-view-passes').addEventListener('click', openPassesForUser);
     $('#btn-results-passes').addEventListener('click', openPassesForUser);
+    var multiPassBtn = $('#btn-multi-passes');
+    if (multiPassBtn) multiPassBtn.addEventListener('click', openPassesForUser);
+    var budgetPassBtn = $('#btn-budget-pass');
+    if (budgetPassBtn) budgetPassBtn.addEventListener('click', openPassesForUser);
     $('#btn-pass-close').addEventListener('click', closePassModal);
     $('#pass-modal').addEventListener('click', function (ev) {
       if (ev.target === ev.currentTarget) closePassModal();
@@ -3124,9 +3971,65 @@
       }
     });
     cards.addEventListener('click', function (ev) {
+      var swapBtn = ev.target.closest ? ev.target.closest('.change-place-btn') : null;
+      if (swapBtn) {
+        var key = swapBtn.getAttribute('data-key');
+        var card = swapBtn.closest('.place-card');
+        var panel = card ? card.querySelector('.swap-panel') : null;
+        if (panel) {
+          var opening = panel.classList.contains('hidden');
+          panel.classList.toggle('hidden', !opening);
+          swapBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+          state.openSwapKey = opening ? key : null;
+          if (opening) {
+            var inp = panel.querySelector('.place-filter');
+            if (inp && inp.focus) { try { inp.focus(); } catch (err) { /* ignore */ } }
+          }
+        }
+        return;
+      }
       var chip = ev.target.closest ? ev.target.closest('.alt-chip') : null;
       if (chip) setPlaceSpot(chip.getAttribute('data-key'), chip.getAttribute('data-spot'));
     });
+
+    var originSel = $('#origin-select');
+    if (originSel) {
+      originSel.addEventListener('change', function (ev) { setOrigin(ev.target.value); });
+    }
+    var budgetControls = $('#budget-controls');
+    if (budgetControls) {
+      budgetControls.addEventListener('click', function (ev) {
+        var sbtn = ev.target.closest ? ev.target.closest('.style-btn') : null;
+        if (sbtn) { setStyle(sbtn.getAttribute('data-style')); return; }
+        var pbtn = ev.target.closest ? ev.target.closest('.people-btn') : null;
+        if (pbtn) setPeople(pbtn.getAttribute('data-people'));
+      });
+      budgetControls.addEventListener('change', function (ev) {
+        var tgt = ev.target;
+        if (!tgt) return;
+        if (tgt.id === 'lodging-select') { setLodging(tgt.value); return; }
+        if (tgt.type === 'checkbox' && tgt.getAttribute && tgt.getAttribute('data-exp')) {
+          var key = tgt.getAttribute('data-key');
+          var expId = tgt.getAttribute('data-exp');
+          var list = (state.experiences[key] || []).slice();
+          var idx = list.indexOf(expId);
+          if (tgt.checked && idx === -1) list.push(expId);
+          else if (!tgt.checked && idx !== -1) list.splice(idx, 1);
+          if (list.length) state.experiences[key] = list;
+          else delete state.experiences[key];
+          state.expTouched[key] = true;
+          rebuildTrip();
+          renderResults();
+        }
+      });
+    }
+    var mapBtn = $('#btn-map-toggle');
+    if (mapBtn) {
+      mapBtn.addEventListener('click', function () {
+        state.mapOpen = !state.mapOpen;
+        renderMap();
+      });
+    }
 
     $('#add-place').addEventListener('change', function (ev) {
       var id = ev.target.value;

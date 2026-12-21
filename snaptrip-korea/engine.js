@@ -639,6 +639,406 @@ function legBetween(from, to) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Trip extras: origin, budget style, lodging, flights, experiences    */
+/* ------------------------------------------------------------------ */
+
+/** Departure presets. `my_location` uses the visitor's GPS coords supplied via options.originCoords. */
+const ORIGINS = {
+  my_location: { type: 'geo', name_en: 'My location', name_ko: '내 위치' },
+  icn: { type: 'airport', city: 'Incheon', lat: 37.4602, lng: 126.4407, name_en: 'Incheon Airport (ICN)', name_ko: '인천공항', nearest_station: 'Incheon Intl Airport Terminal 1' },
+  seoul: { type: 'station', city: 'Seoul', lat: 37.5547, lng: 126.9707, name_en: 'Seoul Station / Myeongdong', name_ko: '서울역/명동', nearest_station: 'Seoul Station' },
+  busan: { type: 'station', city: 'Busan', lat: 35.1152, lng: 129.0422, name_en: 'Busan Station', name_ko: '부산역', nearest_station: 'Busan Station' },
+  jeju: { type: 'airport', city: 'Jeju', lat: 33.5104, lng: 126.4914, name_en: 'Jeju Airport', name_ko: '제주공항', nearest_station: 'Jeju Intl Airport' },
+  us: { type: 'overseas', name_en: 'USA (LA/NY)', name_ko: '미국 (LA/NY)' },
+  jp: { type: 'overseas', name_en: 'Japan (Tokyo)', name_ko: '일본 (도쿄)' },
+  sg: { type: 'overseas', name_en: 'Singapore', name_ko: '싱가포르' },
+  eu: { type: 'overseas', name_en: 'Europe (London/Paris)', name_ko: '유럽 (런던/파리)' }
+};
+
+/** Round-trip economy flight ranges in USD (low fare / regular economy / premium) by overseas origin. */
+const FLIGHT_ESTIMATES_USD = {
+  us: { low: [950, 1400], standard: [1150, 1900], luxury: [2800, 4500] },
+  jp: { low: [180, 280], standard: [260, 420], luxury: [620, 980] },
+  sg: { low: [350, 520], standard: [480, 750], luxury: [1150, 1850] },
+  eu: { low: [700, 1050], standard: [950, 1500], luxury: [2400, 3900] }
+};
+
+/** 1-click budget styles: meals, snacks, transport mode, KTX class, default lodging and flight tier. */
+const BUDGET_STYLES = {
+  budget: {
+    key: 'budget',
+    lunch: [0.65, 0.9],
+    dinner: [0.7, 1.0],
+    snack_full: [3000, 6000],
+    snack_half: [2500, 5000],
+    experience_max: 8000,
+    transport: 'transit',
+    ktx_multiplier: 1,
+    lodging: 'hostel',
+    flight_tier: 'low'
+  },
+  standard: {
+    key: 'standard',
+    lunch: [0.85, 1.15],
+    dinner: [0.95, 1.35],
+    snack_full: [6000, 12000],
+    snack_half: [4000, 8000],
+    experience_max: 15000,
+    transport: 'transit',
+    ktx_multiplier: 1,
+    lodging: 'hotel3',
+    flight_tier: 'standard'
+  },
+  luxury: {
+    key: 'luxury',
+    lunch: [1.8, 2.6],
+    dinner: [2.4, 3.6],
+    snack_full: [12000, 22000],
+    snack_half: [9000, 15000],
+    experience_max: 30000,
+    transport: 'taxi',
+    ktx_multiplier: 1.4,
+    lodging: 'hotel4',
+    flight_tier: 'luxury'
+  }
+};
+
+const LODGING_TIERS = {
+  hostel: { krw_per_night: 45000, label_en: 'Guesthouse / hostel', label_ko: '게스트하우스/호스텔' },
+  hotel3: { krw_per_night: 110000, label_en: '3-star hotel', label_ko: '3성급 호텔' },
+  hotel4: { krw_per_night: 220000, label_en: '4-star+ hotel', label_ko: '4성급+ 호텔' }
+};
+
+/** 2026 AREX airport railroad + ICN transfer assumptions. */
+const AREX = {
+  all_stop_krw: 4750,
+  all_stop_minutes: 59,
+  express_krw: 11000,
+  express_minutes: 43,
+  wait_min: 8,
+  domestic_jeju_krw: 75000,
+  domestic_jeju_min: 70,
+  airport_buffer_min: 120
+};
+
+/** Curated experience / food add-ons per spot (KRW per person). */
+const EXPERIENCE_PRESETS = {
+  gyeongbokgung: [{ id: 'hanbok', label_en: 'Hanbok rental', label_ko: '한복 대여', krw: 20000 }],
+  changdeokgung: [
+    { id: 'hanbok', label_en: 'Hanbok rental', label_ko: '한복 대여', krw: 20000 },
+    { id: 'secret-garden', label_en: 'Secret Garden (Huwon) tour', label_ko: '후원 비밀의 정원 투어', krw: 5000 }
+  ],
+  'gwangjang-market': [{ id: 'bindaetteok', label_en: 'Bindaetteok + yukhoe + makgeolli', label_ko: '빈대떡+육회+막걸리', krw: 25000 }],
+  'namsan-seoul-tower': [{ id: 'cablecar', label_en: 'Namsan cable car (round trip)', label_ko: '남산 케이블카 왕복', krw: 15000 }],
+  'lotte-world-tower': [{ id: 'seoul-sky', label_en: 'Seoul Sky observatory ticket', label_ko: '서울스카이 전망대 입장', krw: 33000 }],
+  'haeundae-beach': [{ id: 'beach-train', label_en: 'Haeundae beach train / yacht', label_ko: '해변열차/요트', krw: 20000 }],
+  'jagalchi-market': [{ id: 'seafood', label_en: 'Fresh sashimi platter', label_ko: '활어회 한 상', krw: 30000 }],
+  'bukchon-hanok-village': [{ id: 'hanbok', label_en: 'Hanbok rental', label_ko: '한복 대여', krw: 20000 }],
+  insadong: [{ id: 'tea', label_en: 'Traditional tea set', label_ko: '전통차 한 상', krw: 12000 }],
+  myeongdong: [{ id: 'street-food', label_en: 'Street food tasting', label_ko: '길거리 음식 체험', krw: 15000 }]
+};
+
+/** Fallback experience add-ons by category when a spot has no curated preset. */
+const CATEGORY_EXPERIENCES = {
+  royal_palace: [{ id: 'hanbok', label_en: 'Hanbok rental', label_ko: '한복 대여', krw: 20000 }],
+  hanok_village: [{ id: 'hanbok', label_en: 'Hanbok rental', label_ko: '한복 대여', krw: 20000 }],
+  traditional_street: [{ id: 'tea', label_en: 'Traditional tea set', label_ko: '전통차 한 상', krw: 12000 }],
+  market: [{ id: 'market-food', label_en: 'Market food tasting', label_ko: '시장 먹거리 체험', krw: 15000 }],
+  food_market: [{ id: 'market-food', label_en: 'Fresh seafood tasting', label_ko: '수산시장 먹거리', krw: 25000 }],
+  observation_deck: [{ id: 'observatory', label_en: 'Observatory ticket', label_ko: '전망대 입장권', krw: 18000 }],
+  beach: [{ id: 'beach-activity', label_en: 'Beach train / water activity', label_ko: '해변열차/수상 액티비티', krw: 20000 }],
+  temple: [{ id: 'temple-tea', label_en: 'Temple tea experience', label_ko: '사찰 차 체험', krw: 10000 }],
+  cafe_district: [{ id: 'cafe-set', label_en: 'Specialty cafe set', label_ko: '카페 세트', krw: 12000 }],
+  theme_park: [{ id: 'rides', label_en: 'Theme park rides pass', label_ko: '테마파크 자유이용권', krw: 45000 }],
+  default: [{ id: 'local-experience', label_en: 'Local guided experience', label_ko: '현지 체험 프로그램', krw: 15000 }]
+};
+
+function experiencesForSpot(spot) {
+  if (!spot) return [];
+  if (EXPERIENCE_PRESETS[spot.id]) return EXPERIENCE_PRESETS[spot.id].slice();
+  const cat = CATEGORY_EXPERIENCES[spot.category] || CATEGORY_EXPERIENCES.default;
+  return cat.map(function (e) { return Object.assign({}, e); });
+}
+
+function experiencesTotalKrw(experiences) {
+  return (Array.isArray(experiences) ? experiences : []).reduce(function (a, e) {
+    return a + (Number(e && e.krw) || 0);
+  }, 0);
+}
+
+const KOREA_CITY_CENTERS = {
+  Seoul: { lat: 37.5665, lng: 126.978 },
+  Busan: { lat: 35.1796, lng: 129.0756 },
+  Incheon: { lat: 37.4563, lng: 126.7052 },
+  Daegu: { lat: 35.8714, lng: 128.6014 },
+  Daejeon: { lat: 36.3504, lng: 127.3845 },
+  Gwangju: { lat: 35.1595, lng: 126.8526 },
+  Ulsan: { lat: 35.5384, lng: 129.3114 },
+  Suwon: { lat: 37.2636, lng: 127.0286 },
+  Jeju: { lat: 33.4996, lng: 126.5312 },
+  Gyeongju: { lat: 35.8562, lng: 129.2247 },
+  Jeonju: { lat: 35.8242, lng: 127.148 },
+  Chuncheon: { lat: 37.8813, lng: 127.7298 },
+  Gangneung: { lat: 37.7519, lng: 128.8761 },
+  Changwon: { lat: 35.2281, lng: 128.6811 }
+};
+
+function inferKoreaCity(lat, lng) {
+  let best = null;
+  let bestKm = Infinity;
+  Object.keys(KOREA_CITY_CENTERS).forEach(function (city) {
+    const c = KOREA_CITY_CENTERS[city];
+    const km = haversineKm({ lat: lat, lng: lng }, c);
+    if (km < bestKm) { bestKm = km; best = city; }
+  });
+  return bestKm <= 70 ? best : null;
+}
+
+function isInKoreaCoords(lat, lng) {
+  return typeof lat === 'number' && typeof lng === 'number' && isFinite(lat) && isFinite(lng) &&
+    lat >= 33 && lat <= 39.5 && lng >= 124 && lng <= 132;
+}
+
+/** Round-trip flight estimate for an overseas origin id and budget style. */
+function flightsForOrigin(originId, style, fxRate) {
+  const est = FLIGHT_ESTIMATES_USD[originId];
+  if (!est) return null;
+  const profile = BUDGET_STYLES[style] || BUDGET_STYLES.standard;
+  const range = est[profile.flight_tier] || est.standard;
+  const fx = Number(fxRate) > 0 ? Number(fxRate) : FX_USD_KRW;
+  return {
+    origin_id: originId,
+    tier: profile.flight_tier,
+    low_usd: range[0],
+    high_usd: range[1],
+    low_krw: Math.round(range[0] * fx),
+    high_krw: Math.round(range[1] * fx)
+  };
+}
+
+/** Apply the luxury taxi / KTX first-class conversion to a leg between the origin and the first stop. */
+function applyStyleToOriginLeg(leg, profile) {
+  const out = Object.assign({}, leg);
+  if (profile.transport === 'taxi' && out.mode !== 'ktx' && out.mode !== 'arex' && out.mode !== 'flight' && out.taxi_krw > 0) {
+    out.mode = 'taxi';
+    out.label = 'Taxi';
+    out.minutes = out.taxi_minutes;
+    out.fare_krw = out.taxi_krw;
+    out.detail = 'Taxi ~' + out.taxi_minutes + ' min (' + out.distance_km + ' km)';
+    return out;
+  }
+  if (out.mode === 'ktx' && profile.ktx_multiplier > 1 && out.rail_krw) {
+    const extra = round100(out.rail_krw * (profile.ktx_multiplier - 1));
+    out.rail_krw = round100(out.rail_krw + extra);
+    out.fare_krw = round100((out.fare_krw || 0) + extra);
+    out.ktx_class_multiplier = profile.ktx_multiplier;
+  }
+  return out;
+}
+
+/** ICN arrival leg (used for both `icn` and overseas origins): AREX/taxi + local transfer or KTX. */
+function icnArrivalLeg(originId, originMeta, firstSpot, profile, opts) {
+  const icn = ORIGINS.icn;
+  const fromName = originMeta.name_en;
+  const fromKo = originMeta.name_ko;
+  const overseas = originMeta.type === 'overseas';
+  const arrPrefix = overseas ? fromName + ' → ICN (arrival) → ' : fromName + ' → ';
+  const base = {
+    mode: 'arex',
+    origin: true,
+    origin_id: originId,
+    origin_group: originMeta.type,
+    overseas: overseas,
+    from_id: 'origin-' + originId,
+    to_id: firstSpot.id,
+    from_name: fromName,
+    from_name_ko: fromKo,
+    to_name: firstSpot.name_en,
+    to_name_ko: firstSpot.name_ko || '',
+    distance_km: round1(haversineKm(icn, firstSpot)),
+    taxi_krw: null,
+    taxi_minutes: null
+  };
+
+  // Luxury: direct airport taxi to the first stop (Seoul/Incheon area) — otherwise AREX + KTX first class.
+  if (profile.transport === 'taxi' && (firstSpot.city === 'Seoul' || firstSpot.city === 'Incheon')) {
+    const roadKm = base.distance_km * 1.25;
+    const fare = Math.max(45000, round100(taxiFareKrw(roadKm) * 1.15));
+    const minutes = Math.max(35, Math.round((roadKm / 55) * 60 + 12));
+    return Object.assign(base, {
+      mode: 'taxi',
+      label: 'Airport taxi',
+      minutes: minutes,
+      fare_krw: fare,
+      detail: fromName + ' → ' + firstSpot.name_en + ' · taxi ~' + minutes + ' min (toll extra)',
+      taxi_krw: fare,
+      taxi_minutes: minutes,
+      arex_krw: 0,
+      arex_minutes: 0,
+      transfer_krw: 0,
+      transfer_min: 0
+    });
+  }
+
+  const arexKrw = profile.key === 'budget' ? AREX.all_stop_krw : AREX.express_krw;
+  const arexMin = profile.key === 'budget' ? AREX.all_stop_minutes : AREX.express_minutes;
+  const arexLabel = profile.key === 'budget' ? 'AREX all-stop' : 'AREX express';
+
+  if (firstSpot.city === 'Seoul') {
+    const access = stationAccessInfo(firstSpot, RAIL_STATIONS.Seoul);
+    const minutes = arexMin + AREX.wait_min + access.minutes;
+    const fare = arexKrw + access.fare_krw;
+    return Object.assign(base, {
+      mode: 'arex',
+      label: arexLabel + ' + transfer',
+      minutes: minutes,
+      fare_krw: round100(fare),
+      detail: arrPrefix + 'Seoul Station · ' + arexLabel + ' ' + arexMin + ' min (' + formatWon(arexKrw) + ') + ' +
+        access.minutes + ' min local transfer to ' + firstSpot.name_en + (access.fare_krw ? ' (' + formatWon(access.fare_krw) + ')' : ''),
+      arex_krw: arexKrw,
+      arex_minutes: arexMin,
+      transfer_krw: access.fare_krw,
+      transfer_min: access.minutes,
+      transfer_detail: access.detail,
+      rail_wait_min: AREX.wait_min
+    });
+  }
+
+  if (firstSpot.city === 'Jeju') {
+    const jejuAirport = ORIGINS.jeju;
+    const access = stationAccessInfo(firstSpot, jejuAirport);
+    const flightKrw = profile.key === 'budget' ? 55000 : profile.key === 'luxury' ? 120000 : AREX.domestic_jeju_krw;
+    const minutes = AREX.airport_buffer_min + AREX.domestic_jeju_min + access.minutes;
+    const fare = flightKrw + access.fare_krw;
+    return Object.assign(base, {
+      mode: 'flight',
+      label: 'Domestic flight (ICN → Jeju) + transfer',
+      minutes: minutes,
+      fare_krw: round100(fare),
+      detail: arrPrefix + 'ICN transfer (~' + AREX.airport_buffer_min + ' min) · ICN → Jeju flight ~' + AREX.domestic_jeju_min +
+        ' min (' + formatWon(flightKrw) + ') + ' + access.minutes + ' min local transfer to ' + firstSpot.name_en,
+      arex_krw: 0,
+      arex_minutes: 0,
+      flight_krw: flightKrw,
+      flight_minutes: AREX.domestic_jeju_min,
+      transfer_krw: access.fare_krw,
+      transfer_min: access.minutes
+    });
+  }
+
+  // Other cities: AREX to Seoul Station + KTX from Seoul Station to the city + local transfer.
+  const seoulStation = { id: 'seoul-station', name_en: 'Seoul Station', name_ko: '서울역', city: 'Seoul', lat: RAIL_STATIONS.Seoul.lat, lng: RAIL_STATIONS.Seoul.lng, nearest_station: 'Seoul Station' };
+  const ktx = ktxLegBetween(seoulStation, firstSpot, round1(haversineKm(seoulStation, firstSpot)));
+  const minutes = arexMin + AREX.wait_min + ktx.minutes;
+  const fare = arexKrw + ktx.fare_krw;
+  const styled = applyStyleToOriginLeg(ktx, profile);
+  return Object.assign(base, {
+    mode: 'ktx',
+    label: arexLabel + ' + KTX',
+    minutes: minutes,
+    fare_krw: round100(fare + (styled.fare_krw - ktx.fare_krw)),
+    detail: arrPrefix + 'Seoul Station · ' + arexLabel + ' ' + arexMin + ' min (' + formatWon(arexKrw) + ') + ' + ktx.detail,
+    arex_krw: arexKrw,
+    arex_minutes: arexMin,
+    rail_krw: styled.rail_krw,
+    rail_minutes: ktx.rail_minutes,
+    access_min: ktx.access_min,
+    access_krw: ktx.access_krw,
+    egress_min: ktx.egress_min,
+    egress_krw: ktx.egress_krw,
+    rail_wait_min: AREX.wait_min + ktx.rail_wait_min,
+    from_station: 'ICN → ' + ktx.from_station,
+    to_station: ktx.to_station
+  });
+}
+
+/**
+ * Build the timeline leg from the chosen origin to the first stop.
+ * originId: one of ORIGINS; options: { coords: {lat,lng} for my_location, style: 'budget'|'standard'|'luxury' }
+ * Returns a leg with `origin: true`, or null when the origin cannot be resolved (e.g. no GPS yet).
+ */
+function originLegTo(originId, firstSpot, options) {
+  const opts = options || {};
+  const origin = ORIGINS[originId];
+  if (!origin || !firstSpot || !hasCoords(firstSpot)) return null;
+  const profile = BUDGET_STYLES[opts.style] || BUDGET_STYLES.standard;
+
+  if (originId === 'my_location') {
+    const c = opts.coords;
+    if (!c || !isInKoreaCoords(c.lat, c.lng)) return null;
+    const city = inferKoreaCity(c.lat, c.lng) || firstSpot.city || 'Other';
+    const synth = { id: 'origin-my-location', name_en: 'Your location', name_ko: '현재 위치', city: city, lat: c.lat, lng: c.lng, nearest_station: 'Your location' };
+    const leg = applyStyleToOriginLeg(legBetween(synth, firstSpot), profile);
+    return Object.assign(leg, {
+      origin: true,
+      origin_id: originId,
+      origin_group: 'geo',
+      overseas: false,
+      from_name: origin.name_en,
+      from_name_ko: origin.name_ko,
+      to_name: firstSpot.name_en,
+      to_name_ko: firstSpot.name_ko || '',
+      detail: 'From your location · ' + leg.detail
+    });
+  }
+  if (origin.type === 'overseas') {
+    return icnArrivalLeg(originId, origin, firstSpot, profile, opts);
+  }
+  if (originId === 'icn') {
+    return icnArrivalLeg('icn', origin, firstSpot, profile, opts);
+  }
+  if (originId === 'jeju' && firstSpot.city !== 'Jeju') {
+    // Jeju has no rail link: fly to Gimpo (Seoul) / Gimhae (Busan) or the nearest airport, then local transfer.
+    const destAirports = {
+      Seoul: { name_en: 'Gimpo Airport', name_ko: '김포공항', lat: 37.5587, lng: 126.7906 },
+      Busan: { name_en: 'Gimhae Airport', name_ko: '김해공항', lat: 35.1795, lng: 128.9382 }
+    };
+    const dest = destAirports[firstSpot.city] || { name_en: firstSpot.city + ' Airport', name_ko: '', lat: firstSpot.lat, lng: firstSpot.lng };
+    const access = stationAccessInfo(firstSpot, dest);
+    const flightKrw = profile.key === 'budget' ? 45000 : profile.key === 'luxury' ? 110000 : 65000;
+    const minutes = 90 + 70 + access.minutes;
+    const fare = flightKrw + access.fare_krw;
+    return {
+      mode: 'flight',
+      origin: true,
+      origin_id: originId,
+      origin_group: origin.type,
+      overseas: false,
+      label: 'Domestic flight + transfer',
+      minutes: minutes,
+      fare_krw: round100(fare),
+      taxi_krw: null,
+      taxi_minutes: null,
+      distance_km: round1(haversineKm(origin, firstSpot)),
+      flight_krw: flightKrw,
+      flight_minutes: 70,
+      transfer_krw: access.fare_krw,
+      transfer_min: access.minutes,
+      from_id: 'origin-jeju',
+      to_id: firstSpot.id,
+      from_name: origin.name_en,
+      from_name_ko: origin.name_ko,
+      to_name: firstSpot.name_en,
+      to_name_ko: firstSpot.name_ko || '',
+      detail: origin.name_en + ' → ' + dest.name_en + ' · flight ~70 min (' + formatWon(flightKrw) + ') + ' + access.minutes + ' min local transfer to ' + firstSpot.name_en
+    };
+  }
+  const synth = { id: 'origin-' + originId, name_en: origin.name_en, name_ko: origin.name_ko, city: origin.city, lat: origin.lat, lng: origin.lng, nearest_station: origin.nearest_station || origin.name_en };
+  const leg = applyStyleToOriginLeg(legBetween(synth, firstSpot), profile);
+  return Object.assign(leg, {
+    origin: true,
+    origin_id: originId,
+    origin_group: origin.type,
+    overseas: false,
+    from_name: origin.name_en,
+    from_name_ko: origin.name_ko,
+    to_name: firstSpot.name_en,
+    to_name_ko: firstSpot.name_ko || '',
+    detail: 'From ' + origin.name_en + ' · ' + leg.detail
+  });
+}
+
+/* ------------------------------------------------------------------ */
 /* Plan                                                                */
 /* ------------------------------------------------------------------ */
 
@@ -659,6 +1059,10 @@ function buildPlan(spots, options) {
     return !!s;
   });
   const ordered = orderSpots(input);
+  const originId = opts.originId || null;
+  const originLeg = originId && ordered.length
+    ? originLegTo(originId, ordered[0], { coords: opts.originCoords || null, style: opts.style || 'standard' })
+    : null;
 
   const stops = [];
   const legs = [];
@@ -667,10 +1071,13 @@ function buildPlan(spots, options) {
   let clock = startMin;
   let elapsed = 0;
   let prev = null;
+  let originUsed = false;
 
   for (let i = 0; i < ordered.length && stops.length < maxStops; i++) {
     const spot = ordered[i];
-    const leg = prev ? legBetween(prev, spot) : null;
+    let leg = null;
+    if (prev) leg = legBetween(prev, spot);
+    else if (originLeg && !originUsed) { leg = originLeg; originUsed = true; }
     const travel = leg ? leg.minutes : 0;
     const dur = Math.max(15, Number(spot.duration_min) || 60);
     if (stops.length > 0 && mode === 'half_day' && elapsed + travel + dur > HALF_DAY_MINUTES) break;
@@ -774,6 +1181,8 @@ function buildPlan(spots, options) {
     multi_city: cities.length > 1,
     closing_warnings: closingWarnings,
     has_closing_warning: closingWarnings.length > 0,
+    origin_leg: stops.length && stops[0].leg && stops[0].leg.origin ? stops[0].leg : null,
+    style: BUDGET_STYLES[opts.style] ? opts.style : 'standard',
     stops: stops,
     legs: legs,
     ordered_spot_ids: ordered.map(function (s) { return s.id; }),
@@ -813,10 +1222,60 @@ function stationBusRideInfo(stop) {
   return { fare_krw: fare };
 }
 
-/** buildBudget(plan, { fxRate }) → rows[] (KRW + USD ranges) and totals for ONE person. */
+/** Recalculate a budget's totals/group totals from its rows (used after appending extra rows). */
+function recalcBudget(b) {
+  const people = Math.max(1, parseInt(b.people, 10) || 1);
+  const krwLow = (b.rows || []).reduce(function (a, r) { return a + r.krw_low; }, 0);
+  const krwHigh = (b.rows || []).reduce(function (a, r) { return a + r.krw_high; }, 0);
+  const fx = Number(b.fx_rate) > 0 ? Number(b.fx_rate) : FX_USD_KRW;
+  const toUsd = function (v) { return Math.round(v / fx); };
+  b.total = { krw_low: krwLow, krw_high: krwHigh, usd_low: toUsd(krwLow), usd_high: toUsd(krwHigh) };
+  b.group_total = {
+    krw_low: krwLow * people,
+    krw_high: krwHigh * people,
+    usd_low: toUsd(krwLow * people),
+    usd_high: toUsd(krwHigh * people)
+  };
+  return b;
+}
+
+/** Append a global row to a budget and recalc totals. */
+function appendBudgetRow(b, key, label, low, high, basis) {
+  const fx = Number(b.fx_rate) > 0 ? Number(b.fx_rate) : FX_USD_KRW;
+  const toUsd = function (v) { return Math.round(v / fx); };
+  const lo = Math.max(0, Math.round(low));
+  const hi = Math.max(lo, Math.round(high));
+  b.rows.push({ key: key, label: label, krw_low: lo, krw_high: hi, usd_low: toUsd(lo), usd_high: toUsd(hi), basis: basis || '' });
+  return b;
+}
+
+/** Append flights + lodging rows that apply to the whole trip (multi-day combined budgets). */
+function addTripGlobalRows(budget, opts, ctx) {
+  const people = Math.max(1, parseInt(opts.people, 10) || 1);
+  const o = opts || {};
+  if (o.flights && !(budget.rows || []).some(function (r) { return r.key === 'flights'; })) {
+    appendBudgetRow(budget, 'flights', 'Round-trip flights (est.)', o.flights.low_krw, o.flights.high_krw,
+      'Economy round trip from ' + (o.flights.origin_id || 'abroad') + ' · fare estimate per person');
+  }
+  const lodging = o.lodging && LODGING_TIERS[o.lodging] ? o.lodging : null;
+  if (lodging && !(budget.rows || []).some(function (r) { return r.key === 'lodging'; })) {
+    const nights = Math.max(1, parseInt(ctx && ctx.nights, 10) || 1);
+    const rate = LODGING_TIERS[lodging].krw_per_night;
+    const perPerson = Math.round((rate * nights) / people);
+    appendBudgetRow(budget, 'lodging', 'Lodging', perPerson, perPerson,
+      nights + ' night' + (nights > 1 ? 's' : '') + ' × ' + formatWon(rate) + ' room' + (people > 1 ? ' ÷ ' + people : ''));
+  }
+  recalcBudget(budget);
+  return budget;
+}
+
+/** buildBudget(plan, { fxRate, style, people, experiences, lodging, nights, flights }) → rows[] (KRW + USD ranges) and totals for ONE person. */
 function buildBudget(plan, options) {
   const opts = options || {};
   const fxRate = Number(opts.fxRate) > 0 ? Number(opts.fxRate) : (plan && Number(plan.fx_rate)) || FX_USD_KRW;
+  const styleKey = BUDGET_STYLES[opts.style] ? opts.style : 'standard';
+  const profile = BUDGET_STYLES[styleKey];
+  const people = Math.max(1, Math.min(20, parseInt(opts.people, 10) || 1));
   const stops = (plan && plan.stops) || [];
   const mode = plan && (plan.effective_mode === 'half_day' || plan.effective_mode === 'full_day')
     ? plan.effective_mode
@@ -829,12 +1288,17 @@ function buildBudget(plan, options) {
       fx_rate: fxRate,
       rows: [],
       total: { krw_low: 0, krw_high: 0, usd_low: 0, usd_high: 0 },
+      group_total: { krw_low: 0, krw_high: 0, usd_low: 0, usd_high: 0 },
       taxi_alternative_krw: 0,
       taxi_leg_count: 0,
       taxi_excludes_intercity: false,
       ktx_leg_count: 0,
       last_mile_krw: 0,
       meal_count: 0,
+      style: styleKey,
+      people: people,
+      lodging: 'none',
+      nights: 0
     };
   }
 
@@ -862,28 +1326,37 @@ function buildBudget(plan, options) {
   if (unknownAdmission > 0) admParts.push(unknownAdmission + ' no admission info');
   addRow('admission', 'Admission', admission, admission, admParts.join(' + '));
 
-  // 2) Meals
+  // 2) Meals (meal factors depend on the budget style; standard keeps the original numbers)
   const foodSpots = stops.filter(function (s) { return s.avg_food_krw > 0; });
   const avgMeal = foodSpots.length
     ? Math.round(foodSpots.reduce(function (a, s) { return a + s.avg_food_krw; }, 0) / foodSpots.length)
     : 13000;
-  addRow('lunch', 'Lunch (1 meal)', avgMeal * 0.85, avgMeal * 1.15, 'Average meal near your stops (' + formatWon(avgMeal) + ')');
+  addRow('lunch', 'Lunch (1 meal)', avgMeal * profile.lunch[0], avgMeal * profile.lunch[1], 'Average meal near your stops (' + formatWon(avgMeal) + ')');
   let mealCount = 1;
   if (mode === 'full_day') {
-    addRow('dinner', 'Dinner (1 meal)', avgMeal * 0.95, avgMeal * 1.35, 'Average dinner near your stops');
+    addRow('dinner', 'Dinner (1 meal)', avgMeal * profile.dinner[0], avgMeal * profile.dinner[1], 'Average dinner near your stops');
     mealCount = 2;
   }
-  addRow(
-    'snack',
-    'Caf\u00E9 & snacks',
-    mode === 'full_day' ? 6000 : 4000,
-    mode === 'full_day' ? 12000 : 8000,
-    'Coffee, street snack or dessert'
-  );
-  addRow('experience', 'Optional experience', 0, 15000, 'Hanbok rental, cable car, etc. \u2014 skip it to save');
+  const snackRange = mode === 'full_day' ? profile.snack_full : profile.snack_half;
+  addRow('snack', 'Caf\u00E9 & snacks', snackRange[0], snackRange[1], 'Coffee, street snack or dessert');
 
-  // 3) Transport
-  const legs = (plan && plan.legs) || [];
+  // 2b) Experiences: concrete checked add-ons replace the generic optional-experience estimate.
+  const stopIds = {};
+  stops.forEach(function (s) { stopIds[s.spot_id] = true; });
+  const pickedExps = (Array.isArray(opts.experiences) ? opts.experiences : []).filter(function (e) {
+    return e && (!e.spot_id || stopIds[e.spot_id]);
+  });
+  if (pickedExps.length) {
+    const expTotal = experiencesTotalKrw(pickedExps);
+    addRow('experiences', 'Experiences & food', expTotal, expTotal,
+      pickedExps.map(function (e) { return (e.label_en || 'Experience') + ' ' + formatWon(e.krw || 0); }).join(' + '));
+  } else {
+    addRow('experience', 'Optional experience', 0, profile.experience_max, 'Hanbok rental, cable car, etc. \u2014 skip it to save');
+  }
+
+  // 3) Transport (origin leg is budgeted separately in the 'Getting there' row)
+  const allLegs = (plan && plan.legs) || [];
+  const legs = allLegs.filter(function (l) { return !l.origin; });
   const transitLegs = legs.filter(function (l) { return l.mode === 'subway' || l.mode === 'bus'; });
   const transitTotal = transitLegs.reduce(function (a, l) { return a + (l.fare_krw || 0); }, 0);
   const lastMile = [];
@@ -892,26 +1365,67 @@ function buildBudget(plan, options) {
     if (info) lastMile.push({ name: s.name_en, krw: info.fare_krw });
   });
   const lastMileTotal = lastMile.reduce(function (a, b) { return a + b.krw; }, 0);
-  const transportTotal = transitTotal + lastMileTotal;
   const fareNote = 'Seoul subway ' + formatWon(FARES.seoul_subway_krw) + ' / bus ' + formatWon(FARES.seoul_bus_krw) + ' \u00B7 Busan metro ' + formatWon(FARES.busan_subway_krw);
-  const rideParts = [];
-  if (transitLegs.length) {
-    rideParts.push(transitLegs.length + ' ride' + (transitLegs.length > 1 ? 's' : '') + ' \u00B7 ' + fareNote);
-  }
-  if (lastMile.length) {
-    rideParts.push('last-mile bus: ' + lastMile.map(function (b) { return b.name + ' ' + formatWon(b.krw); }).join(' + '));
-  }
-  const transitBasis = rideParts.length ? rideParts.join(' \u00B7 ') : 'No transit needed for this route';
-  addRow('transport', 'Subway / bus', transportTotal, transportTotal, transitBasis);
 
-  const ktxLegs = legs.filter(function (l) { return l.mode === 'ktx'; });
+  let transportTotal;
+  if (profile.transport === 'taxi') {
+    // Luxury: city legs by taxi (meter estimate), split between travellers. Last-mile bus stays per person.
+    const taxiLegs = legs.filter(function (l) { return l.taxi_krw > 0; });
+    const cityTaxi = Math.round(taxiLegs.reduce(function (a, l) { return a + (l.taxi_krw || 0); }, 0) / people);
+    transportTotal = cityTaxi + lastMileTotal;
+    const parts = [];
+    if (taxiLegs.length) parts.push(taxiLegs.length + ' taxi ride' + (taxiLegs.length > 1 ? 's' : '') + ' \u00B7 meter estimate' + (people > 1 ? ' \u00F7 ' + people : '') + ' \u00B7 ' + formatWon(cityTaxi));
+    if (lastMile.length) parts.push('last-mile bus: ' + lastMile.map(function (b) { return b.name + ' ' + formatWon(b.krw); }).join(' + '));
+    addRow('transport', 'Taxi (city legs)', transportTotal, transportTotal, parts.length ? parts.join(' \u00B7 ') : 'No taxi legs needed for this route');
+  } else {
+    transportTotal = transitTotal + lastMileTotal;
+    const rideParts = [];
+    if (transitLegs.length) {
+      rideParts.push(transitLegs.length + ' ride' + (transitLegs.length > 1 ? 's' : '') + ' \u00B7 ' + fareNote);
+    }
+    if (lastMile.length) {
+      rideParts.push('last-mile bus: ' + lastMile.map(function (b) { return b.name + ' ' + formatWon(b.krw); }).join(' + '));
+    }
+    addRow('transport', 'Subway / bus', transportTotal, transportTotal, rideParts.length ? rideParts.join(' \u00B7 ') : 'No transit needed for this route');
+  }
+
+  const ktxLegs = legs.filter(function (l) { return l.mode === 'ktx' || l.mode === 'flight'; });
   if (ktxLegs.length) {
-    const ktxTotal = ktxLegs.reduce(function (a, l) { return a + (l.fare_krw || 0); }, 0);
-    const railTotal = ktxLegs.reduce(function (a, l) { return a + (l.rail_krw || 0); }, 0);
-    const localTotal = ktxTotal - railTotal;
-    const ktxBasis = ktxLegs.length + ' KTX ride' + (ktxLegs.length > 1 ? 's' : '') + ' \u00B7 rail ' + formatWon(railTotal) +
+    const mult = profile.ktx_multiplier || 1;
+    const ktxTotal = round100(ktxLegs.reduce(function (a, l) {
+      const rail = l.rail_krw ? round100(l.rail_krw * mult) : (l.fare_krw || 0);
+      const local = (l.access_krw || 0) + (l.egress_krw || 0);
+      return a + rail + local + (l.flight_krw ? 0 : 0);
+    }, 0));
+    const railTotal = ktxLegs.reduce(function (a, l) { return a + (l.rail_krw ? round100(l.rail_krw * mult) : (l.flight_krw || l.fare_krw || 0)); }, 0);
+    const localTotal = Math.max(0, ktxTotal - railTotal);
+    const ktxBasis = ktxLegs.length + (mult > 1 ? ' KTX first-class ride' : ' KTX ride') + (ktxLegs.length > 1 ? 's' : '') + ' \u00B7 rail ' + formatWon(railTotal) +
       (localTotal > 0 ? ' + station transfers ' + formatWon(localTotal) + ' (subway/bus to and from the stations)' : '');
-    addRow('intercity', 'KTX / intercity', ktxTotal, ktxTotal, ktxBasis);
+    addRow('intercity', mult > 1 ? 'KTX first class' : 'KTX / intercity', ktxTotal, ktxTotal, ktxBasis);
+  }
+
+  // 4) Origin leg → first stop (AREX / taxi / KTX / walk / subway)
+  const originLeg = opts.originLeg || (plan && plan.origin_leg) || null;
+  if (originLeg && originLeg.fare_krw > 0) {
+    const shared = originLeg.mode === 'taxi';
+    const fare = shared ? Math.round(originLeg.fare_krw / people) : originLeg.fare_krw;
+    const basis = (originLeg.detail || '') + (shared && people > 1 ? ' \u00F7 ' + people : '');
+    addRow('origin', 'Getting there', fare, fare, basis.trim());
+  }
+
+  // 5) Flights (overseas origins) + lodging (multi-day or lodging toggle)
+  if (opts.flights) {
+    addRow('flights', 'Round-trip flights (est.)', opts.flights.low_krw, opts.flights.high_krw,
+      'Economy round trip from ' + (opts.flights.origin_id || 'abroad') + ' \u00B7 fare estimate per person');
+  }
+  const lodging = opts.lodging && LODGING_TIERS[opts.lodging] ? opts.lodging : null;
+  let nights = 0;
+  if (lodging) {
+    nights = Math.max(1, parseInt(opts.nights, 10) || 1);
+    const rate = LODGING_TIERS[lodging].krw_per_night;
+    const perPerson = Math.round((rate * nights) / people);
+    addRow('lodging', 'Lodging', perPerson, perPerson,
+      nights + ' night' + (nights > 1 ? 's' : '') + ' \u00D7 ' + formatWon(rate) + ' room' + (people > 1 ? ' \u00F7 ' + people : ''));
   }
 
   const krwLow = rows.reduce(function (a, r) { return a + r.krw_low; }, 0);
@@ -923,6 +1437,12 @@ function buildBudget(plan, options) {
     fx_rate: fxRate,
     rows: rows,
     total: { krw_low: krwLow, krw_high: krwHigh, usd_low: toUsd(krwLow), usd_high: toUsd(krwHigh) },
+    group_total: {
+      krw_low: krwLow * people,
+      krw_high: krwHigh * people,
+      usd_low: toUsd(krwLow * people),
+      usd_high: toUsd(krwHigh * people)
+    },
     taxi_alternative_krw: taxiAlt,
     taxi_leg_count: taxiLegs.length,
     taxi_excludes_intercity: ktxLegs.length > 0,
@@ -930,6 +1450,10 @@ function buildBudget(plan, options) {
     last_mile_krw: lastMileTotal,
     last_mile_buses: lastMile,
     meal_count: mealCount,
+    style: styleKey,
+    people: people,
+    lodging: lodging || 'none',
+    nights: nights
   };
 }
 
@@ -967,7 +1491,10 @@ function groupSpotsByCityForItinerary(spots) {
 }
 
 /** Sum per-day budgets into one multi-day budget (KRW + USD ranges, combined rows). */
-function combineDayBudgets(dayBudgets, fxRate) {
+function combineDayBudgets(dayBudgets, fxRate, opts) {
+  const o = opts || {};
+  const styleKey = BUDGET_STYLES[o.style] ? o.style : 'standard';
+  const people = Math.max(1, Math.min(20, parseInt(o.people, 10) || 1));
   const byKey = new Map();
   let taxiAlt = 0;
   let taxiLegCount = 0;
@@ -1012,12 +1539,20 @@ function combineDayBudgets(dayBudgets, fxRate) {
     fx_rate: fxRate,
     rows: rows,
     total: { krw_low: krwLow, krw_high: krwHigh, usd_low: toUsd(krwLow), usd_high: toUsd(krwHigh) },
+    group_total: {
+      krw_low: krwLow * people,
+      krw_high: krwHigh * people,
+      usd_low: toUsd(krwLow * people),
+      usd_high: toUsd(krwHigh * people)
+    },
     taxi_alternative_krw: taxiAlt,
     taxi_leg_count: taxiLegCount,
     taxi_excludes_intercity: ktxLegCount > 0,
     ktx_leg_count: ktxLegCount,
     last_mile_krw: lastMileKrw,
     meal_count: mealCount,
+    style: styleKey,
+    people: people
   };
 }
 
@@ -1099,12 +1634,19 @@ function buildItinerary(spots, options) {
       }
     }
 
-    const plan = buildPlan(bucket, {
+    const planOpts = {
       mode: 'full_day',
       startTime: formatHHMM(dayStartMin),
       date: dayDate,
       fxRate: fxRate,
-    });
+    };
+    // The departure origin only attaches to Day 1's first stop.
+    if (d === 0 && opts.originId) {
+      planOpts.originId = opts.originId;
+      planOpts.originCoords = opts.originCoords || null;
+      planOpts.style = opts.style || 'standard';
+    }
+    const plan = buildPlan(bucket, planOpts);
 
     if (transferLeg && plan.stops.length) {
       transferLeg.depart = formatHHMM(startMin);
@@ -1126,7 +1668,12 @@ function buildItinerary(spots, options) {
       effective_mode: dayTotalMinutes <= HALF_DAY_MINUTES ? 'half_day' : 'full_day',
       transit_minutes: (plan.legs || []).reduce(function (a, l) { return a + (l.minutes || 0); }, 0),
     });
-    const dayBudget = buildBudget(dayPlan, { fxRate: fxRate });
+    const dayBudget = buildBudget(dayPlan, {
+      fxRate: fxRate,
+      style: opts.style,
+      people: opts.people,
+      experiences: opts.experiences
+    });
 
     const cities = [];
     dayPlan.stops.forEach(function (stop) {
@@ -1173,7 +1720,14 @@ function buildItinerary(spots, options) {
     }
   }
 
-  const budget = combineDayBudgets(days.map(function (d) { return d.budget; }), fxRate);
+  const budget = combineDayBudgets(days.map(function (d) { return d.budget; }), fxRate, { style: opts.style, people: opts.people });
+  // Flights + multi-night lodging apply to the whole trip: (days - 1) nights (or 1 night when lodging is on for 1 day).
+  const tripNights = Math.max(1, dayCount - 1);
+  addTripGlobalRows(budget, {
+    flights: opts.flights,
+    lodging: opts.lodging,
+    people: opts.people
+  }, { nights: tripNights });
   const activeDays = days.filter(function (d) { return !d.empty; });
   const allCities = [];
   const allClosing = [];
@@ -1201,13 +1755,19 @@ function buildItinerary(spots, options) {
     legs: allLegs,
     ordered_spot_ids: orderedIds,
     skipped_spot_ids: skipped,
+    origin_leg: days.length && days[0].legs && days[0].legs.length && days[0].legs[0].origin ? days[0].legs[0] : null,
     budget: budget,
   };
 }
 
 /** Convenience: plan + budget in one call (multi-day when `mode: 'multi_day'` or `days > 1`). */
 function buildTrip(spots, options) {
-  const opts = options || {};
+  const opts = Object.assign({}, options || {});
+  // Overseas departures always include the round-trip flight estimate row.
+  if (opts.originId && ORIGINS[opts.originId] && ORIGINS[opts.originId].type === 'overseas' && !opts.flights) {
+    const fx = Number(opts.fxRate) > 0 ? Number(opts.fxRate) : FX_USD_KRW;
+    opts.flights = flightsForOrigin(opts.originId, opts.style, fx);
+  }
   const wantsMulti = opts.mode === 'multi_day' || opts.mode === 'itinerary' || ((!opts.mode || opts.mode === 'multi_day') && opts.days !== undefined && Number(opts.days) > 1);
   if (wantsMulti) {
     const itinerary = buildItinerary(spots, opts);
@@ -1224,6 +1784,21 @@ global.KPTEngine = Object.freeze({
   FARES,
   RAIL_STATIONS,
   RAIL_ROUTES,
+  ORIGINS,
+  FLIGHT_ESTIMATES_USD,
+  BUDGET_STYLES,
+  LODGING_TIERS,
+  AREX,
+  EXPERIENCE_PRESETS,
+  CATEGORY_EXPERIENCES,
+  experiencesForSpot,
+  experiencesTotalKrw,
+  inferKoreaCity,
+  isInKoreaCoords,
+  flightsForOrigin,
+  originLegTo,
+  recalcBudget,
+  addTripGlobalRows,
   HALF_DAY_MINUTES,
   MAX_ITINERARY_DAYS,
   round1,

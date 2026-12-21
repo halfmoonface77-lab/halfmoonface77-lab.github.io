@@ -2,7 +2,7 @@
  * Caches the app shell + curated spot database so the PWA opens offline.
  * Never caches /api calls or cross-origin requests (photos never linger in caches).
  */
-const CACHE_NAME = 'snaptrip-korea-shell-v12'; // v12: closing-time alerts, realistic multi-city KTX/station legs, village-bus fares, taxi wording, seed fixes (2026-12-21)
+const CACHE_NAME = 'snaptrip-korea-shell-v13'; // v13: slim UI, origin/experience/lodging/flight trip cost calculator, budget styles + people split, route map + Google/Naver directions (2026-12-21)
 
 const SHELL_ASSETS = [
   './',
