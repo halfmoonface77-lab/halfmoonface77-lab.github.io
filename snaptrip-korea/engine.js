@@ -808,6 +808,7 @@ function flightsForOrigin(originId, style, fxRate) {
   const fx = Number(fxRate) > 0 ? Number(fxRate) : FX_USD_KRW;
   return {
     origin_id: originId,
+    label: (ORIGINS[originId] && ORIGINS[originId].name_en) || originId,
     tier: profile.flight_tier,
     low_usd: range[0],
     high_usd: range[1],
@@ -1255,7 +1256,7 @@ function addTripGlobalRows(budget, opts, ctx) {
   const o = opts || {};
   if (o.flights && !(budget.rows || []).some(function (r) { return r.key === 'flights'; })) {
     appendBudgetRow(budget, 'flights', 'Round-trip flights (est.)', o.flights.low_krw, o.flights.high_krw,
-      'Economy round trip from ' + (o.flights.origin_id || 'abroad') + ' · fare estimate per person');
+      'Economy round trip from ' + (o.flights.label || o.flights.origin_id || 'abroad') + ' · fare estimate per person');
   }
   const lodging = o.lodging && LODGING_TIERS[o.lodging] ? o.lodging : null;
   if (lodging && !(budget.rows || []).some(function (r) { return r.key === 'lodging'; })) {
@@ -1416,7 +1417,7 @@ function buildBudget(plan, options) {
   // 5) Flights (overseas origins) + lodging (multi-day or lodging toggle)
   if (opts.flights) {
     addRow('flights', 'Round-trip flights (est.)', opts.flights.low_krw, opts.flights.high_krw,
-      'Economy round trip from ' + (opts.flights.origin_id || 'abroad') + ' \u00B7 fare estimate per person');
+      'Economy round trip from ' + (opts.flights.label || opts.flights.origin_id || 'abroad') + ' \u00B7 fare estimate per person');
   }
   const lodging = opts.lodging && LODGING_TIERS[opts.lodging] ? opts.lodging : null;
   let nights = 0;
