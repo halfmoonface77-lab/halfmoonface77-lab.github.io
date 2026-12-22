@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>SnapTrip Korea — Snap a photo. Get the spot, the cost, and the plan.</title>
   <meta name="description" content="Upload any photo from your Korea trip — or one you want to recreate — and we’ll identify the place, estimate admission and meal costs, and build a smart route around it. Try 3 photos free, then unlock full multi-day Travel Passes. No app download.">
-  <meta name="theme-color" content="#C8102E">
+  <meta name="theme-color" content="#142B3B">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="SnapTrip Korea">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -14,6 +14,9 @@
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -22,14 +25,11 @@
   <header class="app-header">
     <div class="brand" aria-label="SnapTrip Korea">
       <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 48 48" width="34" height="34" role="img" aria-hidden="true">
-          <rect x="1" y="1" width="46" height="46" rx="12" fill="#C8102E"/>
-          <rect x="13" y="15" width="22" height="19" rx="4.5" fill="#fff"/>
-          <rect x="19" y="11.5" width="10" height="6" rx="2" fill="#fff"/>
-          <circle cx="24" cy="24.5" r="6" fill="#C8102E"/>
-          <circle cx="24" cy="24.5" r="3.4" fill="#1F294A"/>
-          <circle cx="22.4" cy="22.9" r="1.1" fill="#fff"/>
-          <circle cx="31.5" cy="18.4" r="1.4" fill="#F59E0B"/>
+        <svg viewBox="0 0 48 48" width="36" height="36" role="img" aria-hidden="true">
+          <rect x="1" y="1" width="46" height="46" rx="13" fill="#142B3B"/>
+          <path d="M15 17.5h4.2l1.6-3h6.4l1.6 3H33a3 3 0 0 1 3 3V32a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3V20.5a3 3 0 0 1 3-3Z" fill="none" stroke="#F7F5F0" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="24" cy="26" r="4.6" fill="none" stroke="#F7F5F0" stroke-width="2"/>
+          <circle cx="24" cy="26" r="1.7" fill="#B5283E"/>
         </svg>
       </span>
       <span class="brand-text">
@@ -43,24 +43,26 @@
         <button class="lang-btn" type="button" data-lang="ko" aria-pressed="false" aria-label="한국어">한</button>
       </div>
       <button id="btn-settings" class="icon-btn" type="button" aria-label="Settings" data-i18n-aria-label="settingsAria" aria-expanded="false" aria-controls="settings-panel">
-        <span aria-hidden="true">⚙️</span>
+        <svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
     </div>
   </header>
 
-  <!-- Open Beta Free banner (shown only while the public beta-free period is active) -->
+  <!-- Open Beta Free: quiet hairline sub-bar under the header (shown only while BETA_FREE_UNTIL is in the future) -->
   <div id="beta-free-banner" class="beta-free-banner hidden" role="status">
     <span class="beta-free-pill" data-i18n="betaFreeBadge">Open Beta · Free until Jan 15, 2027</span>
-    <span class="beta-free-note" data-i18n="betaFreeNote">Free while we improve accuracy — please report any wrong spots!</span>
+    <span class="beta-free-note" data-i18n="betaFreeNote">Please report any wrong spots — it helps us improve accuracy.</span>
   </div>
 
   <!-- Owner-only Korean preview (?lang=ko) notice: public visitors only ever see English -->
-  <div id="owner-preview-bar" class="owner-preview-bar hidden" role="note" data-i18n="ownerPreviewBar">👤 Owner preview · 한국어 (public visitors only see English)</div>
+  <div id="owner-preview-bar" class="owner-preview-bar hidden" role="note" data-i18n="ownerPreviewBar">Owner preview · 한국어 (public visitors only see English)</div>
 
   <section id="settings-panel" class="settings-panel hidden" aria-label="Settings" data-i18n-aria-label="settingsAria">
     <div class="settings-head">
       <h2 data-i18n="settingsTitle">Settings</h2>
-      <button id="btn-settings-close" class="icon-btn small" type="button" aria-label="Close settings" data-i18n-aria-label="closeSettingsAria">✕</button>
+      <button id="btn-settings-close" class="icon-btn small" type="button" aria-label="Close settings" data-i18n-aria-label="closeSettingsAria">
+        <svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
     </div>
 
     <div id="api-status" class="api-status" role="status">
@@ -75,7 +77,7 @@
       <button id="btn-save-settings" class="btn btn-primary btn-small" type="button" data-i18n="save">Save</button>
       <button id="btn-clear-settings" class="btn btn-ghost btn-small" type="button" data-i18n="resetToDemo">Reset to demo</button>
     </div>
-    <p class="privacy-note small" data-i18n="settingsPrivacy">🔒 Photos are resized on your device to 768px before anything is sent. In live mode they are analyzed in memory and never stored. Demo mode sends nothing at all.</p>
+    <p class="privacy-note small" data-i18n="settingsPrivacy">Photos are resized on your device to 768px before anything is sent. In live mode they are analyzed in memory and never stored. Demo mode sends nothing at all.</p>
 
     <div class="settings-pass">
       <p class="field-label" data-i18n="trialPassLabel">Trial &amp; Travel Pass</p>
@@ -90,50 +92,92 @@
     <!-- ============================ UPLOAD SCREEN ============================ -->
     <section id="screen-upload" class="screen">
       <div class="hero">
-        <h1 data-i18n-html="heroTitle">Snap a photo. Get the spot, cost &amp; <span class="hl">plan</span>.</h1>
-        <p class="hero-sub" data-i18n="heroSub">Photo → the place, costs &amp; route. Try 3 photos free.</p>
+        <figure class="hero-photo">
+          <img src="./assets/hero-seoul.jpg" alt="Geunjeongjeon throne hall at Gyeongbokgung Palace, Seoul" width="1200" height="750" fetchpriority="high">
+          <figcaption class="hero-stamp" aria-hidden="true">KOREA<br>JOURNAL</figcaption>
+        </figure>
+        <div class="hero-copy">
+          <p class="eyebrow" data-i18n="heroEyebrow">Korea travel journal</p>
+          <h1 data-i18n="heroTitle">Snap a photo. Get the route &amp; cost.</h1>
+          <p class="hero-sub" data-i18n="heroSub">Turn Korea travel photos into a timed itinerary, map, and budget.</p>
+        </div>
       </div>
 
       <div id="trial-bar" class="trial-bar" role="status" aria-live="polite">
         <span id="trial-dots" class="trial-dots" aria-hidden="true"><span class="trial-dot on"></span><span class="trial-dot on"></span><span class="trial-dot on"></span></span>
         <span id="trial-text" class="trial-text">Free trial: 3 of 3 photos left</span>
-        <button id="btn-view-passes" class="btn btn-secondary btn-small trial-btn" type="button" data-i18n="viewPasses">🎫 View Passes</button>
+        <button id="btn-view-passes" class="btn btn-secondary btn-small trial-btn" type="button" data-i18n="viewPasses">View Passes</button>
       </div>
 
       <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload your Korea photos: drag and drop, or press Enter to choose files" data-i18n-aria-label="dropzoneAria">
-        <div class="dropzone-icon" aria-hidden="true">📷</div>
-        <p class="dropzone-title" data-i18n="dropzoneTitle">Upload Korea Photos</p>
-        <p class="dropzone-cta" data-i18n="dropzoneCta">📷 Tap to choose photos</p>
-        <p class="dropzone-sub" data-i18n="dropzoneSub">JPG · PNG · WebP · up to 5 · resized on device</p>
+        <div class="dropzone-icon" aria-hidden="true">
+          <svg class="ico" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+        </div>
+        <p class="dropzone-title" data-i18n="dropzoneTitle">Add your Korea photos</p>
+        <p class="dropzone-cta" data-i18n="dropzoneCta">Choose travel photos</p>
+        <p class="dropzone-sub" data-i18n="dropzoneSub">Up to 5 photos · JPG, PNG, WebP</p>
         <input id="file-input" type="file" accept="image/*" multiple class="visually-hidden-input" tabindex="-1" aria-hidden="true">
       </div>
 
       <ul id="photo-list" class="photo-list" aria-live="polite"></ul>
 
-      <button id="btn-analyze" class="btn btn-primary btn-xl hidden" type="button" disabled data-i18n-html="analyzeBtn">
-        <span aria-hidden="true">🔍</span> Analyze my photos
-      </button>
+      <button id="btn-analyze" class="btn btn-primary btn-xl hidden" type="button" disabled data-i18n="analyzeBtn">Analyze my photos</button>
 
-      <p class="privacy-note" data-i18n="uploadPrivacy">🔒 Your photos stay on this device in demo mode. With live AI turned on, resized copies go to your analysis API and are never stored.</p>
-
-      <p class="report-link-row"><button id="btn-report-upload" class="link-btn" type="button" data-i18n="reportLink">Spotted a wrong place? Report an issue</button></p>
-
-      <details id="planned-pricing" class="planned-pricing hidden">
-        <summary data-i18n="plannedPricingTitle">Planned launch pricing (after Jan 15, 2027)</summary>
-        <p data-i18n="plannedPricingBody">Everything is free during Open Beta — no payment needed. After the beta, Travel Passes will be one-time purchases: 3-Day $2.99 · 5-Day $4.99 · 7-Day $6.99 · 15-Day $9.99 · 30-Day $14.99.</p>
-      </details>
+      <p class="privacy-note" data-i18n="uploadPrivacy">Photos are analyzed privately to identify spots and are never stored.</p>
 
       <div class="sample-block">
-        <p class="sample-caption" data-i18n="sampleCaption">No photo? Try a free sample — doesn’t use trial photos.</p>
+        <div class="sample-head">
+          <h2 class="section-title" data-i18n="sampleHeading">Sample trips</h2>
+          <p class="sample-caption" data-i18n="sampleCaption">No photo? Start from a sample trip.</p>
+        </div>
         <div class="sample-row" role="group" aria-label="Sample photo sets" data-i18n-aria-label="sampleRowAria">
-          <button id="btn-sample" class="chip sample-chip sample-chip-main" type="button" data-i18n-html="sampleBtn"><span aria-hidden="true">✨</span> Sample</button>
-          <button class="chip sample-chip" type="button" data-sample="seoul-classics" data-i18n="sampleSeoulClassics">🏯 Seoul Classics</button>
-          <button class="chip sample-chip" type="button" data-sample="royal-night" data-i18n="sampleRoyalNight">🌃 Palace &amp; Night View</button>
-          <button class="chip sample-chip" type="button" data-sample="gangnam-skyline" data-i18n="sampleGangnamSkyline">🌆 Gangnam Skyline</button>
-          <button class="chip sample-chip" type="button" data-sample="busan-day" data-i18n="sampleBusanDay">🌊 Busan in a Day</button>
-          <button class="chip sample-chip" type="button" data-sample="one-wonder" data-i18n="sampleOneWonder">📸 One Photo Wonder</button>
+          <button id="btn-sample" class="chip sample-chip sample-card" type="button" data-sample="seoul-classics">
+            <span class="sample-thumb"><img src="./assets/sample-seoul-classics.jpg" alt="" width="560" height="350" loading="lazy"></span>
+            <span class="sample-body">
+              <strong class="sample-title" data-i18n="sampleSeoulClassics">Seoul Classics</strong>
+              <span class="sample-meta" data-i18n="sampleSeoulClassicsMeta">4 spots · Palace, hanok, market</span>
+            </span>
+          </button>
+          <button class="chip sample-chip sample-card" type="button" data-sample="royal-night">
+            <span class="sample-thumb"><img src="./assets/sample-royal-night.jpg" alt="" width="560" height="350" loading="lazy"></span>
+            <span class="sample-body">
+              <strong class="sample-title" data-i18n="sampleRoyalNight">Palace &amp; Night View</strong>
+              <span class="sample-meta" data-i18n="sampleRoyalNightMeta">3 spots · Palace, tower, night street</span>
+            </span>
+          </button>
+          <button class="chip sample-chip sample-card" type="button" data-sample="gangnam-skyline">
+            <span class="sample-thumb"><img src="./assets/sample-gangnam-skyline.jpg" alt="" width="560" height="350" loading="lazy"></span>
+            <span class="sample-body">
+              <strong class="sample-title" data-i18n="sampleGangnamSkyline">Gangnam Skyline</strong>
+              <span class="sample-meta" data-i18n="sampleGangnamSkylineMeta">3 spots · Library, tower, river park</span>
+            </span>
+          </button>
+          <button class="chip sample-chip sample-card" type="button" data-sample="busan-day">
+            <span class="sample-thumb"><img src="./assets/sample-busan-day.jpg" alt="" width="560" height="350" loading="lazy"></span>
+            <span class="sample-body">
+              <strong class="sample-title" data-i18n="sampleBusanDay">Busan in a Day</strong>
+              <span class="sample-meta" data-i18n="sampleBusanDayMeta">4 spots · Village, market, beach</span>
+            </span>
+          </button>
+          <button class="chip sample-chip sample-card" type="button" data-sample="one-wonder">
+            <span class="sample-thumb"><img src="./assets/sample-one-wonder.jpg" alt="" width="560" height="350" loading="lazy"></span>
+            <span class="sample-body">
+              <strong class="sample-title" data-i18n="sampleOneWonder">One Photo Wonder</strong>
+              <span class="sample-meta" data-i18n="sampleOneWonderMeta">1 spot · Palace</span>
+            </span>
+          </button>
         </div>
       </div>
+
+      <footer class="app-footer upload-footer">
+        <details id="planned-pricing" class="planned-pricing hidden">
+          <summary data-i18n="plannedPricingTitle">Planned launch pricing (after Jan 15, 2027)</summary>
+          <p data-i18n="plannedPricingBody">Everything is free during Open Beta — no payment needed. After the beta, Travel Passes will be one-time purchases: 3-Day $2.99 · 5-Day $4.99 · 7-Day $6.99 · 15-Day $9.99 · 30-Day $14.99.</p>
+        </details>
+        <p class="report-link-row"><button id="btn-report-upload" class="link-btn" type="button" data-i18n="reportLink">Spotted a wrong place? Report an issue</button></p>
+        <p class="footer-brand" data-i18n="footerBrand">Korea travel guides, food maps and cheat sheets by K-Culture Insider · SnapTrip Korea</p>
+        <p class="footer-credits" data-i18n="footerCredits">Photos: Wikimedia Commons contributors (CC0 · CC BY · CC BY-SA). Estimates are planning guides only.</p>
+      </footer>
     </section>
 
     <!-- ============================ PROCESSING ============================ -->
@@ -148,58 +192,66 @@
 
     <!-- ============================ RESULTS SCREEN ============================ -->
     <section id="screen-results" class="screen hidden" aria-live="polite">
-      <div id="results-banner" class="notice hidden" role="status"></div>
-
-      <div id="results-trial" class="trial-bar trial-bar-results">
-        <span id="results-trial-dots" class="trial-dots" aria-hidden="true"></span>
-        <span id="results-trial-text" class="trial-text"></span>
-        <button id="btn-results-passes" class="btn btn-secondary btn-small trial-btn" type="button" data-i18n="viewPasses">🎫 View Passes</button>
-      </div>
-
-      <div class="results-head">
-        <div>
-          <p class="eyebrow" id="results-eyebrow" data-i18n="resultsEyebrow">Your photo is…</p>
-          <h2 id="results-title" data-i18n="resultsTitle">Your photo trip plan</h2>
+      <!-- v18: Midnight Navy summary hero card — the payoff first -->
+      <section id="summary-hero" class="summary-hero" aria-label="Trip summary">
+        <div class="summary-top">
+          <p class="eyebrow summary-eyebrow" id="results-eyebrow" data-i18n="resultsEyebrow">Your photo trip plan</p>
+          <div class="results-head-actions">
+            <button id="btn-restart" class="btn btn-ghost btn-small restart-btn" type="button" data-i18n="startOver">Start over</button>
+          </div>
         </div>
-        <div class="results-head-actions">
-          <button id="btn-report" class="btn btn-ghost btn-small report-btn" type="button" data-i18n="reportBtn">⚠️ Report an issue</button>
-          <button id="btn-restart" class="btn btn-ghost btn-small" type="button" data-i18n="startOver">↺ Start over</button>
+        <h2 id="results-title" class="summary-title" data-i18n="resultsTitle">Your trip at a glance</h2>
+        <div id="hero-thumbs" class="hero-thumbs" aria-hidden="true"></div>
+        <p id="hero-kpi" class="hero-kpi">~5 h 34 min · Est. ₩35,951–66,225 ($25–46)</p>
+        <p id="hero-subline" class="hero-subline"></p>
+        <div id="results-banner" class="notice hidden" role="status"></div>
+        <div id="results-trial" class="trial-bar trial-bar-results hidden">
+          <span id="results-trial-dots" class="trial-dots" aria-hidden="true"></span>
+          <span id="results-trial-text" class="trial-text"></span>
+          <button id="btn-results-passes" class="btn btn-secondary btn-small trial-btn" type="button" data-i18n="viewPasses">View Passes</button>
         </div>
-      </div>
+      </section>
 
+      <!-- Period selector: strictly one line per tab -->
       <div id="mode-toggle" class="mode-toggle" role="group" aria-label="Plan length" data-i18n-aria-label="planLengthAria">
-        <button type="button" class="mode-btn" data-mode="half_day" aria-pressed="false" data-i18n-html="modeHalfDay">🌤️ Half-day <small>~4.5 h</small></button>
-        <button type="button" class="mode-btn active" data-mode="full_day" aria-pressed="true" data-i18n-html="modeFullDay">☀️ 1-Day <small>~9 h</small></button>
-        <button type="button" class="mode-btn mode-btn-multi" id="btn-multi-toggle" data-multi-toggle="true" aria-expanded="false" aria-controls="multi-day-panel" data-i18n-html="modeMultiDay">📅 Multi-day <small>2–30 d</small></button>
+        <button type="button" class="mode-btn" data-mode="half_day" aria-pressed="false" data-i18n="modeHalfDay">Half-day</button>
+        <button type="button" class="mode-btn active" data-mode="full_day" aria-pressed="true" data-i18n="modeFullDay">1-Day</button>
+        <button type="button" class="mode-btn mode-btn-multi" id="btn-multi-toggle" data-multi-toggle="true" aria-expanded="false" aria-controls="multi-day-panel" data-i18n="modeMultiDay">Multi-day</button>
       </div>
       <div id="multi-day-panel" class="multi-day-panel hidden">
         <div id="multi-day-row" class="mode-toggle multi-day-toggle" role="group" aria-label="Multi-day itinerary length (Travel Pass)" data-i18n-aria-label="multiDayAria"></div>
         <div class="multi-day-foot">
           <p id="multi-day-hint" class="multi-day-hint"></p>
-          <button id="btn-multi-passes" class="btn btn-secondary btn-small" type="button" data-i18n="viewPasses">🎫 View Passes</button>
+          <button id="btn-multi-passes" class="btn btn-secondary btn-small" type="button" data-i18n="viewPasses">View Passes</button>
         </div>
       </div>
 
+      <!-- Quiet 1-line origin bar: defaults to Seoul Station; geolocation only on tap -->
       <div id="origin-bar" class="origin-bar">
+        <span class="origin-icon" aria-hidden="true">
+          <svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+        </span>
         <label for="origin-select" class="origin-label" data-i18n="originLabel">Start from</label>
         <select id="origin-select" class="select origin-select" aria-label="Departure point" data-i18n-aria-label="originAria">
-          <option value="my_location" data-i18n="originMyLocation">📍 My location</option>
-          <option value="icn" data-i18n="originIcn">✈️ Incheon Airport (ICN)</option>
-          <option value="seoul" data-i18n="originSeoul">🏙️ Seoul Station / Myeongdong</option>
-          <option value="busan" data-i18n="originBusan">🚄 Busan Station</option>
-          <option value="jeju" data-i18n="originJeju">🌴 Jeju Airport</option>
+          <option value="seoul" selected data-i18n="originSeoul">Seoul Station / Myeongdong</option>
+          <option value="my_location" data-i18n="originMyLocation">My location</option>
+          <option value="icn" data-i18n="originIcn">Incheon Airport (ICN)</option>
+          <option value="busan" data-i18n="originBusan">Busan Station</option>
+          <option value="jeju" data-i18n="originJeju">Jeju Airport</option>
           <optgroup label="From abroad" data-i18n-label="originOverseasGroup">
-            <option value="us" data-i18n="originUs">🇺🇸 USA (LA/NY)</option>
-            <option value="jp" data-i18n="originJp">🇯🇵 Japan (Tokyo)</option>
-            <option value="sg" data-i18n="originSg">🇸🇬 Singapore</option>
-            <option value="eu" data-i18n="originEu">🇪🇺 Europe (London/Paris)</option>
+            <option value="us" data-i18n="originUs">USA (LA/NY)</option>
+            <option value="jp" data-i18n="originJp">Japan (Tokyo)</option>
+            <option value="sg" data-i18n="originSg">Singapore</option>
+            <option value="eu" data-i18n="originEu">Europe (London/Paris)</option>
           </optgroup>
         </select>
-        <button id="btn-origin-geo" class="btn btn-primary origin-geo-btn" type="button">📍 Use my location</button>
-        <span id="origin-note" class="origin-note"></span>
+        <button id="btn-origin-geo" class="btn origin-geo-btn" type="button" data-i18n="originGeoUse">Use my location</button>
         <a id="origin-aff-link" class="aff-chip origin-aff-link hidden" target="_blank" rel="sponsored noopener noreferrer"></a>
-        <div id="origin-geo-help" class="origin-geo-help hidden" role="note" aria-live="polite" data-i18n-html="originGeoHelp"></div>
+        <span id="origin-note" class="origin-note"></span>
+        <div id="origin-geo-help" class="origin-geo-help hidden" role="note" aria-live="polite" data-i18n="originGeoHelp"></div>
       </div>
+
+      <div id="route-alerts" class="route-alerts hidden" role="alert"></div>
 
       <div class="section-head">
         <h3 class="section-title" data-i18n="recognizedPlaces">Recognized places</h3>
@@ -207,9 +259,9 @@
       </div>
       <div id="place-cards" class="place-cards"></div>
       <div class="add-place-row">
-        <label for="add-place" class="add-place-label" data-i18n="addPlaceLabel">＋ Add another place to the route</label>
+        <label for="add-place" class="add-place-label" data-i18n="addPlaceLabel">Add another place to the route</label>
         <div class="add-place-controls">
-          <input id="add-place-search" class="text-input place-search" type="search" placeholder="🔍 Search places by name, city or category…" data-i18n-placeholder="addPlaceSearchPlaceholder" aria-label="Search places to add" data-i18n-aria-label="addPlaceSearchAria" autocomplete="off">
+          <input id="add-place-search" class="text-input place-search" type="search" placeholder="Search places by name, city or category…" data-i18n-placeholder="addPlaceSearchPlaceholder" aria-label="Search places to add" data-i18n-aria-label="addPlaceSearchAria" autocomplete="off">
           <select id="add-place" class="select" aria-label="Add a place to the route" data-i18n-aria-label="addPlaceAria"></select>
         </div>
       </div>
@@ -219,11 +271,10 @@
         <span class="section-hint" id="route-summary"></span>
       </div>
       <p id="route-date-note" class="date-note"></p>
-      <div id="route-alerts" class="route-alerts hidden" role="alert"></div>
 
       <div id="route-map-card" class="map-card">
         <div class="map-card-head">
-          <button id="btn-map-toggle" class="btn btn-secondary btn-small map-toggle" type="button" aria-expanded="false" aria-controls="map-body" data-i18n="mapToggle">🗺️ Show route map</button>
+          <button id="btn-map-toggle" class="btn btn-secondary btn-small map-toggle" type="button" aria-expanded="false" aria-controls="map-body" data-i18n="mapToggle">Show route map</button>
           <span id="map-status" class="map-status"></span>
         </div>
         <div id="map-body" class="map-body hidden">
@@ -231,8 +282,8 @@
           <div id="route-map-fallback" class="route-map-fallback"></div>
         </div>
         <div class="map-actions">
-          <a id="btn-google-route" class="btn btn-outline btn-small" target="_blank" rel="noopener noreferrer" data-i18n="googleRoute">🗺️ Open full route in Google Maps</a>
-          <a id="btn-naver-route" class="btn btn-outline btn-small" target="_blank" rel="noopener noreferrer" data-i18n="naverRoute">🧭 Open in Naver Map</a>
+          <a id="btn-google-route" class="btn btn-outline btn-small" target="_blank" rel="noopener noreferrer" data-i18n="googleRoute">Open full route in Google Maps</a>
+          <a id="btn-naver-route" class="btn btn-outline btn-small" target="_blank" rel="noopener noreferrer" data-i18n="naverRoute">Open in Naver Map</a>
         </div>
       </div>
 
@@ -245,19 +296,19 @@
       <div id="budget-hero" class="budget-hero" aria-live="polite"></div>
       <div id="budget-controls" class="budget-controls">
         <div class="budget-style-row" role="group" aria-label="Budget style" data-i18n-aria-label="styleAria">
-          <button type="button" class="seg-btn style-btn" data-style="budget" aria-pressed="false" data-i18n="styleBudget">💰 Budget</button>
-          <button type="button" class="seg-btn style-btn active" data-style="standard" aria-pressed="true" data-i18n="styleStandard">⚖️ Standard</button>
-          <button type="button" class="seg-btn style-btn" data-style="luxury" aria-pressed="false" data-i18n="styleLuxury">✨ Luxury</button>
+          <button type="button" class="seg-btn style-btn" data-style="budget" aria-pressed="false" data-i18n="styleBudget">Budget</button>
+          <button type="button" class="seg-btn style-btn active" data-style="standard" aria-pressed="true" data-i18n="styleStandard">Standard</button>
+          <button type="button" class="seg-btn style-btn" data-style="luxury" aria-pressed="false" data-i18n="styleLuxury">Luxury</button>
         </div>
         <div class="budget-people-row" role="group" aria-label="Number of travelers" data-i18n-aria-label="peopleAria">
-          <span class="ctrl-label" data-i18n="peopleLabel">👥 Travelers</span>
+          <span class="ctrl-label" data-i18n="peopleLabel">Travelers</span>
           <button type="button" class="seg-btn people-btn active" data-people="1" aria-pressed="true">1</button>
           <button type="button" class="seg-btn people-btn" data-people="2" aria-pressed="false">2</button>
           <button type="button" class="seg-btn people-btn" data-people="3" aria-pressed="false">3</button>
           <button type="button" class="seg-btn people-btn" data-people="4" aria-pressed="false" data-i18n="peoplePlus">4+</button>
         </div>
         <div class="budget-options-row">
-          <label for="lodging-select" class="ctrl-label" data-i18n="lodgingLabel">🛏 Lodging</label>
+          <label for="lodging-select" class="ctrl-label" data-i18n="lodgingLabel">Lodging</label>
           <select id="lodging-select" class="select lodging-select">
             <option value="none" data-i18n="lodgingNone">Day trip — no stay</option>
             <option value="hostel" data-i18n="lodgingHostel">Guesthouse / hostel (~₩45,000)</option>
@@ -267,23 +318,24 @@
           <span id="lodging-note" class="ctrl-note"></span>
         </div>
         <details id="exp-details" class="exp-details">
-          <summary data-i18n="expSummary">🎟 Experiences &amp; food (optional)</summary>
+          <summary data-i18n="expSummary">Experiences &amp; food (optional)</summary>
           <div id="experience-list" class="experience-list"></div>
         </details>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap receipt-card">
         <table id="budget-table" class="budget-table">
           <thead>
             <tr><th scope="col" data-i18n="thItem">Item</th><th scope="col" class="num">KRW</th><th scope="col" class="num">USD ≈</th></tr>
           </thead>
           <tbody id="budget-body"></tbody>
         </table>
+        <p id="budget-source" class="receipt-source" data-i18n="budgetSource">Fees &amp; hours: Korea Tourism Organization TourAPI + curated Korea spot database · prices checked Dec 2026.</p>
       </div>
       <p id="taxi-alt" class="estimate-note strong"></p>
       <p id="budget-note" class="estimate-note"></p>
       <div id="pass-value-note" class="pass-value-note hidden">
-        <p data-i18n="passValueText">🔒 Day-by-day multi-day estimates (2–30 days), multi-night lodging &amp; flight totals and full budget export are included with a Travel Pass.</p>
-        <button id="btn-budget-pass" class="btn btn-secondary btn-small" type="button" data-i18n="passValueCta">🎫 See Travel Passes</button>
+        <p data-i18n="passValueText">Day-by-day multi-day estimates (2–30 days), multi-night lodging &amp; flight totals and full budget export are included with a Travel Pass.</p>
+        <button id="btn-budget-pass" class="btn btn-secondary btn-small" type="button" data-i18n="passValueCta">See Travel Passes</button>
       </div>
 
       <!-- v17 affiliate card: hidden until affiliate-offers.json sets "enabled": true with deep links -->
@@ -295,26 +347,29 @@
       </section>
 
       <div class="share-row">
-        <button id="btn-share" class="btn btn-dark btn-xl" type="button" data-i18n-html="shareBtn"><span aria-hidden="true">🔗</span> Copy Share Link</button>
-        <button id="btn-copy-text" class="btn btn-ghost" type="button" data-i18n-html="copyNotesBtn"><span aria-hidden="true">📋</span> Copy for Notes</button>
+        <button id="btn-share" class="btn btn-dark btn-xl" type="button" data-i18n="shareBtn">Copy Share Link</button>
+        <button id="btn-copy-text" class="btn btn-ghost" type="button" data-i18n="copyNotesBtn">Copy plan &amp; costs</button>
       </div>
       <p class="share-hint" data-i18n-html="shareHint">Your link opens this exact route — no sign-in needed. Press <em>Copy Share Link</em> and paste it anywhere.</p>
+      <p class="report-link-row results-report-row"><button id="btn-report" class="link-btn report-btn" type="button" data-i18n="reportBtn">Report an issue</button></p>
 
       <section class="cta-banner" aria-label="Korea cheat sheets" data-i18n-aria-label="ctaAria">
         <div class="cta-cover" aria-hidden="true">
           <span class="cta-cover-spine"></span>
           <span class="cta-cover-kicker">2026–2027</span>
           <span class="cta-cover-title">KOREA TRAVEL<br>CHEAT SHEET</span>
-          <span class="cta-cover-mark">✈</span>
+          <span class="cta-cover-mark">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+          </span>
         </div>
         <div class="cta-copy">
           <p class="cta-kicker" data-i18n="ctaKicker">Plan like a local</p>
           <h3 data-i18n="ctaTitle">Keep planning with our Korea cheat sheets</h3>
           <p data-i18n-html="ctaBody">Two field-tested Kindle guides from K-Culture Insider — built for phones, taxis and market stalls. <strong>Korea Travel Cheat Sheet 2026–2027</strong>: 36 chapters of real transit math, local markets, regional food and hidden day trips. <strong>Korea Food &amp; Nightlife Cheat Sheet 2026–2027</strong>: 30 chapters, 40 point-and-order cards, solo dining rules, allergy decoders and won prices.</p>
           <div class="cta-actions">
-            <a id="cta-kdp" class="btn btn-gold" target="_blank" rel="noopener noreferrer" data-i18n="ctaKdp">📘 Korea Travel Cheat Sheet 2026–2027 · See it on Amazon Kindle · $4.99</a>
-            <a id="cta-kdp-food" class="btn btn-gold" target="_blank" rel="noopener noreferrer" data-i18n="ctaKdpFood">🍲 Korea Food &amp; Nightlife Cheat Sheet 2026–2027 · See it on Amazon Kindle · $4.99</a>
-            <a id="cta-blog" class="btn btn-outline-light" target="_blank" rel="noopener noreferrer" data-i18n="ctaBlog">✍️ Read Korea guides on kculture-insider.com</a>
+            <a id="cta-kdp" class="btn btn-gold" target="_blank" rel="noopener noreferrer" data-i18n="ctaKdp">Korea Travel Cheat Sheet 2026–2027 · See it on Amazon Kindle · $4.99</a>
+            <a id="cta-kdp-food" class="btn btn-gold" target="_blank" rel="noopener noreferrer" data-i18n="ctaKdpFood">Korea Food &amp; Nightlife Cheat Sheet 2026–2027 · See it on Amazon Kindle · $4.99</a>
+            <a id="cta-blog" class="btn btn-outline-light" target="_blank" rel="noopener noreferrer" data-i18n="ctaBlog">Read Korea guides on kculture-insider.com</a>
           </div>
           <p class="cta-micro" data-i18n="ctaMicro">Opens Amazon in a new tab · Kindle price and Kindle Unlimited availability are set by Amazon and may change.</p>
         </div>
@@ -337,18 +392,20 @@
           <p class="eyebrow" id="pass-modal-eyebrow" data-i18n="passEyebrow">SnapTrip Korea Travel Pass</p>
           <h2 id="pass-modal-title" data-i18n="passTitle">Choose your Travel Pass</h2>
         </div>
-        <button id="btn-pass-close" class="icon-btn small" type="button" aria-label="Close Travel Pass options" data-i18n-aria-label="closePassAria">✕</button>
+        <button id="btn-pass-close" class="icon-btn small" type="button" aria-label="Close Travel Pass options" data-i18n-aria-label="closePassAria">
+          <svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </div>
       <div class="pass-body">
         <p id="pass-modal-context" class="pass-context"></p>
         <div id="pass-cards" class="pass-cards" role="group" aria-label="Travel Pass options" data-i18n-aria-label="passCardsAria"></div>
 
         <div class="pass-perks">
-          <p class="pass-perks-title" data-i18n-html="passPerksTitle"><span aria-hidden="true">✅</span> Every Travel Pass includes</p>
+          <p class="pass-perks-title" data-i18n-html="passPerksTitle">Every Travel Pass includes</p>
           <ul class="pass-perks-list">
-            <li data-i18n-html="perk1"><span aria-hidden="true">🗺️</span><span><strong>Full multi-day route &amp; budget table</strong> — 2 to 30 days, with transit, admission and food</span></li>
-            <li data-i18n-html="perk2"><span aria-hidden="true">💾</span><span><strong>Save &amp; export itinerary</strong> — share link and copy-for-notes</span></li>
-            <li data-i18n-html="perk3"><span aria-hidden="true">📘</span><span><strong>Korea Travel Guide (KDP) integration</strong> — country guides &amp; cheat sheets</span></li>
+            <li data-i18n-html="perk1"><span><strong>Full multi-day route &amp; budget table</strong> — 2 to 30 days, with transit, admission and food</span></li>
+            <li data-i18n-html="perk2"><span><strong>Save &amp; export itinerary</strong> — share link and copy-for-notes</span></li>
+            <li data-i18n-html="perk3"><span><strong>Korea Travel Guide (KDP) integration</strong> — country guides &amp; cheat sheets</span></li>
           </ul>
         </div>
 
@@ -363,8 +420,8 @@
         <div id="beta-notice" class="beta-notice hidden" role="status">
           <p class="beta-notice-title" data-i18n="betaTitle">PortOne PayPal checkout is ready — activates automatically once PG review &amp; keys are applied</p>
           <p class="beta-notice-text" data-i18n-html="betaText">Live PayPal payments aren’t switched on in this beta build yet. While PortOne review wraps up, you can test the whole app right now with a free <strong>Beta Preview Pass</strong> — unlimited photos and every pass feature on this device.</p>
-          <button id="btn-beta-pass" class="btn btn-gold btn-xl" type="button" data-i18n="betaBtn">✨ Activate Beta Preview Pass</button>
-          <p class="beta-notice-micro" data-i18n="betaMicro">Beta Preview Pass is for testing only and stays on this device. You can switch it off in ⚙️ Settings.</p>
+          <button id="btn-beta-pass" class="btn btn-gold btn-xl" type="button" data-i18n="betaBtn">Activate Beta Preview Pass</button>
+          <p class="beta-notice-micro" data-i18n="betaMicro">Beta Preview Pass is for testing only and stays on this device. You can switch it off in Settings.</p>
         </div>
       </div>
     </section>
@@ -380,7 +437,9 @@
           <p class="eyebrow" data-i18n="reportEyebrow">Help us fix mistakes</p>
           <h2 id="report-title" data-i18n="reportTitle">Report an issue</h2>
         </div>
-        <button id="btn-report-close" class="icon-btn small" type="button" aria-label="Close issue report" data-i18n-aria-label="reportCloseAria">✕</button>
+        <button id="btn-report-close" class="icon-btn small" type="button" aria-label="Close issue report" data-i18n-aria-label="reportCloseAria">
+          <svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </div>
       <div class="pass-body report-body">
         <p class="field-label" id="report-type-label" data-i18n="reportTypeLabel">What’s wrong?</p>
@@ -403,7 +462,7 @@
         <p id="report-status" class="report-status hidden" role="status" aria-live="polite"></p>
         <div class="report-actions">
           <button id="btn-report-submit" class="btn btn-primary btn-xl" type="button" data-i18n="reportSubmit">Send report</button>
-          <a id="report-mailto" class="btn btn-ghost btn-small hidden" href="#" data-i18n="reportEmailFallback">✉️ Email us instead</a>
+          <a id="report-mailto" class="btn btn-ghost btn-small hidden" href="#" data-i18n="reportEmailFallback">Email us instead</a>
         </div>
       </div>
     </section>

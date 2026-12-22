@@ -2,7 +2,7 @@
  * Caches the app shell + curated spot database so the PWA opens offline.
  * Never caches /api calls or cross-origin requests (photos never linger in caches).
  */
-const CACHE_NAME = 'snaptrip-korea-shell-v17'; // v17: affiliate slot UI behind affiliate-offers.json (enabled:false → zero UX change until deep links are pasted) (2026-12-22)
+const CACHE_NAME = 'snaptrip-korea-shell-v18'; // v18: Editorial Korean Travel Journal redesign — warm paper, navy hero, seal-red accent, local photo assets (2026-12-22)
 
 const SHELL_ASSETS = [
   './',
@@ -18,7 +18,26 @@ const SHELL_ASSETS = [
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
-  './icons/favicon-32.png'
+  './icons/favicon-32.png',
+  './assets/hero-seoul.jpg',
+  './assets/sample-busan-day.jpg',
+  './assets/sample-gangnam-skyline.jpg',
+  './assets/sample-one-wonder.jpg',
+  './assets/sample-royal-night.jpg',
+  './assets/sample-seoul-classics.jpg',
+  './assets/spot-banpo-hangang-park.jpg',
+  './assets/spot-bukchon-hanok-village.jpg',
+  './assets/spot-changdeokgung.jpg',
+  './assets/spot-gamcheon-culture-village.jpg',
+  './assets/spot-gwangalli-beach.jpg',
+  './assets/spot-gwangjang-market.jpg',
+  './assets/spot-gyeongbokgung.jpg',
+  './assets/spot-haeundae-beach.jpg',
+  './assets/spot-insadong.jpg',
+  './assets/spot-lotte-world-tower.jpg',
+  './assets/spot-myeongdong.jpg',
+  './assets/spot-namsan-seoul-tower.jpg',
+  './assets/spot-starfield-library.jpg'
 ];
 
 self.addEventListener('install', (event) => {
