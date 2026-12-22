@@ -3543,24 +3543,7 @@ html[lang="ko"] .brand-name {
   pointer-events: none;
 }
 
-.hero-stamp {
-  position: absolute;
-  left: 14px;
-  bottom: 12px;
-  z-index: 1;
-  margin: 0;
-  color: #FFFFFF;
-  font-family: var(--v18-sans);
-  font-size: 9.5px;
-  font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  padding: 5px 8px 5px 9px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 6px;
-  background: rgba(181, 40, 62, 0.88);
-}
+/* v18.1: hero-stamp removed — the red KOREA TRAVEL JOURNAL eyebrow carries the label once. */
 
 .hero-copy .eyebrow { margin-bottom: 4px; }
 
@@ -3661,6 +3644,21 @@ html[lang="ko"] .brand-name {
 }
 
 .dropzone:hover .dropzone-cta { background: var(--v18-accent-pressed); }
+
+/* v18.1: subtle one-line sample shortcut right under the upload CTA */
+.dropzone-sample-link {
+  display: block;
+  width: fit-content;
+  margin: 0 auto 10px;
+  font-family: var(--v18-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--v18-slate);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.dropzone-sample-link:hover { color: var(--v18-accent); }
 
 .dropzone-sub {
   font-family: var(--v18-sans);
@@ -3898,12 +3896,12 @@ html[lang="ko"] .brand-name {
 .summary-hero::after {
   content: "";
   position: absolute;
-  right: -46px;
-  top: -46px;
+  right: -54px;
+  bottom: -62px;
   width: 150px;
   height: 150px;
   border-radius: 50%;
-  border: 26px solid rgba(181, 40, 62, 0.38);
+  border: 26px solid rgba(181, 40, 62, 0.3);
   pointer-events: none;
 }
 
@@ -4315,12 +4313,31 @@ html[lang="ko"] .brand-name {
 
 .place-card {
   display: flex;
-  gap: 12px;
+  flex-direction: column;
+  gap: 10px;
   background: var(--v18-card);
   border: 1px solid var(--v18-line);
   border-radius: 18px;
   padding: 14px;
   box-shadow: var(--v18-shadow);
+}
+
+/* v18.1: header row (thumb + pin/seal + title) stays a compact 2-column row;
+   everything else (facts, note, pills, tip, actions, warning) spans the full card width below. */
+.place-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.place-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.place-body {
+  flex: none;
+  min-width: 0;
 }
 
 .place-card.conf-low {
@@ -5153,7 +5170,7 @@ html[lang="ko"] .brand-name {
 .tl-pills { min-width: 0; }
 .tl-pills .tl-pill { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 .tl-pills .tl-duration { white-space: nowrap; overflow-wrap: normal; }
-.tl-actions .not-this-btn { margin-left: 0; }
+.tl-actions .not-this-btn { margin-left: auto; }
 .results-report-row { margin: 10px 2px 0; text-align: right; }
 .results-report-row .report-btn {
   border: 0;

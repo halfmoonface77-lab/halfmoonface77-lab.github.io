@@ -311,6 +311,11 @@
     return '$' + lo + '–' + hi;
   }
 
+  /** Headline range rounded to the nearest ₩1,000 (receipt table keeps exact arithmetic). */
+  function krwRangeRounded(lo, hi) {
+    return krwRange(Math.round(Number(lo) / 1000) * 1000, Math.round(Number(hi) / 1000) * 1000);
+  }
+
   function categoryInfo(cat) {
     return CATEGORY[cat] || CATEGORY_DEFAULT;
   }
@@ -409,6 +414,7 @@
     dropzoneTitle: { en: 'Add your Korea photos', ko: '한국 여행 사진 추가' },
     dropzoneCta: { en: 'Choose travel photos', ko: '여행 사진 선택' },
     dropzoneSub: { en: 'Up to 5 photos · JPG, PNG, WebP', ko: '최대 5장 · JPG, PNG, WebP' },
+    dropzoneTrySample: { en: 'Try a sample trip', ko: '샘플 여행 체험해 보기' },
     analyzeBtn: { en: 'Analyze my photos', ko: '내 사진 분석하기' },
     uploadPrivacy: { en: 'Photos are analyzed privately to identify spots and are never stored.', ko: '사진은 장소를 확인하기 위해서만 비공개로 분석되고 저장되지 않아요.' },
     sampleBtn: { en: 'Sample', ko: '샘플 체험' },
@@ -688,7 +694,7 @@
     bestTime: { en: 'Best: {v}', ko: '추천 시간: {v}' },
     freeEntry: { en: 'Free entry', ko: '무료 입장' },
     admissionNotListed: { en: 'Admission not listed', ko: '입장료 정보 없음' },
-    warnClosedToday: { en: 'May be closed today ({days}). Tap Change to swap this stop.', ko: '오늘 휴무일 수 있음 ({days}). 장소 변경을 눌러 다른 곳으로 바꿔보세요.' },
+    warnClosedToday: { en: 'May be closed today — closed {days}. You can swap this stop under Recognized places above.', ko: '오늘 휴무일 수 있음 — {days} 휴무. 위의 인식된 장소에서 장소 변경을 눌러 바꿔보세요.' },
     warnRegularClosing: { en: 'regular closing day', ko: '정기 휴무일' },
     warnClosesOnArrival: { en: 'Likely closed when you arrive ({hours}).', ko: '도착 시점에 문을 닫을 수 있음 ({hours}).' },
     warnClosesAt: { en: 'Closes at {time} — this stop ends {min} min after closing.', ko: '{time} 마감 — 마감 시간을 {min}분 초과해요.' },
@@ -1161,11 +1167,23 @@
     return detail;
   }
 
+  /** Flatten "Tuesdays (if Tuesday is a public holiday, closed the next day instead)" into one-level prose. */
+  function flattenClosedDays(days) {
+    var raw = String(days || '').trim();
+    var m = /^([A-Za-z]+(?:day)?s?)\s*\(if ([A-Za-z]+day) is a public holiday,\s*closed the next day instead\)$/i.exec(raw);
+    return m ? (m[1] + ', or the next day if ' + m[2] + ' is a public holiday') : raw;
+  }
+
   function localizeWarning(warning) {
     var text = String(warning || '');
-    if (!isKo() || !text) return text;
+    if (!text) return text;
+    // v18.1: normalize the older "(days (note))" copy from previously deployed Worker engines.
+    text = text.replace(/May be closed today \(([^()]*(?:\([^()]*\)[^()]*)*)\)\. Tap Change to swap this stop\./g, function (m, days) {
+      return 'May be closed today — closed ' + flattenClosedDays(days) + '. You can swap this stop under Recognized places above.';
+    });
+    if (!isKo()) return text;
     return text
-      .replace(/May be closed today \((.*?)\)\. Tap Change to swap this stop\./g, function (m, days) {
+      .replace(/May be closed today — closed (.+?)\. You can swap this stop under Recognized places above\./g, function (m, days) {
         return t('warnClosedToday', { days: days === 'regular closing day' ? t('warnRegularClosing') : days });
       })
       .replace(/Likely closed when you arrive \((.*?)\)\.(?= |$)/g, function (m, hours) {
@@ -2792,7 +2810,7 @@
     if (kpiEl) {
       var bits = [];
       if (plan && plan.total_minutes > 0) bits.push('~' + durationLong(plan.total_minutes));
-      if (b && b.total) bits.push((isKo() ? '예상 ' : 'Est. ') + krwRange(b.total.krw_low, b.total.krw_high) + ' (' + usdRange(b.total.usd_low, b.total.usd_high) + ')');
+      if (b && b.total) bits.push((isKo() ? '예상 ' : 'Est. ') + krwRangeRounded(b.total.krw_low, b.total.krw_high) + ' (' + usdRange(b.total.usd_low, b.total.usd_high) + ')');
       if (plan && plan.mode === 'multi_day' && plan.active_days) {
         bits.push(isKo() ? ('일정 있는 날 ' + plan.active_days + '일') : (plan.active_days + (plan.active_days === 1 ? ' active day' : ' active days')));
       }
@@ -3157,9 +3175,10 @@
       '<p class="place-facts">' +
         (conf.cls === 'high' ? '<span class="place-fact">' + icon(cat.icon, 'ico-xs') + ' ' + esc(categoryLabel(cat)) + '</span>' : '') +
         '<span class="place-fact conf-fact ' + conf.cls + '">' + esc(confidenceLabel(conf)) + '</span>' +
-        '<span class="place-fact">' + esc(sourceText(place.source)) + '</span>' +
+        (place.source === 'sample' ? '' : '<span class="place-fact">' + esc(sourceText(place.source)) + '</span>') +
         (place.gpsAssisted ? '<span class="place-fact">' + esc(t('badgeGpsAssisted')) + '</span>' : '') +
       '</p>';
+    // v18.1: a sample card's note already reads "Sample photo — …" — never print the label twice.
 
     var meta = '';
     if (spot) {
@@ -3236,10 +3255,14 @@
     article.className = 'place-card conf-' + conf.cls;
     article.setAttribute('data-key', place.key);
     article.innerHTML =
-      '<div class="place-thumb">' + thumb + '</div>' +
+      '<div class="place-head">' +
+        '<div class="place-thumb">' + thumb + '</div>' +
+        '<div class="place-heading">' +
+          '<div class="place-badges">' + badges + '</div>' +
+          '<h4 class="place-name">' + esc(primaryName) + (secondName ? '<span class="ko">' + esc(secondName) + '</span>' : '') + '</h4>' +
+        '</div>' +
+      '</div>' +
       '<div class="place-body">' +
-        '<div class="place-badges">' + badges + '</div>' +
-        '<h4 class="place-name">' + esc(primaryName) + (secondName ? '<span class="ko">' + esc(secondName) + '</span>' : '') + '</h4>' +
         facts +
         note + meta + notInDb + tourHtml + tip +
         '<div class="place-actions">' +
@@ -3353,7 +3376,8 @@
       : '';
     var wait = leg.wait_min ? '<span>' + esc(t('waitOpens', { min: leg.wait_min })) + '</span>' : '';
     var distance = '';
-    if (isNumber(leg.distance_km)) {
+    // Walk legs already say "0.6 km on foot" — don't print the same distance again on the next line.
+    if (isNumber(leg.distance_km) && leg.mode !== 'walk') {
       distance = '<span class="taxi-alt-line">' + esc(t('kmApart', { km: leg.distance_km })) + wait + '</span>';
     } else if (wait) {
       distance = '<span class="taxi-alt-line">' + wait + '</span>';
@@ -3399,18 +3423,18 @@
               '<strong class="tl-title">' + esc(primaryName) + '</strong>' +
             '</div>' +
             (secondName ? '<span class="tl-sub">' + esc(secondName) + '</span>' : '') +
-            '<p class="tl-pills">' +
-              '<span class="tl-pill tl-cost-line">' + icon('ticket', 'ico-xs') + '<strong class="tl-admission">' + admission + '</strong></span>' +
-              '<span class="tl-pill tl-duration">' + icon('clock', 'ico-xs') + esc(durationText(stop.duration_min)) + '</span>' +
-              (stop.open_hours ? '<span class="tl-pill tl-hours">' + icon('clock', 'ico-xs') + esc(stop.open_hours) + '</span>' : '') +
-              (stop.nearest_station ? '<span class="tl-pill tl-station">' + icon('train', 'ico-xs') + esc(stop.nearest_station) + '</span>' : '') +
-              (stop.best_time_en ? '<span class="tl-pill tl-best">' + icon('star', 'ico-xs') + esc(t('bestTime', { v: stop.best_time_en })) + '</span>' : '') +
-            '</p>' +
-            '<div class="tl-actions">' +
-              stopMap +
-              '<button type="button" class="link-btn not-this-btn" data-stop="' + esc(stop.spot_id || '') + '" data-note="' + esc(t('notThisBtn') + (stop.name_en ? ': ' + stop.name_en : '')) + '">' + esc(t('notThisBtn')) + '</button>' +
-            '</div>' +
           '</div>' +
+        '</div>' +
+        '<p class="tl-pills">' +
+          '<span class="tl-pill tl-cost-line">' + icon('ticket', 'ico-xs') + '<strong class="tl-admission">' + admission + '</strong></span>' +
+          '<span class="tl-pill tl-duration">' + icon('clock', 'ico-xs') + esc(durationText(stop.duration_min)) + '</span>' +
+          (stop.open_hours ? '<span class="tl-pill tl-hours">' + icon('clock', 'ico-xs') + esc(stop.open_hours) + '</span>' : '') +
+          (stop.nearest_station ? '<span class="tl-pill tl-station">' + icon('train', 'ico-xs') + esc(stop.nearest_station) + '</span>' : '') +
+          (stop.best_time_en ? '<span class="tl-pill tl-best">' + icon('star', 'ico-xs') + esc(t('bestTime', { v: stop.best_time_en })) + '</span>' : '') +
+        '</p>' +
+        '<div class="tl-actions">' +
+          stopMap +
+          '<button type="button" class="link-btn not-this-btn" data-stop="' + esc(stop.spot_id || '') + '" data-note="' + esc(t('notThisBtn') + (stop.name_en ? ': ' + stop.name_en : '')) + '">' + esc(t('notThisBtn')) + '</button>' +
         '</div>' +
         (warning ? '<p class="tl-warning">' + icon('alert', 'ico-sm') + '<span>' + esc(warning) + '</span></p>' : '') +
       '</div>';
@@ -4841,8 +4865,19 @@
 
     var dropzone = $('#dropzone');
     var fileInput = $('#file-input');
-    dropzone.addEventListener('click', function () { fileInput.click(); });
+    var trySampleBtn = $('#btn-try-sample');
+    if (trySampleBtn) {
+      trySampleBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        startSample('seoul-classics');
+      });
+    }
+    dropzone.addEventListener('click', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('#btn-try-sample')) return;
+      fileInput.click();
+    });
     dropzone.addEventListener('keydown', function (ev) {
+      if (ev.target !== dropzone) return;
       if (ev.key === 'Enter' || ev.key === ' ') {
         ev.preventDefault();
         fileInput.click();

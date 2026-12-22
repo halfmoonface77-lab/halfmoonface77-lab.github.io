@@ -455,6 +455,16 @@ function closedOnDate(spot, dateStr) {
   return false;
 }
 
+/** Closed-day phrase for warnings — flattens nested parentheses, e.g.
+ *  "Tuesdays (if Tuesday is a public holiday, closed the next day instead)"
+ *  → "Tuesdays, or the next day if Tuesday is a public holiday". */
+function closedDaysPhrase(days) {
+  const raw = String(days || '').trim() || 'regular closing day';
+  const holidayRule = /^([A-Za-z]+(?:day)?s?)\s*\(if ([A-Za-z]+day) is a public holiday,\s*closed the next day instead\)$/i.exec(raw);
+  if (holidayRule) return holidayRule[1] + ', or the next day if ' + holidayRule[2] + ' is a public holiday';
+  return raw;
+}
+
 /* ------------------------------------------------------------------ */
 /* Route ordering                                                      */
 /* ------------------------------------------------------------------ */
@@ -1231,7 +1241,7 @@ function buildPlan(spots, options) {
     const leave = arrive + dur;
     const warnings = [];
     if (closedOnDate(spot, dateStr)) {
-      warnings.push('May be closed today (' + (spot.closed_days || 'regular closing day') + '). Tap Change to swap this stop.');
+      warnings.push('May be closed today — closed ' + closedDaysPhrase(spot.closed_days) + '. You can swap this stop under Recognized places above.');
     }
     let overtime = 0;
     let closedOnArrival = false;
