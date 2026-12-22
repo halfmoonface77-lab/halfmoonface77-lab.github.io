@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "updated": "2026-12-23",
+  "note": "Plain editorial links to kculture-insider.com guides (NOT affiliate — no commission, no sponsored rel). Every link gets ?utm_source=snaptrip&utm_medium=result_guide and opens in a new tab. Seasonal guides auto-show inside active_from..active_until (Asia/Seoul date, inclusive) and disappear after. kind: hub | leg | budget | place | season. match.* filters: leg {mode, modes, between[], city}, place {spot_ids[], cities[]}, season {cities[]} (empty = nationwide).",
+  "utm": { "source": "snaptrip", "medium": "result_guide" },
+  "hub": {
+    "id": "korea-travel-hub",
+    "url": "https://www.kculture-insider.com/2026/12/korea-travel-seasons-guide-hub.html",
+    "label_en": "Need transit rules, etiquette & seasonal tips? Read our Korea Travel Hub →",
+    "label_ko": "교통·예절·계절 여행 팁이 궁금하면? Korea Travel Hub 보기 →"
+  },
+  "guides": [
+    {
+      "id": "seoul-busan-ktx",
+      "kind": "leg",
+      "url": "https://www.kculture-insider.com/2026/11/seoul-to-busan-ktx-vs-bus-vs-flight.html",
+      "label_en": "Seoul ↔ Busan: KTX vs bus vs flight →",
+      "label_ko": "서울↔부산: KTX vs 버스 vs 항공 →",
+      "match": { "leg": { "mode": "ktx", "between": ["Seoul", "Busan"] } },
+      "priority": 10
+    },
+    {
+      "id": "seoul-transit-card",
+      "kind": "leg",
+      "url": "https://www.kculture-insider.com/2026/11/t-money-vs-climate-card-seoul.html",
+      "label_en": "Seoul transit cards: T-money vs Climate Card →",
+      "label_ko": "서울 교통카드: 티머니 vs 기후동행카드 →",
+      "match": { "leg": { "city": "Seoul", "modes": ["subway", "bus"] } },
+      "priority": 20
+    },
+    {
+      "id": "korea-trip-cost",
+      "kind": "budget",
+      "url": "https://www.kculture-insider.com/2026/11/how-much-does-a-trip-to-korea-cost.html",
+      "label_en": "How much does a trip to Korea cost? →",
+      "label_ko": "한국 여행 경비는 얼마나 들까? →",
+      "match": {},
+      "priority": 10
+    },
+    {
+      "id": "korea-tipping",
+      "kind": "budget",
+      "url": "https://www.kculture-insider.com/2026/11/do-you-tip-in-korea.html",
+      "label_en": "Do you tip in Korea? 2026 rules →",
+      "label_ko": "한국에서는 팁을 줄까? 2026 규칙 →",
+      "match": {},
+      "priority": 20
+    },
+    {
+      "id": "jeju-seongsan",
+      "kind": "place",
+      "url": "https://www.kculture-insider.com/2026/04/jeju-island-seongsan-ilchulbong-sunrise-peak-travel-guide.html",
+      "label_en": "Jeju guide: Seongsan Ilchulbong sunrise peak →",
+      "label_ko": "제주 가이드: 성산일출봉 일출 명소 →",
+      "match": { "place": { "spot_ids": ["seongsan-ilchulbong"], "cities": ["Jeju", "Seogwipo"] } },
+      "priority": 10
+    },
+    {
+      "id": "busan-food-guide",
+      "kind": "place",
+      "url": "https://www.kculture-insider.com/2026/09/busan-korea-travel-food-guide-biff-2026.html",
+      "label_en": "Busan travel & food guide →",
+      "label_ko": "부산 여행·먹거리 가이드 →",
+      "match": { "place": { "cities": ["Busan"] } },
+      "priority": 20
+    },
+    {
+      "id": "gyeongju-guide",
+      "kind": "place",
+      "url": "https://www.kculture-insider.com/2026/09/gyeongju-korea-silla-capital-travel-food-guide.html",
+      "label_en": "Gyeongju travel & food guide →",
+      "label_ko": "경주 여행·먹거리 가이드 →",
+      "match": { "place": { "cities": ["Gyeongju"] } },
+      "priority": 20
+    },
+    {
+      "id": "seoul-winter-festival-2026",
+      "kind": "season",
+      "url": "https://www.kculture-insider.com/2026/12/seoul-winter-festival-2026.html",
+      "label_en": "Seoul Winter Festival 2026 (Dec 11–Jan 31) →",
+      "label_ko": "서울 윈터페스타 2026 (12/11~1/31) →",
+      "active_from": "2026-12-11",
+      "active_until": "2027-01-31",
+      "match": { "season": { "cities": ["Seoul"] } },
+      "priority": 10
+    },
+    {
+      "id": "christmas-in-busan",
+      "kind": "season",
+      "url": "https://www.kculture-insider.com/2026/12/christmas-in-busan.html",
+      "label_en": "Christmas in Busan 2026: 6 light festivals →",
+      "label_ko": "부산 크리스마스 2026: 빛 축제 6곳 →",
+      "active_from": "2026-12-01",
+      "active_until": "2027-01-31",
+      "match": { "season": { "cities": ["Busan"] } },
+      "priority": 10
+    },
+    {
+      "id": "korea-winter-festivals",
+      "kind": "season",
+      "url": "https://www.kculture-insider.com/2026/11/korea-winter-festivals.html",
+      "label_en": "Korea Winter Festivals 2027: 8 ice & snow events →",
+      "label_ko": "한국 겨울 축제 2027: 얼음·눈 축제 8곳 →",
+      "active_from": "2026-12-01",
+      "active_until": "2027-02-28",
+      "match": { "season": {} },
+      "priority": 20
+    },
+    {
+      "id": "seollal-2027",
+      "kind": "season",
+      "url": "https://www.kculture-insider.com/2026/12/seollal-2027-korea-guide.html",
+      "label_en": "Seollal 2027 (Feb 6–9): dates, KTX booking & checklist →",
+      "label_ko": "설날 2027 (2/6~9): 날짜·KTX 예매·체크리스트 →",
+      "active_from": "2026-12-17",
+      "active_until": "2027-02-09",
+      "match": { "season": {} },
+      "priority": 30
+    },
+    {
+      "id": "hwacheon-ice-festival-2027",
+      "kind": "season",
+      "url": "https://www.kculture-insider.com/2026/12/hwacheon-ice-festival-2027.html",
+      "label_en": "Hwacheon Ice Festival 2027 (Jan 9–31) →",
+      "label_ko": "화천 산천어축제 2027 (1/9~31) →",
+      "active_from": "2026-12-26",
+      "active_until": "2027-01-31",
+      "match": { "season": {} },
+      "priority": 40
+    }
+  ]
+}

@@ -5198,3 +5198,37 @@ html[lang="ko"] .brand-name {
 .origin-bar { gap: 6px 8px; }
 .origin-bar .origin-select { flex: 1 1 150px; font-size: 13.5px; padding: 5px 26px 5px 10px; }
 .origin-bar .origin-geo-btn { padding: 5px 9px; font-size: 12px; }
+
+/* ------------------------------------------------------------------ */
+/* v18.2 — editorial reading links (editorial-guides.json)             */
+/* Quiet one-line text links: no boxes, no banners, no emoji.          */
+/* ------------------------------------------------------------------ */
+
+.editorial-guides { margin: 14px 2px 0; }
+.editorial-line {
+  font-family: var(--v18-sans);
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--v18-slate);
+  margin: 0 0 2px;
+}
+.editorial-line:last-child { margin-bottom: 0; }
+.editorial-prefix { color: var(--v18-slate); font-weight: 600; margin-right: 4px; }
+.editorial-sep { color: var(--v18-line-strong); }
+.editorial-link {
+  color: var(--v18-ink-2);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--v18-line-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.editorial-link:hover,
+.editorial-link:focus-visible { color: var(--v18-accent); text-decoration-color: var(--v18-accent); }
+.editorial-hub .editorial-link { color: var(--v18-accent); text-decoration-color: var(--v18-accent); }
+.editorial-hub .editorial-link:hover { color: var(--v18-accent-pressed); }
+
+.editorial-budget { margin: 10px 2px 0; }
+.place-guide { margin: 8px 0 0; }
+.tl-guide { margin: 5px 0 0; }
+.tl-guide .editorial-link { font-size: 12px; }

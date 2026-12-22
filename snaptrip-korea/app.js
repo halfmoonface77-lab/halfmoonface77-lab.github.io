@@ -67,6 +67,13 @@
   var AFF_AIRPORT_ORIGINS = { icn: 1, us: 1, jp: 1, sg: 1, eu: 1 };
   var AFF_OVERSEAS_ORIGINS = { us: 1, jp: 1, sg: 1, eu: 1 };
 
+  /* v18.2 editorial guides: plain kculture-insider.com reading links (NOT affiliate — no sponsored rel,
+   * no commission). Config: public/editorial-guides.json → hub line, leg/budget/place matches and
+   * date-windowed seasonal links (Asia/Seoul). Every link opens a new tab with
+   * utm_source=snaptrip&utm_medium=result_guide. */
+  var EDITORIAL_GUIDES_URL = './editorial-guides.json';
+  var EDITORIAL_REL = 'noopener noreferrer';
+
   var FX = E ? E.FX_USD_KRW : 1450;
   var PORTONE_SDK_SRC = 'https://cdn.portone.io/v2/browser-sdk.js';
   var STORAGE_KEY = 'kpt_api_base_v1';
@@ -202,7 +209,9 @@
     /* true once the owner opened the app with ?lang=ko (keeps the EN/한 toggle available) */
     ownerPreview: false,
     /* v17 affiliate slots (affiliate-offers.json; enabled:false → nothing is rendered) */
-    aff: null
+    aff: null,
+    /* v18.2 editorial guides (editorial-guides.json; null → nothing is rendered) */
+    guides: null
   };
 
   /* ------------------------------------------------------------------ */
@@ -809,6 +818,12 @@
     affOriginArex: { en: 'Pre-book AREX (US$8.50)', ko: '공항철도 미리 예약 (US$8.50)' },
     affOriginEsim: { en: 'eSIM for Korea', ko: '한국 eSIM' },
     affOpensNewTab: { en: '{label} (opens the partner site in a new tab)', ko: '{label} (새 탭에서 제휴 사이트가 열려요)' },
+
+    /* v18.2 editorial guides (editorial-guides.json — plain reading links, not affiliate) */
+    editorialAria: { en: 'More Korea travel guides', ko: '한국 여행 가이드 더 보기' },
+    editorialSeasonPrefix: { en: 'This season:', ko: '이번 시즌:' },
+    editorialBudgetPrefix: { en: 'Budget & etiquette:', ko: '경비·예절:' },
+    editorialOpensNewTab: { en: '{label} (opens in a new tab)', ko: '{label} (새 탭에서 열려요)' },
     sampleHeading: { en: 'Sample trips', ko: '샘플 여행' },
     sampleSeoulClassicsMeta: { en: '4 spots · Palace, hanok, market', ko: '4곳 · 궁궐·한옥·시장' },
     sampleRoyalNightMeta: { en: '3 spots · Palace, tower, night street', ko: '3곳 · 궁궐·전망대·야시장' },
@@ -3156,7 +3171,7 @@
     return isKo() ? t('tipOriginalPrefix') + short : short;
   }
 
-  function buildPlaceCard(place, index) {
+  function buildPlaceCard(place, index, placeGuide) {
     var spot = place.spotId ? state.byId.get(place.spotId) : null;
     var cat = categoryInfo(place.category);
     var conf = CONFIDENCE[place.confidence] || CONFIDENCE.medium;
@@ -3272,6 +3287,7 @@
           tickets +
           '<button type="button" class="link-btn not-this-btn" data-key="' + esc(place.key) + '" data-note="' + esc(t('notThisBtn') + ': ' + displayName(place.name_en, place.name_ko)) + '">' + esc(t('notThisBtn')) + '</button>' +
         '</div>' +
+        (placeGuide ? '<p class="place-guide editorial-line">' + guideAnchorHtml(placeGuide) + '</p>' : '') +
         '<div class="swap-panel' + (swapOpen ? '' : ' hidden') + '" data-key="' + esc(place.key) + '">' +
           '<div class="swap-wrap">' +
             '<label for="swap-' + esc(place.key) + '">' + esc(t('changePlace')) + '</label>' +
@@ -3289,11 +3305,12 @@
   function renderPlaceCards() {
     var wrap = $('#place-cards');
     wrap.innerHTML = '';
+    var used = {};
     if (!state.places.length) {
       wrap.innerHTML = '<div class="empty-state">' + esc(t('noPlacesYet')) + '</div>';
     } else {
       state.places.forEach(function (place, i) {
-        wrap.appendChild(buildPlaceCard(place, i));
+        wrap.appendChild(buildPlaceCard(place, i, guideForPlace(place, used)));
       });
     }
     var n = state.places.length;
@@ -3383,6 +3400,7 @@
       distance = '<span class="taxi-alt-line">' + wait + '</span>';
     }
     var timeLabel = leg.minutes > 0 ? esc(durationText(leg.minutes)) : '—';
+    var legGuide = guideForLeg(leg);
     li.innerHTML =
       '<div class="tl-time">' + timeLabel + '</div>' +
       '<div class="tl-dot" aria-hidden="true"></div>' +
@@ -3393,6 +3411,7 @@
           distance +
           taxi +
         '</p>' +
+        (legGuide ? '<p class="tl-guide editorial-line">' + guideAnchorHtml(legGuide) + '</p>' : '') +
       '</div>';
     return li;
   }
@@ -3577,6 +3596,7 @@
   function renderTimeline() {
     var tl = $('#timeline');
     tl.innerHTML = '';
+    guideRenderUsed = {};
     renderRouteAlerts();
     var trip = state.trip;
     if (!trip || !trip.plan.stops.length) {
@@ -3716,6 +3736,7 @@
       $('#taxi-alt').textContent = '';
       $('#budget-note').textContent = '';
       renderBudgetHero(null, null, 1);
+      renderEditorialBudget();
       return;
     }
     var b = trip.budget;
@@ -3766,6 +3787,7 @@
         : t('taxiAltNote', { v: E.formatWon(b.taxi_alternative_krw) }))
       : '';
     $('#budget-note').textContent = t('budgetNote', { fx: E.formatNumber(b.fx_rate) });
+    renderEditorialBudget();
   }
 
   /* ------------------------------------------------------------------ */
@@ -4019,6 +4041,271 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* v18.2 editorial guides — plain reading links (editorial-guides.json) */
+  /* Not affiliate: no sponsored rel and no commission; every link opens   */
+  /* a new tab with utm_source=snaptrip&utm_medium=result_guide.          */
+  /* ------------------------------------------------------------------ */
+
+  var guideRenderUsed = {};
+
+  function normalizeGuideItem(raw, kindDefault) {
+    if (!raw || typeof raw !== 'object') return null;
+    var url = typeof raw.url === 'string' ? raw.url.trim() : '';
+    if (!/^https:\/\//i.test(url)) return null;
+    var id = typeof raw.id === 'string' ? raw.id.trim() : '';
+    var labelEn = typeof raw.label_en === 'string' ? raw.label_en.trim() : '';
+    var labelKo = typeof raw.label_ko === 'string' ? raw.label_ko.trim() : '';
+    if (!id || !labelEn) return null;
+    return {
+      id: id,
+      kind: typeof raw.kind === 'string' && raw.kind ? raw.kind : (kindDefault || 'guide'),
+      url: url,
+      label_en: labelEn,
+      label_ko: labelKo || labelEn,
+      match: (raw.match && typeof raw.match === 'object') ? raw.match : {},
+      active_from: /^\d{4}-\d{2}-\d{2}$/.test(raw.active_from || '') ? raw.active_from : null,
+      active_until: /^\d{4}-\d{2}-\d{2}$/.test(raw.active_until || '') ? raw.active_until : null,
+      priority: isFinite(Number(raw.priority)) ? Number(raw.priority) : 100
+    };
+  }
+
+  function normalizeGuides(raw) {
+    var out = { utm: { source: 'snaptrip', medium: 'result_guide' }, hub: null, guides: [] };
+    if (!raw || typeof raw !== 'object') return out;
+    if (raw.utm && typeof raw.utm === 'object') {
+      if (typeof raw.utm.source === 'string' && raw.utm.source.trim()) out.utm.source = raw.utm.source.trim();
+      if (typeof raw.utm.medium === 'string' && raw.utm.medium.trim()) out.utm.medium = raw.utm.medium.trim();
+    }
+    out.hub = normalizeGuideItem(raw.hub, 'hub');
+    if (out.hub) out.hub.kind = 'hub';
+    if (Array.isArray(raw.guides)) {
+      raw.guides.forEach(function (g) {
+        var item = normalizeGuideItem(g, 'guide');
+        if (item) out.guides.push(item);
+      });
+    }
+    out.guides.sort(function (a, b) { return a.priority - b.priority; });
+    return out;
+  }
+
+  /** Fetch editorial-guides.json once on boot; any failure simply hides the guide links. */
+  function loadEditorialGuides() {
+    state.guides = normalizeGuides(null);
+    return fetchWithTimeout(EDITORIAL_GUIDES_URL, { cache: 'no-cache' }, 8000)
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : '?'));
+        return res.json();
+      })
+      .then(function (data) { state.guides = normalizeGuides(data); })
+      .catch(function () { state.guides = normalizeGuides(null); });
+  }
+
+  /** Today's date in Asia/Seoul (YYYY-MM-DD) — honours the test clock hook __KPT_NOW__. */
+  function kstTodayStr() {
+    return new Date(nowMs() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
+  /** Seasonal window check: inclusive active_from..active_until in KST; no dates = always on. */
+  function guideIsActive(g) {
+    if (!g) return false;
+    var today = kstTodayStr();
+    if (g.active_from && today < g.active_from) return false;
+    if (g.active_until && today > g.active_until) return false;
+    return true;
+  }
+
+  function editorialGuides() {
+    return (state.guides && state.guides.guides) ? state.guides.guides : [];
+  }
+
+  /** Guide URL + utm_source=snaptrip&utm_medium=result_guide (keeps any existing query string). */
+  function guideHref(g) {
+    var utm = (state.guides && state.guides.utm) || {};
+    var src = utm.source || 'snaptrip';
+    var med = utm.medium || 'result_guide';
+    var sep = g.url.indexOf('?') === -1 ? '?' : '&';
+    return g.url + sep + 'utm_source=' + encodeURIComponent(src) + '&utm_medium=' + encodeURIComponent(med);
+  }
+
+  function guideLabel(g) {
+    return isKo() && g.label_ko ? g.label_ko : g.label_en;
+  }
+
+  function guideAnchorHtml(g) {
+    var label = guideLabel(g);
+    return '<a class="editorial-link" data-guide="' + esc(g.id) + '" href="' + esc(guideHref(g)) + '" target="_blank" rel="' + EDITORIAL_REL + '"' +
+      ' aria-label="' + esc(t('editorialOpensNewTab', { label: label })) + '">' + esc(label) + '</a>';
+  }
+
+  function spotCityOf(spotId) {
+    var s = spotId ? state.byId.get(spotId) : null;
+    return (s && s.city) ? s.city : '';
+  }
+
+  function legCityPair(leg) {
+    var to = spotCityOf(leg && leg.to_id);
+    var from = '';
+    if (leg && leg.origin) {
+      var o = E.ORIGINS[leg.origin_id];
+      from = (o && o.city) || '';
+    } else {
+      from = spotCityOf(leg && leg.from_id);
+    }
+    return { from: from, to: to };
+  }
+
+  function guideMatchesLeg(g, leg) {
+    var m = g.match && g.match.leg;
+    if (!m || !leg) return false;
+    if (m.mode && leg.mode !== m.mode) return false;
+    if (Array.isArray(m.modes) && m.modes.indexOf(leg.mode) === -1) return false;
+    var pair = legCityPair(leg);
+    if (Array.isArray(m.between) && m.between.length) {
+      var cities = [pair.from, pair.to];
+      var ok = m.between.every(function (c) { return cities.indexOf(c) !== -1; });
+      if (!ok) return false;
+    }
+    if (m.city && (pair.from !== m.city || pair.to !== m.city)) return false;
+    return true;
+  }
+
+  /** First unused active leg guide that matches this leg; each leg guide renders at most once. */
+  function guideForLeg(leg) {
+    var list = editorialGuides();
+    for (var i = 0; i < list.length; i++) {
+      var g = list[i];
+      if (g.kind !== 'leg' || guideRenderUsed[g.id] || !guideIsActive(g)) continue;
+      if (!guideMatchesLeg(g, leg)) continue;
+      guideRenderUsed[g.id] = true;
+      return g;
+    }
+    return null;
+  }
+
+  /** Compare two URLs ignoring scheme, www, query and trailing slash (spot.blog_url vs guide URL). */
+  function sameGuideUrl(a, b) {
+    function norm(u) {
+      return String(u || '').trim().toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/^www\./, '')
+        .replace(/[?#].*$/, '')
+        .replace(/\/+$/, '');
+    }
+    return !!a && !!b && norm(a) === norm(b);
+  }
+
+  function guideMatchesPlace(g, place) {
+    var m = g.match && g.match.place;
+    if (!m || !place) return false;
+    var spot = place.spotId ? state.byId.get(place.spotId) : null;
+    if (Array.isArray(m.spot_ids) && place.spotId && m.spot_ids.indexOf(place.spotId) !== -1) return true;
+    if (Array.isArray(m.cities) && spot && spot.city && m.cities.indexOf(spot.city) !== -1) return true;
+    return false;
+  }
+
+  /** One place guide per card at most; skip when the card's own Read the Guide button already opens
+   *  the very same article (no duplicate link on one card). Each guide shows on its first match. */
+  function guideForPlace(place, used) {
+    var spot = place && place.spotId ? state.byId.get(place.spotId) : null;
+    var list = editorialGuides();
+    for (var i = 0; i < list.length; i++) {
+      var g = list[i];
+      if (g.kind !== 'place' || used[g.id] || !guideIsActive(g)) continue;
+      if (!guideMatchesPlace(g, place)) continue;
+      if (spot && sameGuideUrl(spot.blog_url, g.url)) continue;
+      used[g.id] = true;
+      return g;
+    }
+    return null;
+  }
+
+  function tripCitySet() {
+    var set = {};
+    var plan = state.trip && state.trip.plan;
+    if (!plan) return set;
+    (plan.cities || []).forEach(function (c) { if (c) set[c] = true; });
+    (plan.stops || []).forEach(function (s) { if (s && s.city) set[s.city] = true; });
+    return set;
+  }
+
+  function guideMatchesSeason(g, cities) {
+    var m = (g.match && g.match.season) || {};
+    if (!Array.isArray(m.cities) || !m.cities.length) return true;
+    return m.cities.some(function (c) { return !!cities[c]; });
+  }
+
+  /** "This season:" one-line strip — active seasonal guides whose city scope matches the trip. */
+  function renderEditorialSeason() {
+    var el = $('#editorial-season');
+    if (!el) return;
+    var plan = state.trip && state.trip.plan;
+    if (!plan || !plan.stops || !plan.stops.length) {
+      el.innerHTML = '';
+      el.classList.add('hidden');
+      return;
+    }
+    var cities = tripCitySet();
+    var active = editorialGuides().filter(function (g) {
+      return g.kind === 'season' && guideIsActive(g) && guideMatchesSeason(g, cities);
+    });
+    if (!active.length) {
+      el.innerHTML = '';
+      el.classList.add('hidden');
+      return;
+    }
+    el.innerHTML = '<span class="editorial-prefix">' + esc(t('editorialSeasonPrefix')) + '</span>' +
+      active.map(function (g) { return guideAnchorHtml(g); }).join('<span class="editorial-sep" aria-hidden="true"> · </span>');
+    el.classList.remove('hidden');
+  }
+
+  function renderEditorialHub() {
+    var el = $('#editorial-hub');
+    if (!el) return;
+    var hub = state.guides && state.guides.hub;
+    var plan = state.trip && state.trip.plan;
+    if (!hub || !plan || !plan.stops || !plan.stops.length || !guideIsActive(hub)) {
+      el.innerHTML = '';
+      el.classList.add('hidden');
+      return;
+    }
+    el.innerHTML = guideAnchorHtml(hub);
+    el.classList.remove('hidden');
+  }
+
+  function renderEditorialBudget() {
+    var el = $('#editorial-budget');
+    if (!el) return;
+    var trip = state.trip;
+    if (!trip || !trip.budget || !trip.budget.rows.length) {
+      el.innerHTML = '';
+      el.classList.add('hidden');
+      return;
+    }
+    var active = editorialGuides().filter(function (g) { return g.kind === 'budget' && guideIsActive(g); });
+    if (!active.length) {
+      el.innerHTML = '';
+      el.classList.add('hidden');
+      return;
+    }
+    el.innerHTML = '<span class="editorial-prefix">' + esc(t('editorialBudgetPrefix')) + '</span>' +
+      active.map(function (g) { return guideAnchorHtml(g); }).join('<span class="editorial-sep" aria-hidden="true"> · </span>');
+    el.classList.remove('hidden');
+  }
+
+  function renderEditorialGuides() {
+    renderEditorialSeason();
+    renderEditorialHub();
+  }
+
+  /** After editorial-guides.json arrives (or fails), re-render results if they are on screen. */
+  function refreshEditorialUi() {
+    var results = $('#screen-results');
+    if (results && !results.classList.contains('hidden') && state.trip) {
+      renderResults();
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Route map + external map directions                                 */
   /* ------------------------------------------------------------------ */
 
@@ -4232,6 +4519,7 @@
     renderBudget();
     renderMap();
     renderAffiliateCard();
+    renderEditorialGuides();
   }
 
   /* ------------------------------------------------------------------ */
@@ -5081,6 +5369,11 @@
     var affPromise = loadAffiliateOffers();
     affPromise.then(function () {
       refreshAffiliateUi();
+    });
+
+    // v18.2 editorial guides load in parallel; a failure/404 simply leaves the guide links OFF.
+    loadEditorialGuides().then(function () {
+      refreshEditorialUi();
     });
 
     fetch('./data/spots-seed.json', { cache: 'no-cache' })
