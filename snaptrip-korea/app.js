@@ -20,7 +20,6 @@
   var TRIAL_PHOTOS = 3;
   var TRIAL_KEY = 'kpt_trial_v1'; // localStorage → { used: n }
   var PASS_KEY = 'kpt_pass_v1'; // localStorage → { tier: 'beta' | pass id, activatedAt }
-  var LANG_KEY = 'kpt_lang_v1'; // localStorage → 'en' | 'ko' (EN stays the default for first visits)
   var BETA_TIER = 'beta';
   var BETA_PASS_NAME = 'Beta Preview Pass';
   var BETA_PASS_NAME_KO = '베타 미리보기 패스';
@@ -32,6 +31,14 @@
     { id: 'pass-30day', days: 30, name: '30-Day Pass', price: '$14.99', photos: 'Unlimited photos', itinerary: 'Up to 30-day itinerary', usd: 14.99, usdCents: 1499, krw: 21900, krwLabel: '₩21,900', photoLimit: null, name_ko: '30일 패스', photos_ko: '사진 무제한', itinerary_ko: '최대 30일 일정' }
   ];
   var MULTI_DAY_OPTIONS = [2, 3, 5, 7, 15, 30];
+
+  /* Open Beta Free mode: every feature (multi-day 2–30 d, more than 3 photos) is free until the end of
+   * BETA_FREE_UNTIL (Asia/Seoul). Flip this one date to a past date to switch back to the paid
+   * Travel Pass flow — the 5 passes, PayPal SPB checkout and trial logic below stay intact behind it. */
+  var BETA_FREE_UNTIL = '2027-01-15';
+  var APP_VERSION = '1.5.0';
+  var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
+  var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
   var FX = E ? E.FX_USD_KRW : 1450;
   var PORTONE_SDK_SRC = 'https://cdn.portone.io/v2/browser-sdk.js';
@@ -159,7 +166,14 @@
     leaflet: 'idle',
     leafletWaiters: [],
     mapInstance: null,
-    mapLayer: null
+    mapLayer: null,
+    /* issue report sheet */
+    reportOpen: false,
+    reportLastFocus: null,
+    reportIssue: 'wrong_place',
+    reportBusy: false,
+    /* true once the owner opened the app with ?lang=ko (keeps the EN/한 toggle available) */
+    ownerPreview: false
   };
 
   /* ------------------------------------------------------------------ */
@@ -243,7 +257,7 @@
     return typeof v === 'number' && isFinite(v);
   }
 
-  function toast(message, kind) {
+  function toast(message, kind, durationMs) {
     var el = $('#toast');
     if (!el) return;
     el.textContent = message;
@@ -251,7 +265,7 @@
     if (state.toastTimer) clearTimeout(state.toastTimer);
     state.toastTimer = setTimeout(function () {
       el.className = 'toast';
-    }, 2800);
+    }, durationMs || 2800);
   }
 
   function fetchWithTimeout(url, options, ms) {
@@ -643,7 +657,45 @@
     notesTaxi: { en: ' (taxi ~{v})', ko: ' (택시 약 {v})' },
     notesFree: { en: 'free', ko: '무료' },
     notesStyle: { en: 'Budget style: {style}', ko: '예산 스타일: {style}' },
-    notesGroup: { en: 'Group total ({n} people): {v}', ko: '{n}명 합계: {v}' }
+    notesGroup: { en: 'Group total ({n} people): {v}', ko: '{n}명 합계: {v}' },
+
+    /* Open Beta Free + owner preview + issue report (v16) */
+    betaFreeBadge: { en: 'Open Beta · Free until Jan 15, 2027', ko: '오픈 베타 · 2027년 1월 15일까지 무료' },
+    betaFreeNote: { en: 'Free while we improve accuracy — please report any wrong spots!', ko: '정확도를 높이는 동안 무료예요 — 틀린 장소가 보이면 알려주세요!' },
+    heroSubBeta: { en: 'Photo → the place, costs & route. Free during Open Beta.', ko: '사진 한 장 → 장소·비용·동선. 오픈 베타 동안 무료.' },
+    footerPriceBeta: { en: 'SnapTrip Korea · Open Beta — every feature free until Jan 15, 2027. Planned launch passes from $2.99 (₩4,500) to $14.99 (₩21,900), one-time.', ko: 'SnapTrip Korea · 오픈 베타 — 2027년 1월 15일까지 모든 기능 무료. 정식 출시 패스는 $2.99(₩4,500)~$14.99(₩21,900) 1회 결제 예정.' },
+    plannedPricingTitle: { en: 'Planned launch pricing (after Jan 15, 2027)', ko: '정식 출시 예정 가격 (2027년 1월 15일 이후)' },
+    plannedPricingBody: { en: 'Everything is free during Open Beta — no payment needed. After the beta, Travel Passes will be one-time purchases: 3-Day $2.99 · 5-Day $4.99 · 7-Day $6.99 · 15-Day $9.99 · 30-Day $14.99.', ko: '오픈 베타 동안에는 결제 없이 모든 기능이 무료예요. 베타가 끝나면 3일 $2.99 · 5일 $4.99 · 7일 $6.99 · 15일 $9.99 · 30일 $14.99 1회 결제 패스로 운영될 예정이에요.' },
+    multiDayHintOpenBeta: { en: 'Open Beta · 2 to 30-day itineraries are free until Jan 15, 2027.', ko: '오픈 베타 · 2027년 1월 15일까지 2일~30일 일정 모두 무료예요.' },
+    settingsOpenBeta: { en: 'Open Beta · all features free until Jan 15, 2027.', ko: '오픈 베타 · 2027년 1월 15일까지 모든 기능 무료.' },
+    ownerPreviewBar: { en: '👤 Owner preview · 한국어 (public visitors only see English)', ko: '👤 사장님 확인용 · 한국어 (외국인 방문자에게는 영어만 보여요)' },
+
+    reportBtn: { en: '⚠️ Report an issue', ko: '⚠️ 오류 제보' },
+    reportLink: { en: 'Spotted a wrong place? Report an issue', ko: '틀린 장소가 있나요? 오류 제보하기' },
+    reportEyebrow: { en: 'Help us fix mistakes', ko: '빠르게 고칠 수 있게 알려주세요' },
+    reportTitle: { en: 'Report an issue', ko: '오류 제보' },
+    reportCloseAria: { en: 'Close issue report', ko: '오류 제보 닫기' },
+    reportTypeLabel: { en: 'What’s wrong?', ko: '어떤 문제인가요?' },
+    reportTypeWrongPlace: { en: 'Wrong place', ko: '장소가 틀려요' },
+    reportTypeTransportCost: { en: 'Transport or cost issue', ko: '이동·경비가 이상해요' },
+    reportTypeHoursFee: { en: 'Hours or fee error', ko: '운영시간·입장료 오류' },
+    reportTypeOther: { en: 'Other', ko: '기타' },
+    reportNoteLabel: { en: 'Correct place or short note (optional)', ko: '실제 장소명 또는 짧은 메모 (선택)' },
+    reportNotePlaceholder: { en: 'e.g. “Actually Jeonju Hanok Village”', ko: '예: “전주한옥마을이에요”' },
+    reportEmailLabel: { en: 'Contact email (optional)', ko: '연락받을 이메일 (선택)' },
+    reportEmailPlaceholder: { en: 'you@example.com — for beta updates / launch thank-you', ko: 'you@example.com — 업데이트·출시 감사 인사용' },
+    reportPrivacy: { en: 'No photo is uploaded with this report. Only the place names and app diagnostics below are sent.', ko: '제보에 사진은 전송되지 않아요. 아래 장소명과 앱 진단 정보만 전송됩니다.' },
+    reportDiagnosticsLabel: { en: 'Attached automatically:', ko: '자동 첨부:' },
+    reportDiagnostics: { en: 'Attached: {stops} · engine v{rev} · {days} · from {origin} · app {app} · {time} · no photo uploaded', ko: '자동 첨부: {stops} · 엔진 v{rev} · {days} · 출발 {origin} · 앱 {app} · {time} · 사진 미전송' },
+    reportDiagNoStops: { en: 'no recognized stops on screen yet', ko: '아직 화면에 인식된 장소 없음' },
+    reportDaysPlan: { en: '{n}-day plan', ko: '{n}일 일정' },
+    reportDiagAgent: { en: 'Device: {ua}', ko: '기기: {ua}' },
+    reportSubmit: { en: 'Send report', ko: '제보 보내기' },
+    reportSending: { en: 'Sending…', ko: '보내는 중…' },
+    reportSuccess: { en: 'Thanks! Your report was logged so we can fix it.', ko: '감사합니다! 제보가 접수됐어요. 빠르게 고칠게요.' },
+    reportError: { en: 'Couldn’t send your report right now. Check your connection and tap Send report again.', ko: '지금은 제보를 보낼 수 없어요. 연결을 확인하고 다시 보내주세요.' },
+    reportErrorEmail: { en: 'Please check the email address, or leave it empty.', ko: '이메일 주소를 확인하거나 비워 두세요.' },
+    reportEmailFallback: { en: '✉️ Email us instead', ko: '✉️ 이메일로 보내기' }
   };
 
   function isKo() {
@@ -663,19 +715,55 @@
     return str;
   }
 
-  function readLang() {
+  /** Current time in ms. Tests may pin it with window.__KPT_NOW__ to exercise paid mode. */
+  function nowMs() {
     try {
-      var stored = localStorage.getItem(LANG_KEY);
-      if (stored === 'ko' || stored === 'en') return stored;
+      var hook = window.__KPT_NOW__;
+      if (hook != null) {
+        var parsed = typeof hook === 'number' ? hook : Date.parse(String(hook));
+        if (isFinite(parsed)) return parsed;
+      }
     } catch (err) {
-      /* storage can be blocked in private mode */
+      /* ignore */
     }
-    return 'en'; // EN stays the default on first visit
+    return Date.now();
   }
 
-  function writeLang(lang) {
+  /** True while the public Open Beta Free period is active (through 2027-01-15 in Asia/Seoul). */
+  function isOpenBetaFree() {
+    var end = Date.parse(BETA_FREE_UNTIL + 'T23:59:59+09:00');
+    return nowMs() <= end;
+  }
+
+  function urlLangParam() {
     try {
-      localStorage.setItem(LANG_KEY, lang);
+      var params = new URLSearchParams(location.search || '');
+      var v = (params.get('lang') || '').trim().toLowerCase();
+      if (v === 'ko' || v === 'ko-kr' || v === 'kr' || v === 'korean') return 'ko';
+      if (v === 'en' || v === 'en-us' || v === 'english') return 'en';
+    } catch (err) {
+      /* ignore */
+    }
+    return '';
+  }
+
+  /**
+   * English-only public UI: the app is always English unless ?lang=ko is in the URL
+   * (owner-only Korean preview). localStorage is never consulted, so a visitor can
+   * never get stuck on Korean from an earlier visit.
+   */
+  function readLang() {
+    return urlLangParam() === 'ko' ? 'ko' : 'en';
+  }
+
+  /** Keep ?lang=ko in the address bar while the owner previews Korean; remove it on English. */
+  function setUrlLangParam(lang) {
+    try {
+      var params = new URLSearchParams(location.search || '');
+      if (lang === 'ko') params.set('lang', 'ko');
+      else params.delete('lang');
+      var qs = params.toString();
+      history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
     } catch (err) {
       /* ignore */
     }
@@ -797,6 +885,7 @@
       el.setAttribute('label', t(el.getAttribute('data-i18n-label')));
     });
     updateLangToggleUi();
+    updateBetaFreeUi();
   }
 
   function updateLangToggleUi() {
@@ -804,12 +893,34 @@
       var on = btn.getAttribute('data-lang') === state.lang;
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    // English-only public UI: the EN | 한 toggle appears only inside the owner's ?lang=ko preview.
+    var ownerMode = isKo() || !!state.ownerPreview;
+    var toggle = $('#lang-toggle');
+    if (toggle) toggle.classList.toggle('hidden', !ownerMode);
+    var ownerBar = $('#owner-preview-bar');
+    if (ownerBar) ownerBar.classList.toggle('hidden', !ownerMode);
+  }
+
+  /** Apply Open Beta Free copy/visibility (one date flip in BETA_FREE_UNTIL turns this off). */
+  function updateBetaFreeUi() {
+    var betaFree = isOpenBetaFree();
+    var banner = $('#beta-free-banner');
+    if (banner) banner.classList.toggle('hidden', !betaFree);
+    var pricing = $('#planned-pricing');
+    if (pricing) {
+      pricing.classList.toggle('hidden', !betaFree);
+      if (!betaFree) pricing.open = false;
+    }
+    var heroSub = $('.hero-sub');
+    if (heroSub) heroSub.textContent = t(betaFree ? 'heroSubBeta' : 'heroSub');
+    var footerPrice = $('#footer-price');
+    if (footerPrice) footerPrice.textContent = t(betaFree ? 'footerPriceBeta' : 'footerPrice');
+    if (state.reportOpen) renderReportDiagnostics();
   }
 
   /**
-   * Switch the whole UI between EN and 한국어 immediately, without losing state
-   * and without calling the AI API again — every screen re-renders from data
-   * already in memory.
+   * Owner preview only: switch the whole UI between EN and 한국어 immediately, without losing
+   * state and without calling the AI API again — ?lang=ko stays in the URL so a refresh keeps Korean.
    */
   function setLang(lang) {
     if (lang !== 'ko' && lang !== 'en') return;
@@ -818,7 +929,8 @@
       return;
     }
     state.lang = lang;
-    writeLang(lang);
+    if (lang === 'ko') state.ownerPreview = true;
+    setUrlLangParam(lang);
     applyStaticI18n();
     renderApiStatus();
     renderTrialStatus();
@@ -828,6 +940,7 @@
       renderResults();
     }
     if (state.modalOpen) renderPassModal();
+    if (state.reportOpen) renderReportDiagnostics();
     var processing = $('#processing');
     if (processing && !processing.classList.contains('hidden') && state.processingKeys) {
       renderProcessing(state.processingKeys);
@@ -1268,8 +1381,10 @@
     }
   }
 
-  /** Highest itinerary day count unlocked on this device: 1 without a pass, 30 for beta, pass days for paid tiers. */
+  /** Highest itinerary day count unlocked on this device: 1 without a pass, 30 for beta, pass days for paid tiers.
+   *  During Open Beta Free every itinerary length (2–30 d) is free. */
   function passDayLimit() {
+    if (isOpenBetaFree()) return 30;
     if (!state.activePass) return 1;
     if (state.activePass.tier === BETA_TIER) return 30;
     var def = findPass(state.activePass.tier);
@@ -1290,6 +1405,7 @@
   }
 
   function maxPlaces() {
+    if (isOpenBetaFree()) return 60;
     if (!state.activePass) return MAX_PLACES;
     if (state.activePass.tier === BETA_TIER) return 60;
     var def = findPass(state.activePass.tier);
@@ -1306,6 +1422,7 @@
 
   /** Decide whether a batch of photos may be analyzed on the free trial. */
   function checkTrialGate(count) {
+    if (isOpenBetaFree()) return { ok: true, remaining: trialRemaining() };
     if (hasPass()) return { ok: true, remaining: trialRemaining() };
     var remaining = trialRemaining();
     if (remaining <= 0) return { ok: false, reason: 'exhausted', remaining: 0, requested: count };
@@ -1314,6 +1431,7 @@
   }
 
   function consumeTrial(count) {
+    if (isOpenBetaFree()) return;
     if (hasPass()) return;
     state.trialUsed = Math.min(TRIAL_PHOTOS, state.trialUsed + count);
     writeTrialUsed(state.trialUsed);
@@ -1328,11 +1446,13 @@
   function renderTrialStatus() {
     var pass = state.activePass;
     var left = trialRemaining();
+    var betaFree = isOpenBetaFree();
     var bar = $('#trial-bar');
     var textEl = $('#trial-text');
     var dots = $('#trial-dots');
     var btn = $('#btn-view-passes');
     if (bar && textEl) {
+      bar.classList.toggle('hidden', betaFree);
       bar.classList.toggle('trial-unlocked', !!pass);
       bar.classList.toggle('trial-empty', !pass && left === 0);
       bar.setAttribute('data-state', pass ? 'active' : left === 0 ? 'used' : 'trial');
@@ -1353,6 +1473,7 @@
     var rText = $('#results-trial-text');
     var rDots = $('#results-trial-dots');
     if (rBar && rText) {
+      rBar.classList.toggle('hidden', betaFree);
       rBar.classList.toggle('trial-unlocked', !!pass);
       rBar.classList.toggle('trial-empty', !pass && left === 0);
       rBar.setAttribute('data-state', pass ? 'active' : left === 0 ? 'used' : 'trial');
@@ -1374,6 +1495,10 @@
   function renderSettingsPassStatus() {
     var el = $('#settings-pass-status');
     if (!el) return;
+    if (isOpenBetaFree()) {
+      el.textContent = t('settingsOpenBeta');
+      return;
+    }
     if (state.activePass) {
       el.textContent = t('settingsPassActive', { status: passStatusText() });
     } else {
@@ -1757,19 +1882,19 @@
     try {
       var params = new URLSearchParams(location.search || '');
       var changed = false;
-      // ?lang=ko / ?lang=en switches the UI once and is then stripped from the address bar
-      // (the choice is remembered in localStorage). No ?lang= → EN or the stored choice.
+      // English-only public UI. ?lang=ko is an owner-only preview: it stays in the address bar
+      // so a refresh keeps Korean and is never written to localStorage. ?lang=en is just the
+      // public default, so the parameter is stripped from the address bar.
       var langParam = (params.get('lang') || '').trim().toLowerCase();
       if (langParam) {
         if (langParam === 'ko' || langParam === 'ko-kr' || langParam === 'kr' || langParam === 'korean') {
           state.lang = 'ko';
-          writeLang('ko');
+          state.ownerPreview = true;
         } else if (langParam === 'en' || langParam === 'en-us' || langParam === 'english') {
           state.lang = 'en';
-          writeLang('en');
+          params.delete('lang');
+          changed = true;
         }
-        params.delete('lang');
-        changed = true;
       }
       var beta = params.get('beta');
       if (beta === '1' || beta === 'beta' || params.get('pass') === 'beta') {
@@ -1794,10 +1919,10 @@
     }
   }
 
-  function trapModalFocus(ev) {
-    var sheet = $('#pass-sheet');
+  function trapModalFocus(ev, sheetSelector) {
+    var sheet = $(sheetSelector || '#pass-sheet');
     if (!sheet) return;
-    var items = $$('button', sheet).filter(function (el) {
+    var items = $$('button, input, textarea, select, a[href]', sheet).filter(function (el) {
       return !el.disabled && !(el.closest && el.closest('.hidden'));
     });
     if (!items.length) return;
@@ -2557,7 +2682,9 @@
     }
     var hint = $('#multi-day-hint');
     if (hint) {
-      if (!state.activePass) {
+      if (isOpenBetaFree()) {
+        hint.textContent = t('multiDayHintOpenBeta');
+      } else if (!state.activePass) {
         hint.textContent = t('multiDayHintLocked');
       } else if (state.activePass.tier === BETA_TIER) {
         hint.textContent = t('multiDayHintBeta');
@@ -2574,7 +2701,7 @@
       var open = state.mode === 'multi_day' || state.multiOpen;
       panel.classList.toggle('hidden', !open);
       var passBtn = $('#btn-multi-passes');
-      if (passBtn) passBtn.classList.toggle('hidden', !!state.activePass);
+      if (passBtn) passBtn.classList.toggle('hidden', isOpenBetaFree() || !!state.activePass);
     }
   }
 
@@ -3336,7 +3463,7 @@
       sum.textContent = t('expSummary') + (total ? ' · ' + E.formatWon(total) : '');
     }
     var pvn = $('#pass-value-note');
-    if (pvn) pvn.classList.toggle('hidden', !!state.activePass);
+    if (pvn) pvn.classList.toggle('hidden', isOpenBetaFree() || !!state.activePass);
   }
 
   function renderBudget() {
@@ -3918,6 +4045,227 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Issue report sheet (Open Beta feedback, no photo bytes uploaded)    */
+  /* ------------------------------------------------------------------ */
+
+  function reportOriginLabel() {
+    var sel = $('#origin-select');
+    if (sel && sel.options && sel.selectedIndex >= 0) {
+      var txt = String(sel.options[sel.selectedIndex].textContent || '').trim();
+      if (txt) return txt;
+    }
+    return state.origin || '';
+  }
+
+  /** Diagnostics attached to a report: recognized stops + app context, never photos. */
+  function feedbackDiagnostics() {
+    var stops = [];
+    state.places.forEach(function (p) {
+      if (!p.spotId || !state.byId.has(p.spotId)) return;
+      var s = state.byId.get(p.spotId);
+      stops.push({
+        spot_id: s.id,
+        place_name_en: s.name_en || p.name_en || '',
+        place_name_ko: s.name_ko || p.name_ko || '',
+        city: s.city || '',
+        confidence: p.confidence || ''
+      });
+    });
+    if (!stops.length && state.trip && state.trip.plan && Array.isArray(state.trip.plan.stops)) {
+      state.trip.plan.stops.forEach(function (st) {
+        if (!st || !st.spot_id) return;
+        stops.push({
+          spot_id: st.spot_id,
+          place_name_en: st.name_en || '',
+          place_name_ko: st.name_ko || '',
+          city: st.city || '',
+          confidence: ''
+        });
+      });
+    }
+    return {
+      stops: stops,
+      engine_rev: (E && E.ENGINE_REV) || null,
+      origin: state.origin || '',
+      days: state.mode === 'multi_day' ? state.days : 1,
+      mode: state.mode,
+      lang: state.lang,
+      source: state.source,
+      app_version: APP_VERSION,
+      timestamp: new Date().toISOString(),
+      user_agent: (navigator && navigator.userAgent) ? String(navigator.userAgent).slice(0, 300) : ''
+    };
+  }
+
+  function reportSummaryText(diag) {
+    var names = diag.stops.map(function (s) {
+      return (s.place_name_en || s.place_name_ko || s.spot_id) +
+        (s.city || s.confidence ? ' (' + [s.spot_id, s.city, s.confidence].filter(Boolean).join(' · ') + ')' : '');
+    });
+    var stopsText = names.length ? names.join(', ') : t('reportDiagNoStops');
+    var time = '';
+    try {
+      time = new Date(diag.timestamp).toLocaleString(isKo() ? 'ko-KR' : 'en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (err) {
+      time = diag.timestamp;
+    }
+    return t('reportDiagnostics', {
+      stops: stopsText,
+      rev: diag.engine_rev != null ? diag.engine_rev : '?',
+      days: t('reportDaysPlan', { n: diag.days }),
+      origin: reportOriginLabel() || diag.origin || '—',
+      app: diag.app_version,
+      time: time
+    });
+  }
+
+  function renderReportDiagnostics() {
+    var diag = feedbackDiagnostics();
+    var el = $('#report-diagnostics');
+    if (el) el.textContent = reportSummaryText(diag);
+    var ua = $('#report-diagnostics-ua');
+    if (ua) {
+      var shortUa = diag.user_agent ? diag.user_agent.slice(0, 150) + (diag.user_agent.length > 150 ? '…' : '') : '';
+      ua.textContent = shortUa ? t('reportDiagAgent', { ua: shortUa }) : '';
+    }
+    syncReportChips();
+  }
+
+  function syncReportChips() {
+    $$('#report-types .report-type-chip').forEach(function (chip) {
+      var on = chip.getAttribute('data-issue') === state.reportIssue;
+      chip.classList.toggle('selected', on);
+      chip.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  }
+
+  function setReportStatus(text, kind) {
+    var el = $('#report-status');
+    if (!el) return;
+    if (!text) {
+      el.className = 'report-status hidden';
+      el.textContent = '';
+      return;
+    }
+    el.textContent = text;
+    el.className = 'report-status' + (kind ? ' ' + kind : '');
+  }
+
+  function setReportBusy(busy) {
+    state.reportBusy = !!busy;
+    var btn = $('#btn-report-submit');
+    if (!btn) return;
+    btn.disabled = !!busy;
+    btn.setAttribute('aria-busy', busy ? 'true' : 'false');
+    btn.textContent = busy ? t('reportSending') : t('reportSubmit');
+  }
+
+  function openReportModal(triggerEl) {
+    var modal = $('#report-modal');
+    if (!modal) return;
+    state.reportIssue = 'wrong_place';
+    var note = $('#report-note');
+    if (note) note.value = '';
+    var email = $('#report-email');
+    if (email) email.value = '';
+    setReportStatus('', '');
+    setReportBusy(false);
+    var mail = $('#report-mailto');
+    if (mail) mail.classList.add('hidden');
+    renderReportDiagnostics();
+    var active = document.activeElement;
+    state.reportLastFocus = triggerEl || (active && active !== document.body ? active : null);
+    modal.classList.remove('hidden');
+    document.body.classList.add('modal-open');
+    state.reportOpen = true;
+    var sheet = $('#report-sheet');
+    if (sheet) {
+      sheet.scrollTop = 0;
+      if (sheet.focus) {
+        try { sheet.focus(); } catch (err) { /* ignore */ }
+      }
+    }
+  }
+
+  function closeReportModal() {
+    var modal = $('#report-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    modal.classList.add('hidden');
+    if (!state.modalOpen) document.body.classList.remove('modal-open');
+    state.reportOpen = false;
+    var focusEl = state.reportLastFocus;
+    state.reportLastFocus = null;
+    if (focusEl && typeof focusEl.focus === 'function') {
+      try { focusEl.focus(); } catch (err) { /* ignore */ }
+    }
+  }
+
+  function feedbackEndpoint() {
+    // Always send reports to the built-in Worker even when live AI is set to demo mode.
+    return apiUrl(state.apiBase || DEFAULT_API_BASE, '/api/feedback');
+  }
+
+  function submitReport() {
+    if (state.reportBusy) return;
+    var emailEl = $('#report-email');
+    var email = emailEl ? emailEl.value.trim() : '';
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setReportStatus(t('reportErrorEmail'), 'error');
+      if (emailEl) { try { emailEl.focus(); } catch (err) { /* ignore */ } }
+      return;
+    }
+    var noteEl = $('#report-note');
+    var note = noteEl ? noteEl.value.trim().slice(0, 300) : '';
+    var diag = feedbackDiagnostics();
+    var issueType = REPORT_ISSUE_TYPES.indexOf(state.reportIssue) !== -1 ? state.reportIssue : 'wrong_place';
+    var payload = {
+      issue_type: issueType,
+      note: note,
+      email: email,
+      stops: diag.stops,
+      engine_rev: diag.engine_rev,
+      origin: diag.origin,
+      days: diag.days,
+      mode: diag.mode,
+      lang: diag.lang,
+      source: diag.source,
+      app_version: diag.app_version,
+      timestamp: diag.timestamp,
+      user_agent: diag.user_agent
+    };
+    setReportStatus('', '');
+    setReportBusy(true);
+    fetchWithTimeout(
+      feedbackEndpoint(),
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) },
+      12000
+    )
+      .then(function (res) {
+        return res.json().catch(function () { return null; }).then(function (data) { return { res: res, data: data }; });
+      })
+      .then(function (out) {
+        setReportBusy(false);
+        if (!out.res.ok || !out.data || out.data.ok === false) throw new Error('feedback_failed');
+        closeReportModal();
+        toast(t('reportSuccess'), 'success', 4500);
+      })
+      .catch(function () {
+        setReportBusy(false);
+        setReportStatus(t('reportError'), 'error');
+        var mail = $('#report-mailto');
+        if (mail) {
+          var subject = (isKo() ? '[SnapTrip Korea 오류 제보] ' : '[SnapTrip Korea issue report] ') + (note ? note.slice(0, 60) : issueType);
+          var body = (note ? note + '\n\n' : '') +
+            'Issue type: ' + issueType + '\n' +
+            reportSummaryText(diag) + '\n' +
+            (diag.user_agent ? 'Browser: ' + diag.user_agent : '');
+          mail.href = 'mailto:' + FEEDBACK_MAILTO + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+          mail.classList.remove('hidden');
+        }
+      });
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Events                                                              */
   /* ------------------------------------------------------------------ */
 
@@ -3950,7 +4298,36 @@
     });
     $('#btn-paypal').addEventListener('click', startCheckout);
     $('#btn-beta-pass').addEventListener('click', function () { activateBetaPass(); });
+
+    // Issue report sheet wiring
+    var reportBtn = $('#btn-report');
+    if (reportBtn) reportBtn.addEventListener('click', function (ev) { openReportModal(ev.currentTarget); });
+    var reportUploadBtn = $('#btn-report-upload');
+    if (reportUploadBtn) reportUploadBtn.addEventListener('click', function (ev) { openReportModal(ev.currentTarget); });
+    $('#btn-report-close').addEventListener('click', closeReportModal);
+    $('#report-modal').addEventListener('click', function (ev) {
+      if (ev.target === ev.currentTarget) closeReportModal();
+    });
+    $('#report-types').addEventListener('click', function (ev) {
+      var chip = ev.target.closest ? ev.target.closest('.report-type-chip') : null;
+      if (!chip) return;
+      var issue = chip.getAttribute('data-issue');
+      if (REPORT_ISSUE_TYPES.indexOf(issue) === -1) return;
+      state.reportIssue = issue;
+      syncReportChips();
+    });
+    $('#btn-report-submit').addEventListener('click', submitReport);
+
     document.addEventListener('keydown', function (ev) {
+      if (state.reportOpen) {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          closeReportModal();
+          return;
+        }
+        if (ev.key === 'Tab') trapModalFocus(ev, '#report-sheet');
+        return;
+      }
       if (!state.modalOpen) return;
       if (ev.key === 'Escape') {
         ev.preventDefault();

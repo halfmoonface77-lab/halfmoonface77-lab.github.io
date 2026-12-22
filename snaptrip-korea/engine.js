@@ -1656,6 +1656,9 @@ function groupSpotsByCityForItinerary(spots) {
     .map(function (g) { return { city: g.city, spots: orderSpots(g.spots) }; });
 }
 
+/** Flight fragment inside an intercity basis string, e.g. "1 domestic flight (est., no rail link to Jeju) · airfare ₩65,000 + airport transfers ₩20,000". */
+const FLIGHT_BASIS_RE = /(\d+) domestic flights? \(est\., no rail link to Jeju\) · airfare (₩[\d,]+)(?: \+ airport transfers (₩[\d,]+))?/;
+
 /** Sum per-day budgets into one multi-day budget (KRW + USD ranges, combined rows). */
 function combineDayBudgets(dayBudgets, fxRate, opts) {
   const o = opts || {};
@@ -1680,17 +1683,41 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
     (b.rows || []).forEach(function (r) {
       let row = byKey.get(r.key);
       if (!row) {
-        row = { key: r.key, label: r.label, krw_low: 0, krw_high: 0, bases: [] };
+        row = { key: r.key, label: r.label, krw_low: 0, krw_high: 0, bases: [], flight: null };
         byKey.set(r.key, row);
       }
       row.krw_low += r.krw_low;
       row.krw_high += r.krw_high;
-      if (r.basis && row.bases.indexOf(r.basis) === -1) row.bases.push(r.basis);
+      if (r.basis) {
+        // Identical flight bases from two days (e.g. Seoul → Jeju and Jeju → Busan) used to be
+        // deduplicated, so the combined row said "1 domestic flight" while the total charged 2.
+        // Sum the counts and amounts instead, keeping any non-flight (rail) part of the basis.
+        const fm = r.key === 'intercity' ? FLIGHT_BASIS_RE.exec(r.basis) : null;
+        if (fm) {
+          if (!row.flight) row.flight = { count: 0, air: 0, local: 0 };
+          row.flight.count += parseInt(fm[1], 10) || 0;
+          row.flight.air += parseInt(fm[2].replace(/[^\d]/g, ''), 10) || 0;
+          row.flight.local += fm[3] ? (parseInt(fm[3].replace(/[^\d]/g, ''), 10) || 0) : 0;
+          const rest = r.basis.replace(FLIGHT_BASIS_RE, '').replace(/^\s*·\s*/, '').replace(/\s*·\s*$/, '').replace(/\s*·\s*·\s*/g, ' · ').trim();
+          if (rest && row.bases.indexOf(rest) === -1) row.bases.push(rest);
+        } else if (row.bases.indexOf(r.basis) === -1) {
+          row.bases.push(r.basis);
+        }
+      }
     });
   });
   const rows = Array.from(byKey.values()).map(function (r) {
     const lo = Math.max(0, Math.round(r.krw_low));
     const hi = Math.max(lo, Math.round(r.krw_high));
+    let basis;
+    if (r.flight) {
+      const flightText = r.flight.count + ' domestic flight' + (r.flight.count > 1 ? 's' : '') + ' (est., no rail link to Jeju) · airfare ' + formatWon(r.flight.air) +
+        (r.flight.local > 0 ? ' + airport transfers ' + formatWon(r.flight.local) : '');
+      const otherText = r.bases.length > 1 ? r.bases.slice(0, 2).join(' · ') + (r.bases.length > 2 ? ' …' : '') : (r.bases[0] || '');
+      basis = (otherText ? otherText + ' · ' : '') + flightText;
+    } else {
+      basis = r.bases.length > 1 ? r.bases.slice(0, 2).join(' · ') + (r.bases.length > 2 ? ' …' : '') : r.bases[0] || '';
+    }
     return {
       key: r.key,
       label: r.label,
@@ -1698,7 +1725,7 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
       krw_high: hi,
       usd_low: toUsd(lo),
       usd_high: toUsd(hi),
-      basis: r.bases.length > 1 ? r.bases.slice(0, 2).join(' · ') + (r.bases.length > 2 ? ' …' : '') : r.bases[0] || '',
+      basis: basis,
     };
   });
   const krwLow = rows.reduce(function (a, r) { return a + r.krw_low; }, 0);

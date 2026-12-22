@@ -2,7 +2,7 @@
  * Caches the app shell + curated spot database so the PWA opens offline.
  * Never caches /api calls or cross-origin requests (photos never linger in caches).
  */
-const CACHE_NAME = 'snaptrip-korea-shell-v15'; // v15: Kali Day 2 QA — mainland↔Jeju flights (never KTX), 2-day multi-day option, Seongsan/Suwon/Gangneung DB fixes (2026-12-22)
+const CACHE_NAME = 'snaptrip-korea-shell-v16'; // v16: Open Beta Free until 2027-01-15, in-app issue report (/api/feedback), English-only public UI (?lang=ko owner preview) (2026-12-22)
 
 const SHELL_ASSETS = [
   './',

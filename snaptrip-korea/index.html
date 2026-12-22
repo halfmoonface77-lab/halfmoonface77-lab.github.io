@@ -38,7 +38,7 @@
       </span>
     </div>
     <div class="header-actions">
-      <div id="lang-toggle" class="lang-toggle" role="group" aria-label="Language" data-i18n-aria-label="langToggleAria">
+      <div id="lang-toggle" class="lang-toggle hidden" hidden role="group" aria-label="Language" data-i18n-aria-label="langToggleAria">
         <button class="lang-btn" type="button" data-lang="en" aria-pressed="true" aria-label="English">EN</button>
         <button class="lang-btn" type="button" data-lang="ko" aria-pressed="false" aria-label="한국어">한</button>
       </div>
@@ -47,6 +47,15 @@
       </button>
     </div>
   </header>
+
+  <!-- Open Beta Free banner (shown only while the public beta-free period is active) -->
+  <div id="beta-free-banner" class="beta-free-banner hidden" role="status">
+    <span class="beta-free-pill" data-i18n="betaFreeBadge">Open Beta · Free until Jan 15, 2027</span>
+    <span class="beta-free-note" data-i18n="betaFreeNote">Free while we improve accuracy — please report any wrong spots!</span>
+  </div>
+
+  <!-- Owner-only Korean preview (?lang=ko) notice: public visitors only ever see English -->
+  <div id="owner-preview-bar" class="owner-preview-bar hidden" role="note" data-i18n="ownerPreviewBar">👤 Owner preview · 한국어 (public visitors only see English)</div>
 
   <section id="settings-panel" class="settings-panel hidden" aria-label="Settings" data-i18n-aria-label="settingsAria">
     <div class="settings-head">
@@ -107,6 +116,13 @@
 
       <p class="privacy-note" data-i18n="uploadPrivacy">🔒 Your photos stay on this device in demo mode. With live AI turned on, resized copies go to your analysis API and are never stored.</p>
 
+      <p class="report-link-row"><button id="btn-report-upload" class="link-btn" type="button" data-i18n="reportLink">Spotted a wrong place? Report an issue</button></p>
+
+      <details id="planned-pricing" class="planned-pricing hidden">
+        <summary data-i18n="plannedPricingTitle">Planned launch pricing (after Jan 15, 2027)</summary>
+        <p data-i18n="plannedPricingBody">Everything is free during Open Beta — no payment needed. After the beta, Travel Passes will be one-time purchases: 3-Day $2.99 · 5-Day $4.99 · 7-Day $6.99 · 15-Day $9.99 · 30-Day $14.99.</p>
+      </details>
+
       <div class="sample-block">
         <p class="sample-caption" data-i18n="sampleCaption">No photo? Try a free sample — doesn’t use trial photos.</p>
         <div class="sample-row" role="group" aria-label="Sample photo sets" data-i18n-aria-label="sampleRowAria">
@@ -145,7 +161,10 @@
           <p class="eyebrow" id="results-eyebrow" data-i18n="resultsEyebrow">Your photo is…</p>
           <h2 id="results-title" data-i18n="resultsTitle">Your photo trip plan</h2>
         </div>
-        <button id="btn-restart" class="btn btn-ghost btn-small" type="button" data-i18n="startOver">↺ Start over</button>
+        <div class="results-head-actions">
+          <button id="btn-report" class="btn btn-ghost btn-small report-btn" type="button" data-i18n="reportBtn">⚠️ Report an issue</button>
+          <button id="btn-restart" class="btn btn-ghost btn-small" type="button" data-i18n="startOver">↺ Start over</button>
+        </div>
       </div>
 
       <div id="mode-toggle" class="mode-toggle" role="group" aria-label="Plan length" data-i18n-aria-label="planLengthAria">
@@ -295,7 +314,7 @@
       <footer class="app-footer">
         <p data-i18n="footerNote">Estimates only — admission fees, meal costs, opening hours, closed days and travel times are planning estimates based on 2026 data and can change without notice. Check official sites before you go. 1 USD ≈ ₩1,450.</p>
         <p class="footer-brand" data-i18n="footerBrand">Korea travel guides, food maps and cheat sheets by K-Culture Insider · SnapTrip Korea</p>
-        <p class="footer-price" data-i18n="footerPrice">SnapTrip Korea · Try 3 photos free — then Travel Passes from $2.99 (₩4,500) to $14.99 (₩21,900), one-time.</p>
+        <p id="footer-price" class="footer-price" data-i18n="footerPrice">SnapTrip Korea · Try 3 photos free — then Travel Passes from $2.99 (₩4,500) to $14.99 (₩21,900), one-time.</p>
       </footer>
     </section>
   </main>
@@ -342,6 +361,43 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- ============================ ISSUE REPORT SHEET ============================ -->
+  <div id="report-modal" class="modal-backdrop hidden">
+    <section id="report-sheet" class="pass-sheet report-sheet" role="dialog" aria-modal="true" aria-labelledby="report-title" tabindex="-1">
+      <div class="pass-head">
+        <div>
+          <p class="eyebrow" data-i18n="reportEyebrow">Help us fix mistakes</p>
+          <h2 id="report-title" data-i18n="reportTitle">Report an issue</h2>
+        </div>
+        <button id="btn-report-close" class="icon-btn small" type="button" aria-label="Close issue report" data-i18n-aria-label="reportCloseAria">✕</button>
+      </div>
+      <div class="pass-body report-body">
+        <p class="field-label" id="report-type-label" data-i18n="reportTypeLabel">What’s wrong?</p>
+        <div id="report-types" class="report-types" role="radiogroup" aria-labelledby="report-type-label">
+          <button type="button" class="chip report-type-chip selected" data-issue="wrong_place" role="radio" aria-checked="true" data-i18n="reportTypeWrongPlace">Wrong place</button>
+          <button type="button" class="chip report-type-chip" data-issue="transport_cost" role="radio" aria-checked="false" data-i18n="reportTypeTransportCost">Transport or cost issue</button>
+          <button type="button" class="chip report-type-chip" data-issue="hours_fee" role="radio" aria-checked="false" data-i18n="reportTypeHoursFee">Hours or fee error</button>
+          <button type="button" class="chip report-type-chip" data-issue="other" role="radio" aria-checked="false" data-i18n="reportTypeOther">Other</button>
+        </div>
+        <label class="field-label" for="report-note" data-i18n="reportNoteLabel">Correct place or short note (optional)</label>
+        <input id="report-note" class="text-input" type="text" maxlength="300" autocomplete="off" placeholder="e.g. “Actually Jeonju Hanok Village”" data-i18n-placeholder="reportNotePlaceholder">
+        <label class="field-label" for="report-email" data-i18n="reportEmailLabel">Contact email (optional)</label>
+        <input id="report-email" class="text-input" type="email" maxlength="120" inputmode="email" autocomplete="email" spellcheck="false" placeholder="you@example.com — for beta updates / launch thank-you" data-i18n-placeholder="reportEmailPlaceholder">
+        <p class="report-privacy" data-i18n="reportPrivacy">No photo is uploaded with this report. Only the place names and app diagnostics below are sent.</p>
+        <div class="report-diag-box">
+          <p class="report-diag-label" data-i18n="reportDiagnosticsLabel">Attached automatically:</p>
+          <p id="report-diagnostics" class="report-diagnostics"></p>
+          <p id="report-diagnostics-ua" class="report-diagnostics-ua"></p>
+        </div>
+        <p id="report-status" class="report-status hidden" role="status" aria-live="polite"></p>
+        <div class="report-actions">
+          <button id="btn-report-submit" class="btn btn-primary btn-xl" type="button" data-i18n="reportSubmit">Send report</button>
+          <a id="report-mailto" class="btn btn-ghost btn-small hidden" href="#" data-i18n="reportEmailFallback">✉️ Email us instead</a>
+        </div>
+      </div>
+    </section>
+  </div>
 
   <script>
     // When a newly deployed service worker takes over this page, reload once so the
