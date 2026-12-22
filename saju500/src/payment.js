@@ -78,9 +78,14 @@ function writeUnlocks(data) {
 
 export function makeOrderId(productId) {
   const rand =
-    (typeof crypto !== 'undefined' && crypto.randomUUID && crypto.randomUUID().replace(/-/g, '').slice(0, 12)) ||
-    Math.random().toString(36).slice(2, 14);
-  return `saju500-${productId}-${Date.now()}-${rand}`;
+    (typeof crypto !== 'undefined' && crypto.randomUUID && crypto.randomUUID().replace(/-/g, '').slice(0, 6)) ||
+    Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+  // KG이니시스(INIStdPay) 주문번호(oid)는 40자까지만 받는다 — 넘치면 상품명 부분을 줄여 맞춘다.
+  // saju500- (8) + productId + -시각(14) + -난수(7) ≤ 40
+  const tail = `-${Date.now()}-${rand}`;
+  const room = 40 - 'saju500-'.length - tail.length;
+  const slug = String(productId).slice(0, room);
+  return `saju500-${slug}${tail}`;
 }
 
 /** 이미 열람한 질문인지 */
