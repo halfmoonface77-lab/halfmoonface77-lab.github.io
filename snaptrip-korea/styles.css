@@ -3118,3 +3118,10 @@ body.modal-open {
   .report-diag-box { background: var(--surface-2); }
   .report-diagnostics { color: var(--ink); }
 }
+
+/* Mobile results header: keep the title on its own row; Report an issue + Start over sit below it */
+@media (max-width: 520px) {
+  .results-head { flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+  .results-head > div:first-child { flex: 1 1 100%; min-width: 0; }
+  .results-head-actions { width: 100%; justify-content: flex-start; }
+}

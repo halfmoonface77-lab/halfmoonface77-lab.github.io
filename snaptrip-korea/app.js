@@ -663,6 +663,7 @@
     betaFreeBadge: { en: 'Open Beta · Free until Jan 15, 2027', ko: '오픈 베타 · 2027년 1월 15일까지 무료' },
     betaFreeNote: { en: 'Free while we improve accuracy — please report any wrong spots!', ko: '정확도를 높이는 동안 무료예요 — 틀린 장소가 보이면 알려주세요!' },
     heroSubBeta: { en: 'Photo → the place, costs & route. Free during Open Beta.', ko: '사진 한 장 → 장소·비용·동선. 오픈 베타 동안 무료.' },
+    sampleCaptionBeta: { en: 'No photo? Try a free sample — free during Open Beta.', ko: '사진이 없나요? 무료 샘플 — 오픈 베타 동안 무료.' },
     footerPriceBeta: { en: 'SnapTrip Korea · Open Beta — every feature free until Jan 15, 2027. Planned launch passes from $2.99 (₩4,500) to $14.99 (₩21,900), one-time.', ko: 'SnapTrip Korea · 오픈 베타 — 2027년 1월 15일까지 모든 기능 무료. 정식 출시 패스는 $2.99(₩4,500)~$14.99(₩21,900) 1회 결제 예정.' },
     plannedPricingTitle: { en: 'Planned launch pricing (after Jan 15, 2027)', ko: '정식 출시 예정 가격 (2027년 1월 15일 이후)' },
     plannedPricingBody: { en: 'Everything is free during Open Beta — no payment needed. After the beta, Travel Passes will be one-time purchases: 3-Day $2.99 · 5-Day $4.99 · 7-Day $6.99 · 15-Day $9.99 · 30-Day $14.99.', ko: '오픈 베타 동안에는 결제 없이 모든 기능이 무료예요. 베타가 끝나면 3일 $2.99 · 5일 $4.99 · 7일 $6.99 · 15일 $9.99 · 30일 $14.99 1회 결제 패스로 운영될 예정이에요.' },
@@ -913,6 +914,8 @@
     }
     var heroSub = $('.hero-sub');
     if (heroSub) heroSub.textContent = t(betaFree ? 'heroSubBeta' : 'heroSub');
+    var sampleCaption = $('.sample-caption');
+    if (sampleCaption) sampleCaption.textContent = t(betaFree ? 'sampleCaptionBeta' : 'sampleCaption');
     var footerPrice = $('#footer-price');
     if (footerPrice) footerPrice.textContent = t(betaFree ? 'footerPriceBeta' : 'footerPrice');
     if (state.reportOpen) renderReportDiagnostics();
