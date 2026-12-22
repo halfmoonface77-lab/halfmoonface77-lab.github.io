@@ -23,7 +23,7 @@
  * 1 USD ≈ 1,450 KRW (planning estimate only).
  */
 
-const ENGINE_REV = 2;
+const ENGINE_REV = 3;
 
 const FX_USD_KRW = 1450;
 
@@ -100,7 +100,30 @@ const RAIL_ROUTES = {
   'Seoul|Yeosu': { minutes: 170, krw: 45400 },
   'Mokpo|Seoul': { minutes: 150, krw: 48000 },
   'Andong|Seoul': { minutes: 112, krw: 27700 },
+  // No direct KTX on this corridor: Korail ITX-Maum / ITX-Saemaeul, 2 h 32 min, ₩22,500 (Dec 2026 timetable).
+  'Jeonju|Suwon': { minutes: 152, krw: 22500, service: 'ITX-Maum' },
 };
+
+/**
+ * Jeju is an island with no railway station: mainland ↔ Jeju legs fly from the nearest
+ * mainland airport (or Jeju Airport) and never route as KTX / intercity rail.
+ * `flight_min` = typical non-stop flight time to/from Jeju; fares use DOMESTIC_FLIGHT_KRW.
+ */
+const JEJU_AIRPORT = { name_en: 'Jeju Airport', name_ko: '제주공항', lat: 33.5104, lng: 126.4914 };
+const MAINLAND_AIRPORTS = [
+  { city: 'Seoul', name_en: 'Gimpo Airport (GMP)', name_ko: '김포공항', lat: 37.5587, lng: 126.7906, flight_min: 70 },
+  { city: 'Busan', name_en: 'Gimhae Airport (PUS)', name_ko: '김해공항', lat: 35.1795, lng: 128.9382, flight_min: 60 },
+  { city: 'Cheongju', name_en: 'Cheongju Airport (CJJ)', name_ko: '청주공항', lat: 36.7166, lng: 127.4991, flight_min: 60 },
+  { city: 'Daegu', name_en: 'Daegu Airport (TAE)', name_ko: '대구공항', lat: 35.8941, lng: 128.6589, flight_min: 60 },
+  { city: 'Gwangju', name_en: 'Gwangju Airport (KWJ)', name_ko: '광주공항', lat: 35.1264, lng: 126.8085, flight_min: 50 },
+  { city: 'Muan', name_en: 'Muan Airport (MWX)', name_ko: '무안공항', lat: 34.9913, lng: 126.3828, flight_min: 45 },
+  { city: 'Yeosu', name_en: 'Yeosu Airport (RSU)', name_ko: '여수공항', lat: 34.8423, lng: 127.6167, flight_min: 40 },
+  { city: 'Sacheon', name_en: 'Sacheon Airport (HIN)', name_ko: '사천공항', lat: 35.0885, lng: 128.0716, flight_min: 55 },
+  { city: 'Pohang', name_en: 'Pohang-Gyeongju Airport (KPO)', name_ko: '포항경주공항', lat: 35.9879, lng: 129.4203, flight_min: 70 },
+  { city: 'Yangyang', name_en: 'Yangyang Airport (YNY)', name_ko: '양양공항', lat: 38.0613, lng: 128.6692, flight_min: 75 }
+];
+const AIRPORT_BUFFER_MIN = 90;
+const DOMESTIC_FLIGHT_KRW = 65000;
 
 const HALF_DAY_MINUTES = 270;
 const FULL_DAY_MAX_STOPS = 7;
@@ -204,6 +227,9 @@ function openCloseMinutes(openHours, dateStr) {
   const text = String(openHours || '');
   if (!text) return null;
   const rangeRe = /(\d{1,2}):(\d{2})\s*[-\u2013\u2014~]\s*(\d{1,2}):(\d{2})/g;
+  // "Open 24 hours ..." (e.g. Suwon's fortress walls, with a separate ticketed palace note)
+  // means the place never closes, so no closing-time warning applies.
+  if (/^\s*open\s*24\s*hours\b/i.test(text)) return null;
   if (/24\s*h/i.test(text) && !rangeRe.test(text)) return null;
   rangeRe.lastIndex = 0;
   const month = monthOfDate(dateStr);
@@ -531,6 +557,7 @@ function ktxLegBetween(from, to, spotDistanceKm) {
   const railKm = fromStation && toStation ? round1(haversineKm(fromStation, toStation)) : round1(spotDistanceKm);
   const routeKey = [from.city || '?', to.city || '?'].sort().join('|');
   const route = RAIL_ROUTES[routeKey] || null;
+  const service = route && route.service ? route.service : 'KTX';
   const railMinutes = route && route.minutes
     ? route.minutes
     : Math.max(25, Math.round((railKm / FARES.rail_speed_kmh) * 60 + FARES.rail_overhead_min));
@@ -544,12 +571,13 @@ function ktxLegBetween(from, to, spotDistanceKm) {
   const fare = railKrw + access.fare_krw + egress.fare_krw;
   const fromStationName = fromStation ? fromStation.name : (from.city || 'City') + ' station (est.)';
   const toStationName = toStation ? toStation.name : (to.city || 'City') + ' station (est.)';
-  const detail = fromStationName + ' → ' + toStationName + ' · KTX ~' + formatDurationText(railMinutes) +
+  const serviceNote = service !== 'KTX' ? ' (est., no direct KTX)' : '';
+  const detail = fromStationName + ' → ' + toStationName + ' · ' + service + ' ~' + formatDurationText(railMinutes) + serviceNote +
     ' (+ ' + accessMin + ' min from ' + (from.name_en || 'start') + ' to station, ' + waitMin + ' min wait, ' +
     egressMin + ' min from station to ' + (to.name_en || 'stop') + ')';
   return {
     mode: 'ktx',
-    label: 'KTX / intercity train',
+    label: service === 'KTX' ? 'KTX / intercity train' : service + ' / intercity train',
     minutes: minutes,
     fare_krw: round100(fare),
     taxi_krw: null,
@@ -558,6 +586,7 @@ function ktxLegBetween(from, to, spotDistanceKm) {
     rail_distance_km: railKm,
     rail_minutes: railMinutes,
     rail_krw: railKrw,
+    rail_service: service,
     access_min: accessMin,
     access_krw: access.fare_krw,
     egress_min: egressMin,
@@ -565,6 +594,103 @@ function ktxLegBetween(from, to, spotDistanceKm) {
     rail_wait_min: waitMin,
     from_station: fromStationName,
     to_station: toStationName,
+    detail: detail,
+    from_id: from.id,
+    to_id: to.id,
+    from_name: from.name_en,
+    to_name: to.name_en,
+  };
+}
+
+/** True when a spot is on Jeju Island (city "Jeju" or coordinates inside the island). */
+function isJejuSpot(spot) {
+  if (!spot) return false;
+  if (spot.city === 'Jeju') return true;
+  return hasCoords(spot) && spot.lat >= 33.0 && spot.lat <= 33.7 && spot.lng >= 126.1 && spot.lng <= 127.0;
+}
+
+/** Nearest mainland airport with flights to Jeju (by straight-line distance). */
+function nearestMainlandAirport(spot) {
+  if (!hasCoords(spot)) return MAINLAND_AIRPORTS[0];
+  let best = MAINLAND_AIRPORTS[0];
+  let bestKm = Infinity;
+  MAINLAND_AIRPORTS.forEach(function (a) {
+    const km = haversineKm(spot, a);
+    if (km < bestKm) {
+      bestKm = km;
+      best = a;
+    }
+  });
+  return best;
+}
+
+/** Trip from a stop to its airport: walk (≤1.2 km), subway/bus (≤15 km) or an airport limousine/bus (longer). */
+function airportTransferInfo(spot, airport) {
+  if (!hasCoords(spot) || !airport) {
+    return { minutes: 60, fare_krw: 10000, mode: 'transit', km: null, detail: 'airport transfer (estimate)' };
+  }
+  const km = round1(haversineKm(spot, airport));
+  if (km <= FARES.max_walk_km) {
+    return { minutes: Math.max(4, Math.round((km / FARES.walk_speed_kmh) * 60)), fare_krw: 0, mode: 'walk', km: km, detail: 'walk ' + km + ' km' };
+  }
+  const roadKm = km * 1.25;
+  if (km <= 15) {
+    return {
+      minutes: Math.round(FARES.subway_overhead_min + (roadKm / FARES.subway_speed_kmh) * 60),
+      fare_krw: localAccessFare(spot.city || ''),
+      mode: 'transit', km: km, detail: 'subway/bus ' + km + ' km'
+    };
+  }
+  return {
+    minutes: Math.round(15 + (roadKm / 45) * 60),
+    fare_krw: 10000,
+    mode: 'bus', km: km, detail: 'airport bus/limousine ' + km + ' km'
+  };
+}
+
+/**
+ * Mainland ↔ Jeju leg: domestic flight from the nearest mainland airport (e.g. Gimpo →
+ * Jeju ~70 min) + local transfers + check-in buffer. Jeju has no railway station, so this
+ * leg is never priced or labelled as KTX (one-way standard fare estimate ₩65,000).
+ */
+function flightLegBetween(from, to, spotDistanceKm) {
+  const fromIsland = isJejuSpot(from);
+  const depAirport = fromIsland ? JEJU_AIRPORT : nearestMainlandAirport(from);
+  const arrAirport = fromIsland ? nearestMainlandAirport(to) : JEJU_AIRPORT;
+  const access = airportTransferInfo(from, depAirport);
+  const egress = airportTransferInfo(to, arrAirport);
+  const flightMin = fromIsland ? arrAirport.flight_min : depAirport.flight_min;
+  const flightKrw = DOMESTIC_FLIGHT_KRW;
+  const waitMin = AIRPORT_BUFFER_MIN;
+  const minutes = access.minutes + waitMin + flightMin + egress.minutes;
+  const fare = flightKrw + access.fare_krw + egress.fare_krw;
+  const depName = depAirport.name_en;
+  const arrName = arrAirport.name_en;
+  const detail = depName + ' → ' + arrName + ' · flight ~' + formatDurationText(flightMin) + ' (' + formatWon(flightKrw) + ' est.)' +
+    ' · Jeju has no rail link — fly, not KTX' +
+    ' (+ ' + access.minutes + ' min from ' + (from.name_en || 'start') + ' to ' + depName + ', ' + waitMin + ' min check-in, ' +
+    egress.minutes + ' min from ' + arrName + ' to ' + (to.name_en || 'stop') + ')';
+  return {
+    mode: 'flight',
+    label: 'Domestic flight (est.)',
+    minutes: minutes,
+    fare_krw: round100(fare),
+    taxi_krw: null,
+    taxi_minutes: null,
+    distance_km: round1(spotDistanceKm),
+    flight_krw: flightKrw,
+    flight_minutes: flightMin,
+    access_min: access.minutes,
+    access_krw: access.fare_krw,
+    egress_min: egress.minutes,
+    egress_krw: egress.fare_krw,
+    transfer_krw: egress.fare_krw,
+    transfer_min: egress.minutes,
+    rail_wait_min: waitMin,
+    from_airport: depName,
+    to_airport: arrName,
+    from_station: depName,
+    to_station: arrName,
     detail: detail,
     from_id: from.id,
     to_id: to.id,
@@ -595,8 +721,13 @@ function legBetween(from, to) {
   }
   const distance = round1(haversineKm(from, to));
   const sameCity = !from.city || !to.city || from.city === to.city;
+  const fromJeju = isJejuSpot(from);
+  const toJeju = isJejuSpot(to);
 
-  if (!sameCity || distance > FARES.ktx_threshold_km) {
+  // One end on Jeju Island, the other on the mainland: fly (Jeju has no rail station).
+  if (fromJeju !== toJeju) return flightLegBetween(from, to, distance);
+  // Both ends on Jeju: island buses/taxis only — never a train, even between far-apart spots.
+  if (!(fromJeju && toJeju) && (!sameCity || distance > FARES.ktx_threshold_km)) {
     return ktxLegBetween(from, to, distance);
   }
 
@@ -614,6 +745,24 @@ function legBetween(from, to) {
       taxi_minutes: taxiMinutes,
       distance_km: distance,
       detail: distance + ' km on foot',
+      from_id: from.id,
+      to_id: to.id,
+      from_name: from.name_en,
+      to_name: to.name_en,
+    };
+  }
+
+  if (fromJeju && toJeju) {
+    // Jeju Island has no railway: long hops across the island run by island bus / taxi.
+    return {
+      mode: 'bus',
+      label: 'Bus',
+      minutes: Math.round(FARES.subway_overhead_min + (roadKm / 35) * 60),
+      fare_krw: localAccessFare('Jeju'),
+      taxi_krw: taxiKrw,
+      taxi_minutes: taxiMinutes,
+      distance_km: distance,
+      detail: 'Jeju island bus ~' + distance + ' km (no rail on the island)',
       from_id: from.id,
       to_id: to.id,
       from_name: from.name_en,
@@ -989,40 +1138,29 @@ function originLegTo(originId, firstSpot, options) {
     return icnArrivalLeg('icn', origin, firstSpot, profile, opts);
   }
   if (originId === 'jeju' && firstSpot.city !== 'Jeju') {
-    // Jeju has no rail link: fly to Gimpo (Seoul) / Gimhae (Busan) or the nearest airport, then local transfer.
-    const destAirports = {
-      Seoul: { name_en: 'Gimpo Airport', name_ko: '김포공항', lat: 37.5587, lng: 126.7906 },
-      Busan: { name_en: 'Gimhae Airport', name_ko: '김해공항', lat: 35.1795, lng: 128.9382 }
-    };
-    const dest = destAirports[firstSpot.city] || { name_en: firstSpot.city + ' Airport', name_ko: '', lat: firstSpot.lat, lng: firstSpot.lng };
-    const access = stationAccessInfo(firstSpot, dest);
-    const flightKrw = profile.key === 'budget' ? 45000 : profile.key === 'luxury' ? 110000 : 65000;
-    const minutes = 90 + 70 + access.minutes;
-    const fare = flightKrw + access.fare_krw;
-    return {
-      mode: 'flight',
+    // Jeju has no rail link: fly to the mainland airport closest to the stop, then local transfer.
+    const jejuSynth = { id: 'origin-jeju', name_en: origin.name_en, name_ko: origin.name_ko, city: 'Jeju', lat: origin.lat, lng: origin.lng, nearest_station: origin.nearest_station };
+    const leg = applyStyleToOriginLeg(flightLegBetween(jejuSynth, firstSpot, round1(haversineKm(origin, firstSpot))), profile);
+    return Object.assign(leg, {
       origin: true,
       origin_id: originId,
       origin_group: origin.type,
       overseas: false,
       label: 'Domestic flight + transfer',
-      minutes: minutes,
-      fare_krw: round100(fare),
-      taxi_krw: null,
-      taxi_minutes: null,
-      distance_km: round1(haversineKm(origin, firstSpot)),
-      flight_krw: flightKrw,
-      flight_minutes: 70,
-      transfer_krw: access.fare_krw,
-      transfer_min: access.minutes,
+      // Already at Jeju Airport: no transfer to the departure airport needed.
+      minutes: leg.minutes - leg.access_min,
+      fare_krw: round100(leg.flight_krw + leg.egress_krw),
+      access_min: 0,
+      access_krw: 0,
       from_id: 'origin-jeju',
-      to_id: firstSpot.id,
       from_name: origin.name_en,
       from_name_ko: origin.name_ko,
       to_name: firstSpot.name_en,
       to_name_ko: firstSpot.name_ko || '',
-      detail: origin.name_en + ' → ' + dest.name_en + ' · flight ~70 min (' + formatWon(flightKrw) + ') + ' + access.minutes + ' min local transfer to ' + firstSpot.name_en
-    };
+      detail: origin.name_en + ' → ' + leg.to_airport + ' · flight ~' + formatDurationText(leg.flight_minutes) +
+        ' (' + formatWon(leg.flight_krw) + ' est.) · Jeju has no rail link' +
+        ' (+ ' + leg.rail_wait_min + ' min check-in, ' + leg.egress_min + ' min from ' + leg.to_airport + ' to ' + firstSpot.name_en + ')'
+    });
   }
   const synth = { id: 'origin-' + originId, name_en: origin.name_en, name_ko: origin.name_ko, city: origin.city, lat: origin.lat, lng: origin.lng, nearest_station: origin.nearest_station || origin.name_en };
   const leg = applyStyleToOriginLeg(legBetween(synth, firstSpot), profile);
@@ -1294,6 +1432,7 @@ function buildBudget(plan, options) {
       taxi_leg_count: 0,
       taxi_excludes_intercity: false,
       ktx_leg_count: 0,
+      flight_leg_count: 0,
       last_mile_krw: 0,
       meal_count: 0,
       style: styleKey,
@@ -1391,18 +1530,43 @@ function buildBudget(plan, options) {
   }
 
   const ktxLegs = legs.filter(function (l) { return l.mode === 'ktx' || l.mode === 'flight'; });
+  const railLegs = ktxLegs.filter(function (l) { return l.mode === 'ktx'; });
+  const airLegs = ktxLegs.filter(function (l) { return l.mode === 'flight'; });
+  const flightLegCount = airLegs.length;
   if (ktxLegs.length) {
     const mult = profile.ktx_multiplier || 1;
-    const ktxTotal = round100(ktxLegs.reduce(function (a, l) {
-      const rail = l.rail_krw ? round100(l.rail_krw * mult) : (l.fare_krw || 0);
-      const local = (l.access_krw || 0) + (l.egress_krw || 0);
-      return a + rail + local + (l.flight_krw ? 0 : 0);
-    }, 0));
-    const railTotal = ktxLegs.reduce(function (a, l) { return a + (l.rail_krw ? round100(l.rail_krw * mult) : (l.flight_krw || l.fare_krw || 0)); }, 0);
-    const localTotal = Math.max(0, ktxTotal - railTotal);
-    const ktxBasis = ktxLegs.length + (mult > 1 ? ' KTX first-class ride' : ' KTX ride') + (ktxLegs.length > 1 ? 's' : '') + ' \u00B7 rail ' + formatWon(railTotal) +
-      (localTotal > 0 ? ' + station transfers ' + formatWon(localTotal) + ' (subway/bus to and from the stations)' : '');
-    addRow('intercity', mult > 1 ? 'KTX first class' : 'KTX / intercity', ktxTotal, ktxTotal, ktxBasis);
+    const railMultOf = function (l) { return l.rail_service && l.rail_service !== 'KTX' ? 1 : mult; };
+    const railTotal = railLegs.reduce(function (a, l) { return a + (l.rail_krw ? round100(l.rail_krw * railMultOf(l)) : 0); }, 0);
+    const railLocalRaw = railLegs.reduce(function (a, l) { return a + (l.access_krw || 0) + (l.egress_krw || 0); }, 0);
+    const airTotal = airLegs.reduce(function (a, l) { return a + (l.flight_krw || 0); }, 0);
+    const airLocal = airLegs.reduce(function (a, l) { return a + (l.access_krw || 0) + (l.egress_krw || 0); }, 0);
+    const ktxTotal = round100(railTotal + railLocalRaw + airTotal + airLocal);
+    // Pure-KTX rows keep the earlier basis wording (station transfers = total − rail).
+    const railLocal = airLegs.length ? railLocalRaw : Math.max(0, ktxTotal - railTotal - airTotal);
+    const allKtxRail = railLegs.every(function (l) { return !l.rail_service || l.rail_service === 'KTX'; });
+    const firstClass = mult > 1 && railLegs.length > 0 && allKtxRail;
+    let label;
+    if (flightLegCount && !railLegs.length) label = 'Domestic flight';
+    else if (flightLegCount) label = firstClass ? 'KTX first class + flight' : 'KTX / flight';
+    else label = firstClass ? 'KTX first class' : 'KTX / intercity';
+    const basisParts = [];
+    if (railLegs.length) {
+      let lead;
+      if (firstClass) lead = railLegs.length + ' KTX first-class ride' + (railLegs.length > 1 ? 's' : '');
+      else if (allKtxRail) lead = railLegs.length + ' KTX ride' + (railLegs.length > 1 ? 's' : '');
+      else {
+        const counts = {};
+        railLegs.forEach(function (l) { const sv = l.rail_service || 'KTX'; counts[sv] = (counts[sv] || 0) + 1; });
+        lead = Object.keys(counts).map(function (sv) { return counts[sv] + ' ' + sv + ' ride' + (counts[sv] > 1 ? 's' : ''); }).join(' + ');
+      }
+      basisParts.push(lead + ' \u00B7 rail ' + formatWon(railTotal) +
+        (railLocal > 0 ? ' + station transfers ' + formatWon(railLocal) + ' (subway/bus to and from the stations)' : ''));
+    }
+    if (flightLegCount) {
+      basisParts.push(flightLegCount + ' domestic flight' + (flightLegCount > 1 ? 's' : '') + ' (est., no rail link to Jeju) \u00B7 airfare ' + formatWon(airTotal) +
+        (airLocal > 0 ? ' + airport transfers ' + formatWon(airLocal) : ''));
+    }
+    addRow('intercity', label, ktxTotal, ktxTotal, basisParts.join(' \u00B7 '));
   }
 
   // 4) Origin leg → first stop (AREX / taxi / KTX / walk / subway)
@@ -1447,7 +1611,8 @@ function buildBudget(plan, options) {
     taxi_alternative_krw: taxiAlt,
     taxi_leg_count: taxiLegs.length,
     taxi_excludes_intercity: ktxLegs.length > 0,
-    ktx_leg_count: ktxLegs.length,
+    ktx_leg_count: railLegs.length,
+    flight_leg_count: flightLegCount,
     last_mile_krw: lastMileTotal,
     last_mile_buses: lastMile,
     meal_count: mealCount,
@@ -1500,6 +1665,7 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
   let taxiAlt = 0;
   let taxiLegCount = 0;
   let ktxLegCount = 0;
+  let flightLegCount = 0;
   let lastMileKrw = 0;
   let mealCount = 0;
   const toUsd = function (v) { return Math.round(v / fxRate); };
@@ -1508,6 +1674,7 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
     taxiAlt += b.taxi_alternative_krw || 0;
     taxiLegCount += b.taxi_leg_count || 0;
     ktxLegCount += b.ktx_leg_count || 0;
+    flightLegCount += b.flight_leg_count || 0;
     lastMileKrw += b.last_mile_krw || 0;
     mealCount += b.meal_count || 0;
     (b.rows || []).forEach(function (r) {
@@ -1548,8 +1715,9 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
     },
     taxi_alternative_krw: taxiAlt,
     taxi_leg_count: taxiLegCount,
-    taxi_excludes_intercity: ktxLegCount > 0,
+    taxi_excludes_intercity: ktxLegCount + flightLegCount > 0,
     ktx_leg_count: ktxLegCount,
+    flight_leg_count: flightLegCount,
     last_mile_krw: lastMileKrw,
     meal_count: mealCount,
     style: styleKey,
@@ -1785,6 +1953,8 @@ global.KPTEngine = Object.freeze({
   FARES,
   RAIL_STATIONS,
   RAIL_ROUTES,
+  JEJU_AIRPORT,
+  MAINLAND_AIRPORTS,
   ORIGINS,
   FLIGHT_ESTIMATES_USD,
   BUDGET_STYLES,
@@ -1827,7 +1997,11 @@ global.KPTEngine = Object.freeze({
   localAccessFare,
   taxiFareKrw,
   stationAccessInfo,
+  isJejuSpot,
+  nearestMainlandAirport,
+  airportTransferInfo,
   ktxLegBetween,
+  flightLegBetween,
   legBetween,
   stationBusRideInfo,
   addDaysIso,

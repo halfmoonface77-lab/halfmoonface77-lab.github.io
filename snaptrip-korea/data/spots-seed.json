@@ -2261,7 +2261,7 @@
  {
   "id": "suwon-hwaseong-fortress",
   "name_en": "Suwon Hwaseong Fortress",
-  "name_ko": null,
+  "name_ko": "수원 화성",
   "city": "Suwon",
   "category": "landmark",
   "lat": 37.2871202,
@@ -2269,11 +2269,11 @@
   "admission_krw": 0,
   "avg_food_krw": null,
   "duration_min": null,
-  "open_hours": "09:00–18:00 year-round (November–February same hours)",
+  "open_hours": "Open 24 hours year-round — fortress walls, gates and Banghwasuryujeong pavilion (free). Hwaseong Haenggung palace inside: 09:00–18:00 (last entry 17:30; ₩2,000 adult)",
   "closed_days": null,
   "closed_weekdays": [],
   "nearest_station": "Suwon Station (Line 1), Exit 4 → bus 11, 13 or 13-4 to Hwaseong Haenggung; from Jamsil Exit 6 Red Bus 1007; Sadang Exit 4 Red Bus 7770 then city bus 36/25/27/62-1/8; Gangnam Exit 5 Red Bus 3000 to Paldalmun",
-  "tips_en": "Walking the wall and passing its gates is free; the paid attraction inside is Hwaseong Haenggung (₩2,000 adult). UNESCO World Heritage Site (1997); wall about 5.7 km long, roughly 6 m high, with four main gates and 50 other structures. English guided tours at 10:00, 11:00, 13:30, 14:30 and 15:30 (13:30 and 14:30 do not run in July and August); individual visitors need a minimum of four people; groups of 20+ call +82-31-290-3623. Free entry: visitors aged 65+, hanbok wearers, and everyone on Culture Day (last Wednesday of each month). From Incheon Airport: Airport Railroad to Seoul Station, Line 1 to Suwon Station, then bus 11, 13 or 13-4 from near Exit 4.",
+  "tips_en": "The fortress walls, gates and Banghwasuryujeong pavilion are open 24 hours and free — the 09:00–18:00 hours apply only to Hwaseong Haenggung palace inside (₩2,000 adult, last entry 17:30). UNESCO World Heritage Site (1997); wall about 5.7 km long, roughly 6 m high, with four main gates and 50 other structures. English guided tours at 10:00, 11:00, 13:30, 14:30 and 15:30 (13:30 and 14:30 do not run in July and August); individual visitors need a minimum of four people; groups of 20+ call +82-31-290-3623. Free entry to Hwaseong Haenggung: visitors aged 65+, hanbok wearers, and everyone on Culture Day (last Wednesday of each month). From Incheon Airport: Airport Railroad to Seoul Station, Line 1 to Suwon Station, then bus 11, 13 or 13-4 from near Exit 4.",
   "best_time_en": null,
   "blog_url": "https://www.kculture-insider.com/2026/10/suwon-hwaseong-fortress-wang-galbi-travel-food-guide.html",
   "kdp_chapter": "ch14 · Suwon Hwaseong Fortress",
@@ -2437,7 +2437,7 @@
  {
   "id": "anmok-coffee-street",
   "name_en": "Anmok Beach Coffee Street",
-  "name_ko": null,
+  "name_ko": "강릉 안목해변 커피거리",
   "city": "Gangneung",
   "category": "cafe",
   "lat": 37.773149,
@@ -2455,7 +2455,15 @@
   "kdp_chapter": "ch16 · Gangneung's Coffee Street",
   "aliases": [
    "anmok-coffee-street",
-   "anmok beach coffee street"
+   "anmok beach coffee street",
+   "anmok beach",
+   "gangneung anmok beach",
+   "gangneung anmok beach coffee street",
+   "gangneung coffee street",
+   "gangneung coffee street anmok beach",
+   "강릉 커피거리",
+   "강릉 안목해변 커피거리",
+   "안목해변 커피거리"
   ],
   "last_verified": "2026-12-19"
  },
@@ -2817,7 +2825,7 @@
   "closed_days": null,
   "closed_weekdays": [],
   "nearest_station": "Jeonju Station about 4 km away: taxi 10–15 min (about ₩7,000–₩8,000, one source ₩6,000–₩8,000) or bus 119, 79, 999 to Jeondong Cathedral stop (about 25 min; ₩1,650 card / ₩1,700 cash)",
-  "tips_en": "A working neighbourhood rather than a film set; no gate fee in any guide the book read — the main expense is hanbok rental (basic vouchers from about ₩7,000 in one guide; ₩10,000–20,000 for a few hours in another — ask before trying on). KTX from Yongsan takes about 1 h 26 min at ₩31,600 each way and leaves roughly eight hours on the ground with the 08:40 train (arrives 10:19) and 19:28 return. Mondays are the weak day: Jeonju Hyanggyo is closed and many local museums follow; Friday or Saturday adds the Nambu Night Market (17:00–23:00). Hanbok wearers get small discounts at some sights and cafes.",
+  "tips_en": "A working neighbourhood rather than a film set; no gate fee — the main expense is hanbok rental (basic vouchers from about ₩7,000 in one guide; ₩10,000–20,000 for a few hours in another — ask before trying on). KTX from Yongsan takes about 1 h 26 min at ₩31,600 each way and leaves roughly eight hours on the ground with the 08:40 train (arrives 10:19) and 19:28 return. Mondays are the weak day: Jeonju Hyanggyo is closed and many local museums follow; Friday or Saturday adds the Nambu Night Market (17:00–23:00). Hanbok wearers get small discounts at some sights and cafes.",
   "best_time_en": null,
   "blog_url": "https://www.kculture-insider.com/2026/09/jeonju-hanok-village-bibimbap-unesco-gastronomy-guide.html",
   "kdp_chapter": "ch17 · Jeonju as a Day Trip",
@@ -8436,14 +8444,14 @@
   "category": "nature",
   "lat": 33.458056,
   "lng": 126.9425,
-  "admission_krw": null,
+  "admission_krw": 5000,
   "avg_food_krw": null,
   "duration_min": null,
-  "open_hours": null,
-  "closed_days": null,
+  "open_hours": "06:00–18:00 (Nov–Feb; ticket last entry 17:00) · 05:00–19:00 (Mar–Apr, Sep–Oct; ticket last entry 18:00) · 04:30–20:00 (May–Aug; ticket last entry 19:00)",
+  "closed_days": "First Monday of each month (next day if that Monday is a public holiday)",
   "closed_weekdays": [],
   "nearest_station": null,
-  "tips_en": "South Korean protected area. Natural site verified from public open data. Trail access, hours and fees are not listed here — check park notices before you go. (Source: Wikidata/Wikipedia)",
+  "tips_en": "UNESCO World Heritage tuff cone on Jeju's east coast: the 30–40 min climb to the rim opens onto sunrise views over Udo. Adult ticket ₩5,000 (youth/child ₩2,500); last tickets are sold 1 hour before closing (17:00 in Nov–Feb). The site closes the first Monday of each month (next day if that Monday is a public holiday). The Umutgae coastal trail is free — only the summit course is ticketed. Bring water and grippy shoes.",
   "best_time_en": null,
   "blog_url": null,
   "kdp_chapter": "Regional DB · Jeju (Wikidata/Wikipedia)",
@@ -8451,7 +8459,21 @@
    "seongsan ilchulbong",
    "성산일출봉 천연보호구역"
   ],
-  "last_verified": "2026-12-19"
+  "last_verified": "2026-12-19",
+  "closed_first_monday_months": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12
+  ]
  },
  {
   "id": "geonbongsa",
@@ -25133,7 +25155,7 @@
   "id": "gongsanseong",
   "name_en": "Gongsanseong",
   "name_ko": "공산성",
-  "city": "Sejong",
+  "city": "Gongju",
   "category": "landmark",
   "lat": 36.461944,
   "lng": 127.127222,
@@ -25147,7 +25169,7 @@
   "tips_en": "Fortress in South Korea. Historic or cultural site verified from public open data. Opening hours and admission are not listed here — check locally before visiting. (Source: Wikidata/Wikipedia)",
   "best_time_en": null,
   "blog_url": null,
-  "kdp_chapter": "Regional DB · Sejong (Wikidata/Wikipedia)",
+  "kdp_chapter": "Regional DB · Gongju (Wikidata/Wikipedia)",
   "aliases": [
    "gongsanseong",
    "공산성"

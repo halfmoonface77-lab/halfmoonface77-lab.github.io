@@ -31,7 +31,7 @@
     { id: 'pass-15day', days: 15, name: '15-Day Pass', price: '$9.99', photos: 'Up to 100 photos', itinerary: 'Up to 15-day itinerary', usd: 9.99, usdCents: 999, krw: 14900, krwLabel: '₩14,900', photoLimit: 100, name_ko: '15일 패스', photos_ko: '사진 100장까지', itinerary_ko: '최대 15일 일정' },
     { id: 'pass-30day', days: 30, name: '30-Day Pass', price: '$14.99', photos: 'Unlimited photos', itinerary: 'Up to 30-day itinerary', usd: 14.99, usdCents: 1499, krw: 21900, krwLabel: '₩21,900', photoLimit: null, name_ko: '30일 패스', photos_ko: '사진 무제한', itinerary_ko: '최대 30일 일정' }
   ];
-  var MULTI_DAY_OPTIONS = [3, 5, 7, 15, 30];
+  var MULTI_DAY_OPTIONS = [2, 3, 5, 7, 15, 30];
 
   var FX = E ? E.FX_USD_KRW : 1450;
   var PORTONE_SDK_SRC = 'https://cdn.portone.io/v2/browser-sdk.js';
@@ -344,7 +344,7 @@
     planLengthAria: { en: 'Plan length', ko: '일정 길이' },
     modeHalfDay: { en: '🌤️ Half-day <small>~4.5 h</small>', ko: '🌤️ 반나절 <small>약 4.5시간</small>' },
     modeFullDay: { en: '☀️ 1-Day <small>~9 h</small>', ko: '☀️ 1일 <small>약 9시간</small>' },
-    modeMultiDay: { en: '📅 Multi-day <small>3–30 d</small>', ko: '📅 여러 날 <small>3~30일</small>' },
+    modeMultiDay: { en: '📅 Multi-day <small>2–30 d</small>', ko: '📅 여러 날 <small>2~30일</small>' },
     multiDayAria: { en: 'Multi-day itinerary length (Travel Pass)', ko: '여러 날 일정 길이 (여행 패스)' },
 
     /* origin bar */
@@ -416,7 +416,7 @@
     budgetHeroSame: { en: 'Standard style', ko: '표준 기준' },
     budgetHeroRange: { en: 'range {v}', ko: '범위 {v}' },
     budgetStyleNote: { en: 'Style: {style} · {people} traveler(s)', ko: '스타일: {style} · {people}명' },
-    passValueText: { en: '🔒 Day-by-day multi-day estimates (3–30 days), multi-night lodging & flight totals and full budget export are included with a Travel Pass.', ko: '🔒 3~30일 일자별 견적, 여러 박 숙박·항공 전체 견적, 전체 경비표 저장은 여행 패스에 포함돼요.' },
+    passValueText: { en: '🔒 Day-by-day multi-day estimates (2–30 days), multi-night lodging & flight totals and full budget export are included with a Travel Pass.', ko: '🔒 2~30일 일자별 견적, 여러 박 숙박·항공 전체 견적, 전체 경비표 저장은 여행 패스에 포함돼요.' },
     passValueCta: { en: '🎫 See Travel Passes', ko: '🎫 여행 패스 보기' },
     tipOriginalPrefix: { en: '', ko: '원문 팁(영문): ' },
     legArex: { en: 'AREX airport railroad', ko: '공항철도 (AREX)' },
@@ -456,7 +456,7 @@
     closePassAria: { en: 'Close Travel Pass options', ko: '여행 패스 닫기' },
     passCardsAria: { en: 'Travel Pass options', ko: '여행 패스 종류' },
     passPerksTitle: { en: '<span aria-hidden="true">✅</span> Every Travel Pass includes', ko: '<span aria-hidden="true">✅</span> 모든 여행 패스에 포함' },
-    perk1: { en: '<span aria-hidden="true">🗺️</span><span><strong>Full multi-day route &amp; budget table</strong> — 3 to 30 days, with transit, admission and food</span>', ko: '<span aria-hidden="true">🗺️</span><span><strong>여러 날 전체 동선 &amp; 예산표</strong> — 3일~30일, 교통·입장료·식비까지</span>' },
+    perk1: { en: '<span aria-hidden="true">🗺️</span><span><strong>Full multi-day route &amp; budget table</strong> — 2 to 30 days, with transit, admission and food</span>', ko: '<span aria-hidden="true">🗺️</span><span><strong>여러 날 전체 동선 &amp; 예산표</strong> — 2일~30일, 교통·입장료·식비까지</span>' },
     perk2: { en: '<span aria-hidden="true">💾</span><span><strong>Save &amp; export itinerary</strong> — share link and copy-for-notes</span>', ko: '<span aria-hidden="true">💾</span><span><strong>일정 저장 &amp; 내보내기</strong> — 공유 링크, 메모용 복사</span>' },
     perk3: { en: '<span aria-hidden="true">📘</span><span><strong>Korea Travel Guide (KDP) integration</strong> — country guides &amp; cheat sheets</span>', ko: '<span aria-hidden="true">📘</span><span><strong>한국 여행 가이드(KDP) 연동</strong> — 국가별 가이드 &amp; 치트시트</span>' },
     paypalBtn: { en: 'Continue with PayPal (PortOne SPB)', ko: 'PayPal로 계속 (PortOne SPB)' },
@@ -483,8 +483,8 @@
     passCtxExceedsMany: { en: 'Your free trial has {left} photos left, and you picked {requested} photos. Choose a Travel Pass to analyze all {requested} photos and unlock full multi-day routes & budgets.', ko: '무료 체험이 {left}장 남았는데 {requested}장을 고르셨어요. 여행 패스를 선택하면 {requested}장 모두 분석하고 여러 날 동선·예산도 이용할 수 있어요.' },
     passCtxMultiDay: { en: 'Multi-day itineraries like {days} days are included with the {pass} and longer Travel Passes. Choose a pass to unlock day-by-day routes and budgets — half-day and 1-day plans stay free.', ko: '{days}일 같은 여러 날 일정은 {pass} 이상 여행 패스에 포함돼요. 패스를 선택하면 날짜별 동선과 예산이 열려요 — 반나절·1일 일정은 무료예요.' },
     passCtxDefault: { en: 'Pick the pass that fits your trip — more photos, full multi-day routes & budgets, and every Travel Pass perk.', ko: '여행에 맞는 패스를 고르세요 — 더 많은 사진, 여러 날 동선·예산, 모든 여행 패스 혜택이 포함돼요.' },
-    multiDayHintLocked: { en: '3 to 30-day itineraries are included with a Travel Pass — tap a day count to see passes.', ko: '3일~30일 일정은 여행 패스에 포함돼요 — 날짜를 누르면 패스를 볼 수 있어요.' },
-    multiDayHintBeta: { en: 'Beta Preview Pass · 3 to 30-day itineraries unlocked on this device.', ko: '베타 미리보기 패스 · 이 기기에서 3일~30일 일정 잠금 해제됨.' },
+    multiDayHintLocked: { en: '2 to 30-day itineraries are included with a Travel Pass (2-day plans with the 3-Day Pass) — tap a day count to see passes.', ko: '2일~30일 일정은 여행 패스에 포함돼요(2일 일정은 3일 패스부터) — 날짜를 누르면 패스를 볼 수 있어요.' },
+    multiDayHintBeta: { en: 'Beta Preview Pass · 2 to 30-day itineraries unlocked on this device.', ko: '베타 미리보기 패스 · 이 기기에서 2일~30일 일정 잠금 해제됨.' },
     multiDayHintPass: { en: '{name} · multi-day itineraries up to {limit} days.', ko: '{name} · 최대 {limit}일 일정 이용 가능.' },
     multiDayBtn: { en: '{d}-Day', ko: '{d}일' },
 
@@ -572,6 +572,7 @@
     legWalk: { en: 'Walk', ko: '도보' },
     legSubway: { en: 'Subway / bus', ko: '지하철 / 버스' },
     legKtx: { en: 'KTX / intercity train', ko: 'KTX / 시외 열차' },
+    legRailDetailFull: { en: '{from} → {to} · {service} ~{rail} (+ {access} min to station, {wait} min wait, {egress} min to {dest})', ko: '{from} → {to} · {service} 약 {rail} (+ 역까지 {access}분, 대기 {wait}분, 역에서 {egress}분)' },
     legUnknown: { en: 'Location not mapped', ko: '위치 좌표 없음' },
     legWalkDetail: { en: '{km} km on foot', ko: '도보 {km} km' },
     legKtxDetail: { en: '{from} → {to} (high-speed rail estimate)', ko: '{from} → {to} (고속철도 예상)' },
@@ -597,7 +598,7 @@
     alertClosingArrival: { en: '{name}: planned arrival {arrive} is after the {close} closing time — likely already closed.', ko: '{name}: 도착 예정 {arrive}은 마감 {close} 이후 — 이미 문을 닫았을 수 있어요.' },
     alertClosingDay: { en: 'Day {day} · ', ko: '{day}일차 · ' },
     alertMultiCityHead: { en: '🗺️ Too much travel for one day — we recommend 2+ days', ko: '🗺️ 하루에 보기엔 이동이 많아요 — 2일 이상 일정을 권장합니다' },
-    alertMultiCityBody: { en: 'This one-day plan crosses {n} cities ({cities}) and spends about {time} moving, including station transfers and KTX. Splitting it over 2 or more days is much easier — multi-day itineraries (3-Day and up) are available above.', ko: '{cities} {n}개 도시를 하루에 도는 일정이에요. 역 이동·대기와 KTX를 포함해 이동에만 약 {time}이 걸려요. 2일 이상으로 나눠 보는 걸 권장합니다 — 위의 여러 날 일정(3일~)을 이용해 보세요.' },
+    alertMultiCityBody: { en: 'This one-day plan crosses {n} cities ({cities}) and spends about {time} moving, including station transfers and KTX. Splitting it over 2 or more days is much easier — pick 2-Day or more under Multi-day above (2-day plans are included with the 3-Day Pass).', ko: '{cities} {n}개 도시를 하루에 도는 일정이에요. 역 이동·대기와 KTX를 포함해 이동에만 약 {time}이 걸려요. 2일 이상으로 나눠 보는 걸 권장합니다 — 위의 여러 날 일정에서 2일을 고를 수 있어요(2일 일정은 3일 패스에 포함).' },
     alertMultiCityDay: { en: 'Day {day} mixes {n} cities ({cities}) with about {time} of travel.', ko: '{day}일차는 {cities} {n}개 도시를 도는 날이에요 — 이동에만 약 {time}이 걸려요.' },
     halfDay: { en: 'Half-day', ko: '반나절' },
     fullDay: { en: 'Full day', ko: '1일' },
@@ -622,6 +623,7 @@
     totalSubMulti: { en: '{days} days · {n} items', ko: '{days}일 · {n}개 항목' },
     taxiAltNote: { en: '🚕 Taxi for every leg instead: about {v} (daytime meter, before the 22:00 night surcharge).', ko: '🚕 전 구간을 택시로 이동하면 약 {v} (주간 미터 기준, 22시 야간 할증 전).' },
     taxiAltNoteCity: { en: '🚕 City legs by taxi instead: about {v} — excludes {n} long-distance KTX leg(s), which are NOT included in this taxi estimate (daytime meter, before the 22:00 night surcharge).', ko: '🚕 시내 구간만 택시로 이동하면 약 {v} — 장거리 KTX {n}구간은 이 택시비 계산에 포함되지 않아요 (주간 미터 기준, 22시 야간 할증 전).' },
+    taxiAltNoteCityFlight: { en: '🚕 City legs by taxi instead: about {v} — excludes {n} long-distance KTX/flight leg(s), which are NOT included in this taxi estimate (daytime meter, before the 22:00 night surcharge).', ko: '🚕 시내 구간만 택시로 이동하면 약 {v} — 장거리 KTX·항공 {n}구간은 이 택시비 계산에 포함되지 않아요 (주간 미터 기준, 22시 야간 할증 전).' },
     budgetNote: { en: '1 USD ≈ ₩{fx} · Seoul subway ₩1,550 / bus ₩1,500 · Busan metro ₩1,600 · Taxi base ₩4,800 (first 1.6 km) · Estimates only — prices checked Dec 2026. Estimated from 2026 visitor data. Actual prices and hours may vary.', ko: '1 USD ≈ ₩{fx} · 서울 지하철 ₩1,550 / 버스 ₩1,500 · 부산 도시철도 ₩1,600 · 택시 기본요금 ₩4,800 (1.6 km까지) · 추정치 — 2026년 12월 요금 확인. 2026년 방문객 데이터 기준 추정. 실제 요금과 운영시간은 달라질 수 있어요.' },
     basisFree: { en: '{n} free', ko: '무료 {n}곳' },
     basisNoAdmission: { en: '{n} no admission info', ko: '입장료 정보 없음 {n}곳' },
@@ -700,6 +702,10 @@
     'Seoul Station': '서울역', 'Busan Station': '부산역', 'Gyeongju Station (KTX)': '경주역(KTX)',
     'Ulsan Station (KTX)': '울산역(KTX)', 'Dongdaegu Station': '동대구역', 'Daejeon Station': '대전역',
     'Suwon Station': '수원역', 'Gangneung Station': '강릉역', 'Jeonju Station': '전주역',
+    'Jeju Airport': '제주공항', 'Gimpo Airport (GMP)': '김포공항', 'Gimhae Airport (PUS)': '김해공항',
+    'Cheongju Airport (CJJ)': '청주공항', 'Daegu Airport (TAE)': '대구공항', 'Gwangju Airport (KWJ)': '광주공항',
+    'Muan Airport (MWX)': '무안공항', 'Yeosu Airport (RSU)': '여수공항', 'Sacheon Airport (HIN)': '사천공항',
+    'Pohang-Gyeongju Airport (KPO)': '포항경주공항', 'Yangyang Airport (YNY)': '양양공항',
     'Gwangju Songjeong Station': '광주송정역', 'Yeosu Expo Station': '여수엑스포역', 'Mokpo Station': '목포역',
     'Pohang Station': '포항역', 'Andong Station': '안동역', 'Chuncheon Station': '춘천역',
     'Osong Station': '오송역', 'Changwon Jungang Station': '창원중앙역', 'Jinju Station': '진주역',
@@ -837,8 +843,9 @@
     if (leg.origin && leg.mode === 'arex') return t(leg.label && leg.label.indexOf('KTX') !== -1 ? 'legArexKtx' : 'legArex');
     if (leg.origin && leg.mode === 'ktx') return t('legArexKtx');
     if (leg.mode === 'arex') return t('legArex');
-    if (leg.mode === 'ktx') return t('legKtx');
+    if (leg.mode === 'ktx') return leg.rail_service && leg.rail_service !== 'KTX' ? leg.rail_service + ' / 시외 열차' : t('legKtx');
     if (leg.mode === 'walk') return t('legWalk');
+    if (leg.mode === 'bus' && leg.label === 'Bus') return '버스';
     if (leg.mode === 'subway' || leg.mode === 'bus') return t('legSubway');
     if (leg.mode === 'flight') return t('legFlight');
     if (leg.mode === 'taxi') return t('legTaxi');
@@ -874,9 +881,14 @@
       var m = /^([\d.]+) km on foot$/.exec(detail);
       if (m) return t('legWalkDetail', { km: m[1] });
     }
+    if (leg.mode === 'flight' && !leg.origin) {
+      var depAirport = stationLabel(leg.from_airport || leg.from_station || '');
+      var arrAirport = stationLabel(leg.to_airport || leg.to_station || '');
+      return depAirport + ' → ' + arrAirport + ' · 항공 약 ' + durationLong(leg.flight_minutes || 0) + ' (' + E.formatWon(leg.flight_krw || 0) + ' 추정) · 제주는 철도 없음 · 공항 이동 ' + leg.access_min + '분 + 수속 ' + leg.rail_wait_min + '분 + ' + leg.egress_min + '분';
+    }
     if (leg.mode === 'ktx') {
       if (leg.from_station && leg.to_station && leg.rail_minutes != null) {
-        return t('legKtxDetailFull', {
+        var railParams = {
           from: stationLabel(leg.from_station),
           to: stationLabel(leg.to_station),
           rail: durationLong(leg.rail_minutes),
@@ -884,7 +896,12 @@
           wait: leg.rail_wait_min,
           egress: leg.egress_min,
           dest: displayName(leg.to_name || '', ((state.byId.get(leg.to_id) || {}).name_ko) || '')
-        });
+        };
+        if (leg.rail_service && leg.rail_service !== 'KTX') {
+          railParams.service = leg.rail_service;
+          return t('legRailDetailFull', railParams);
+        }
+        return t('legKtxDetailFull', railParams);
       }
       var k = /^(.+?) → (.+?) \(high-speed rail estimate\)$/.exec(detail);
       if (k) return t('legKtxDetail', { from: cityLabel(k[1]), to: cityLabel(k[2]) });
@@ -895,7 +912,9 @@
       if (u) return t('legUnknownDetail', { name: displayName(u[1], (state.byId.get(leg.to_id) || state.byId.get(leg.from_id) || {}).name_ko) });
     }
     if (leg.mode === 'subway' || leg.mode === 'bus') {
-      return detail.replace(/Nearest station/g, t('nearestStation')).split(' → ').map(function (part) { return part; }).join(' → ');
+      return detail
+        .replace(/^Jeju island bus ~([\d.]+) km \(no rail on the island\)$/, '제주 버스 약 $1 km (제주는 철도 없음)')
+        .replace(/Nearest station/g, t('nearestStation'));
     }
     return detail;
   }
@@ -947,6 +966,9 @@
     'Taxi (city legs)': '택시 (시내 이동)',
     'KTX / intercity': 'KTX / 시외',
     'KTX first class': 'KTX 특실',
+    'Domestic flight': '국내선 항공',
+    'KTX / flight': 'KTX / 항공',
+    'KTX first class + flight': 'KTX 특실 + 항공',
     'Getting there': '출발지 이동',
     'Round-trip flights (est.)': '왕복 항공권 (추정)',
     'Lodging': '숙박'
@@ -1011,9 +1033,15 @@
         .replace(/last-mile bus:/g, '마지막 구간 버스:')
         .replace(/No taxi legs needed for this route/g, '이 동선에는 택시가 필요 없어요');
     }
-    if (row.key === 'intercity' && row.label === 'KTX first class') {
+    if (row.key === 'intercity') {
       return basis
         .replace(/(\d+) KTX first-class rides?/g, 'KTX 특실 $1회')
+        .replace(/(\d+) KTX rides?/g, 'KTX $1회')
+        .replace(/(\d+) (ITX-[A-Za-z]+) rides?/g, '$2 $1회')
+        .replace(/(\d+) domestic flights?/g, '국내선 항공 $1회')
+        .replace(/ \(est\., no rail link to Jeju\)/g, ' (추정 · 제주는 철도 없음)')
+        .replace(/airfare /g, '항공운임 ')
+        .replace(/airport transfers /g, '공항 이동 ')
         .replace(/ \+ station transfers /g, ' + 역 이동 ')
         .replace(/\(subway\/bus to and from the stations\)/g, '(역까지·역에서 지하철/버스)')
         .replace(/rail /g, '철도 ');
@@ -3365,7 +3393,7 @@
 
     $('#taxi-alt').textContent = b.taxi_alternative_krw
       ? (b.taxi_excludes_intercity
-        ? t('taxiAltNoteCity', { v: E.formatWon(b.taxi_alternative_krw), n: b.ktx_leg_count || 1 })
+        ? t(b.flight_leg_count ? 'taxiAltNoteCityFlight' : 'taxiAltNoteCity', { v: E.formatWon(b.taxi_alternative_krw), n: (b.ktx_leg_count || 0) + (b.flight_leg_count || 0) || 1 })
         : t('taxiAltNote', { v: E.formatWon(b.taxi_alternative_krw) }))
       : '';
     $('#budget-note').textContent = t('budgetNote', { fx: E.formatNumber(b.fx_rate) });
@@ -3828,7 +3856,7 @@
         return placeFromSpot(state.byId.get(id), { confidence: 'high', source: 'shared', note: '' });
       });
       state.mode = data.m === 'h' ? 'half_day' : data.m === 'm' ? 'multi_day' : 'full_day';
-      state.days = data.m === 'm' ? Math.max(3, Math.min(30, parseInt(data.d, 10) || 3)) : 3;
+      state.days = data.m === 'm' ? Math.max(2, Math.min(30, parseInt(data.d, 10) || 3)) : 3;
       state.source = 'shared';
       state.shared = true;
       state.notice = { type: 'shared', key: 'noticeShared' };
