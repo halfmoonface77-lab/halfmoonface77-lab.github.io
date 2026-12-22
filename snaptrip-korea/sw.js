@@ -2,7 +2,7 @@
  * Caches the app shell + curated spot database so the PWA opens offline.
  * Never caches /api calls or cross-origin requests (photos never linger in caches).
  */
-const CACHE_NAME = 'snaptrip-korea-shell-v16'; // v16: Open Beta Free until 2027-01-15, in-app issue report (/api/feedback), English-only public UI (?lang=ko owner preview) (2026-12-22)
+const CACHE_NAME = 'snaptrip-korea-shell-v17'; // v17: affiliate slot UI behind affiliate-offers.json (enabled:false → zero UX change until deep links are pasted) (2026-12-22)
 
 const SHELL_ASSETS = [
   './',
@@ -13,6 +13,7 @@ const SHELL_ASSETS = [
   './exif.js',
   './manifest.json',
   './data/spots-seed.json',
+  './affiliate-offers.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

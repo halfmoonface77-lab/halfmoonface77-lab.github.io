@@ -3125,3 +3125,35 @@ body.modal-open {
   .results-head > div:first-child { flex: 1 1 100%; min-width: 0; }
   .results-head-actions { width: 100%; justify-content: flex-start; }
 }
+
+/* ================================================================== */
+/* v17 — affiliate slots (rendered only when affiliate-offers.json sets enabled:true) */
+/* ================================================================== */
+
+.affiliate-card {
+  margin-top: 14px;
+  padding: 12px 14px 11px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+.affiliate-card.hidden { display: none; }
+.affiliate-title { margin: 0; font-size: 16px; font-weight: 800; color: var(--ink); line-height: 1.3; }
+.affiliate-sub { margin: 3px 0 0; font-size: 13.5px; font-weight: 600; color: var(--muted); line-height: 1.4; }
+.affiliate-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.affiliate-actions:empty { display: none; }
+.affiliate-actions .aff-card-btn { width: 100%; justify-content: flex-start; min-height: 46px; padding: 9px 12px; font-size: 14.5px; font-weight: 800; text-align: left; }
+.affiliate-micro { margin: 8px 0 0; font-size: 12.5px; font-weight: 600; color: var(--muted); line-height: 1.35; }
+
+.budget-table .row-aff-hint { display: block; margin-top: 4px; }
+.budget-table .row-aff-link { display: inline-block; font-size: 13px; font-weight: 800; color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; line-height: 1.35; }
+.budget-table .row-aff-link:hover { color: var(--crimson-dark); }
+
+.place-actions .aff-ticket-link { border-style: dashed; }
+
+.origin-bar .origin-aff-link { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; min-height: 32px; font-size: 13.5px; font-weight: 800; color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
+.origin-bar .origin-aff-link.hidden { display: none; }
+
+.affiliate-disclosure { border-top: 1px dashed var(--line); padding-top: 8px; }
+.affiliate-disclosure.hidden { display: none; }

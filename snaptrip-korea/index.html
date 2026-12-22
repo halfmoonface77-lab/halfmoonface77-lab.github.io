@@ -197,6 +197,7 @@
         </select>
         <button id="btn-origin-geo" class="btn btn-primary origin-geo-btn" type="button">📍 Use my location</button>
         <span id="origin-note" class="origin-note"></span>
+        <a id="origin-aff-link" class="aff-chip origin-aff-link hidden" target="_blank" rel="sponsored noopener noreferrer"></a>
         <div id="origin-geo-help" class="origin-geo-help hidden" role="note" aria-live="polite" data-i18n-html="originGeoHelp"></div>
       </div>
 
@@ -285,6 +286,14 @@
         <button id="btn-budget-pass" class="btn btn-secondary btn-small" type="button" data-i18n="passValueCta">🎫 See Travel Passes</button>
       </div>
 
+      <!-- v17 affiliate card: hidden until affiliate-offers.json sets "enabled": true with deep links -->
+      <section id="affiliate-card" class="affiliate-card hidden" aria-labelledby="affiliate-card-title">
+        <h3 id="affiliate-card-title" class="affiliate-title" data-i18n="affCardTitle">Book what this plan needs</h3>
+        <p class="affiliate-sub" data-i18n="affCardSub">Optional — opens the partner site in a new tab.</p>
+        <div id="affiliate-card-actions" class="affiliate-actions"></div>
+        <p class="affiliate-micro" data-i18n="affCardMicro">Affiliate links · Price unchanged</p>
+      </section>
+
       <div class="share-row">
         <button id="btn-share" class="btn btn-dark btn-xl" type="button" data-i18n-html="shareBtn"><span aria-hidden="true">🔗</span> Copy Share Link</button>
         <button id="btn-copy-text" class="btn btn-ghost" type="button" data-i18n-html="copyNotesBtn"><span aria-hidden="true">📋</span> Copy for Notes</button>
@@ -313,6 +322,7 @@
 
       <footer class="app-footer">
         <p data-i18n="footerNote">Estimates only — admission fees, meal costs, opening hours, closed days and travel times are planning estimates based on 2026 data and can change without notice. Check official sites before you go. 1 USD ≈ ₩1,450.</p>
+        <p id="affiliate-disclosure" class="affiliate-disclosure hidden" data-i18n="affiliateDisclosure">Some booking links are affiliate links — we may earn a small commission at no extra cost to you.</p>
         <p class="footer-brand" data-i18n="footerBrand">Korea travel guides, food maps and cheat sheets by K-Culture Insider · SnapTrip Korea</p>
         <p id="footer-price" class="footer-price" data-i18n="footerPrice">SnapTrip Korea · Try 3 photos free — then Travel Passes from $2.99 (₩4,500) to $14.99 (₩21,900), one-time.</p>
       </footer>

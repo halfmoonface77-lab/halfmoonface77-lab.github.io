@@ -1,0 +1,21 @@
+{
+  "enabled": false,
+  "marker": "622473",
+  "program": "Travelpayouts",
+  "updated": "2026-12-22",
+  "disclosure": "Some booking links are affiliate links — we may earn a small commission at no extra cost to you.",
+  "links": {
+    "klook_arex": "",
+    "klook_esim": "",
+    "airalo_korea": "",
+    "agy_seoul": "",
+    "agoda_busan": "",
+    "tripcom_hotels": "",
+    "tripcom_flights": "",
+    "klook_tickets_search": "",
+    "klook_korail_pass": "",
+    "tripcom_ktx": "",
+    "getyourguide_korea": "",
+    "viator_korea": ""
+  }
+}

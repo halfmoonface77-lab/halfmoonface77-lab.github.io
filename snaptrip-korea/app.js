@@ -40,6 +40,15 @@
   var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
   var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
+  /* v17 affiliate slots: OFF until public/affiliate-offers.json has "enabled": true and deep links.
+   * Every link opens in a new tab with rel="sponsored noopener noreferrer" and never shows a raw URL. */
+  var AFF_OFFERS_URL = './affiliate-offers.json';
+  var AFF_DISCLOSURE_DEFAULT = 'Some booking links are affiliate links — we may earn a small commission at no extra cost to you.';
+  var AFF_TICKET_CATEGORIES = { royal_palace: 1, landmark: 1, museum: 1, nature: 1, theme_park: 1, observation_deck: 1, aquarium: 1 };
+  var AFF_TOUR_CITIES = { Seoul: 1, Busan: 1, Gyeongju: 1, Jeju: 1, Incheon: 1, Gangneung: 1, Jeonju: 1, Suwon: 1, Sokcho: 1 };
+  var AFF_AIRPORT_ORIGINS = { icn: 1, us: 1, jp: 1, sg: 1, eu: 1 };
+  var AFF_OVERSEAS_ORIGINS = { us: 1, jp: 1, sg: 1, eu: 1 };
+
   var FX = E ? E.FX_USD_KRW : 1450;
   var PORTONE_SDK_SRC = 'https://cdn.portone.io/v2/browser-sdk.js';
   var STORAGE_KEY = 'kpt_api_base_v1';
@@ -173,7 +182,9 @@
     reportIssue: 'wrong_place',
     reportBusy: false,
     /* true once the owner opened the app with ?lang=ko (keeps the EN/한 toggle available) */
-    ownerPreview: false
+    ownerPreview: false,
+    /* v17 affiliate slots (affiliate-offers.json; enabled:false → nothing is rendered) */
+    aff: null
   };
 
   /* ------------------------------------------------------------------ */
@@ -696,7 +707,28 @@
     reportSuccess: { en: 'Thanks! Your report was logged so we can fix it.', ko: '감사합니다! 제보가 접수됐어요. 빠르게 고칠게요.' },
     reportError: { en: 'Couldn’t send your report right now. Check your connection and tap Send report again.', ko: '지금은 제보를 보낼 수 없어요. 연결을 확인하고 다시 보내주세요.' },
     reportErrorEmail: { en: 'Please check the email address, or leave it empty.', ko: '이메일 주소를 확인하거나 비워 두세요.' },
-    reportEmailFallback: { en: '✉️ Email us instead', ko: '✉️ 이메일로 보내기' }
+    reportEmailFallback: { en: '✉️ Email us instead', ko: '✉️ 이메일로 보내기' },
+
+    /* v17 affiliate slots (rendered only when affiliate-offers.json sets enabled:true) */
+    affiliateDisclosure: { en: 'Some booking links are affiliate links — we may earn a small commission at no extra cost to you.', ko: '일부 예약 링크는 제휴 링크예요 — 추가 비용 없이 작은 수수료를 받을 수 있어요.' },
+    affCardTitle: { en: 'Book what this plan needs', ko: '이 일정에 필요한 예약' },
+    affCardSub: { en: 'Optional — opens the partner site in a new tab.', ko: '선택 사항 — 새 탭에서 제휴 사이트가 열려요.' },
+    affCardMicro: { en: 'Affiliate links · Price unchanged', ko: '제휴 링크 · 가격은 그대로' },
+    affArexBtn: { en: '✈️ AREX Airport Train — book on Klook', ko: '✈️ 공항철도 AREX — Klook에서 예약' },
+    affEsimBtn: { en: '📶 Korea eSIM', ko: '📶 한국 eSIM' },
+    affHotelsBtn: { en: '🛏 Hotels in {city}', ko: '🛏 {city} 호텔' },
+    affKtxBtn: { en: '🚄 KTX tickets', ko: '🚄 KTX 승차권' },
+    affTicketsBtn: { en: '🎟 Attraction tickets', ko: '🎟 입장권·어트랙션' },
+    affToursBtn: { en: '🧭 Tours & day trips', ko: '🧭 투어·당일 여행' },
+    affRowHotels: { en: 'Find hotels →', ko: '호텔 찾기 →' },
+    affRowFlights: { en: 'Compare flights →', ko: '항공권 비교 →' },
+    affRowOrigin: { en: 'Book airport train →', ko: '공항철도 예약 →' },
+    affRowIntercity: { en: 'Book KTX →', ko: 'KTX 예약 →' },
+    affRowAdmission: { en: 'Book tickets →', ko: '입장권 예약 →' },
+    affPlaceTickets: { en: '🎟 Tickets', ko: '🎟 입장권' },
+    affOriginArex: { en: '✈️ Pre-book AREX (US$8.50)', ko: '✈️ 공항철도 미리 예약 (US$8.50)' },
+    affOriginEsim: { en: '📶 eSIM for Korea', ko: '📶 한국 eSIM' },
+    affOpensNewTab: { en: '{label} (opens the partner site in a new tab)', ko: '{label} (새 탭에서 제휴 사이트가 열려요)' }
   };
 
   function isKo() {
@@ -887,6 +919,7 @@
     });
     updateLangToggleUi();
     updateBetaFreeUi();
+    renderAffiliateDisclosure();
   }
 
   function updateLangToggleUi() {
@@ -2625,6 +2658,7 @@
         renderTimeline();
         renderBudget();
         renderMap();
+        renderAffiliateCard();
       })
       .catch(function () {
         /* keep the locally computed plan when the Worker is unreachable */
@@ -2765,6 +2799,7 @@
       note.textContent = '';
       note.className = 'origin-note';
     }
+    renderOriginAffChip();
   }
 
   function requestOriginGeolocation(opts) {
@@ -3014,6 +3049,13 @@
     var tipString = tipText(spot);
     var tip = spot && tipString ? '<p class="place-tip"><strong>' + esc(t('tipLabel')) + '</strong> ' + esc(tipString) + '</p>' : '';
 
+    // v17 affiliate slot: conditional 🎟 Tickets action for paid/landmark spots (hidden unless enabled:true)
+    var tickets = '';
+    if (spot && placeHasTickets(spot) && affUrl('klook_tickets_search')) {
+      var ticketLabel = t('affPlaceTickets');
+      tickets = affAnchor('klook_tickets_search', 'btn btn-small btn-outline aff-link aff-ticket-link', ticketLabel, { q: spot.name_en || '' }, t('affOpensNewTab', { label: ticketLabel }));
+    }
+
     var altIds = (place.alternatives || []).filter(function (id) { return id !== place.spotId && state.byId.has(id); });
     if (!spot && place.suggestionId && state.byId.has(place.suggestionId) && altIds.indexOf(place.suggestionId) === -1) {
       altIds.unshift(place.suggestionId);
@@ -3054,6 +3096,7 @@
           '<button type="button" class="btn btn-small btn-outline change-place-btn" data-key="' + esc(place.key) + '" aria-expanded="' + (swapOpen ? 'true' : 'false') + '">' + esc(t('changePlace')) + '</button>' +
           mapLink +
           guide +
+          tickets +
         '</div>' +
         '<div class="swap-panel' + (swapOpen ? '' : ' hidden') + '" data-key="' + esc(place.key) + '">' +
           '<div class="swap-wrap">' +
@@ -3504,8 +3547,9 @@
     b.rows.forEach(function (row) {
       var lr = localizeBudgetRow(row, trip);
       var tr = document.createElement('tr');
+      tr.setAttribute('data-budget-key', row.key);
       tr.innerHTML =
-        '<th scope="row">' + esc(lr.label) + '<small>' + esc(lr.basis) + '</small></th>' +
+        '<th scope="row">' + esc(lr.label) + '<small>' + esc(lr.basis) + '</small>' + budgetRowAffHtml(row.key, plan) + '</th>' +
         '<td class="num">' + krwRange(row.krw_low, row.krw_high) + '</td>' +
         '<td class="num">' + usdRange(row.usd_low, row.usd_high) + '</td>';
       body.appendChild(tr);
@@ -3527,6 +3571,253 @@
         : t('taxiAltNote', { v: E.formatWon(b.taxi_alternative_krw) }))
       : '';
     $('#budget-note').textContent = t('budgetNote', { fx: E.formatNumber(b.fx_rate) });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* v17 affiliate slots — OFF unless affiliate-offers.json enabled:true  */
+  /* ------------------------------------------------------------------ */
+
+  function normalizeAff(raw) {
+    var out = { enabled: false, disclosure: '', links: {} };
+    if (!raw || typeof raw !== 'object') return out;
+    out.enabled = raw.enabled === true;
+    if (typeof raw.disclosure === 'string' && raw.disclosure.trim()) out.disclosure = raw.disclosure.trim();
+    if (raw.links && typeof raw.links === 'object') {
+      Object.keys(raw.links).forEach(function (key) {
+        var val = raw.links[key];
+        if (typeof val === 'string' && val.trim()) out.links[key] = val.trim();
+      });
+    }
+    return out;
+  }
+
+  /** Fetch affiliate-offers.json once on boot; any failure leaves affiliates OFF (never breaks the app). */
+  function loadAffiliateOffers() {
+    state.aff = normalizeAff(null);
+    return fetchWithTimeout(AFF_OFFERS_URL, { cache: 'no-cache' }, 8000)
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : '?'));
+        return res.json();
+      })
+      .then(function (data) {
+        state.aff = normalizeAff(data);
+      })
+      .catch(function () {
+        state.aff = normalizeAff(null);
+      });
+  }
+
+  /** Deep-link URL for `id` while affiliates are enabled; '' when disabled, empty or not https. */
+  function affUrl(id, vars) {
+    var aff = state.aff;
+    if (!aff || aff.enabled !== true) return '';
+    var raw = aff.links && aff.links[id];
+    if (typeof raw !== 'string' || !/^https:\/\//i.test(raw)) return '';
+    if (vars) {
+      raw = raw.replace(/\{(\w+)\}/g, function (m, k) {
+        return vars[k] != null && vars[k] !== '' ? encodeURIComponent(String(vars[k])) : '';
+      });
+    }
+    return raw;
+  }
+
+  /** Anchor HTML for an affiliate link — always target=_blank + rel="sponsored noopener noreferrer". */
+  function affAnchor(id, cls, label, vars, ariaLabel) {
+    var url = affUrl(id, vars);
+    if (!url) return '';
+    return '<a class="' + esc(cls) + '" href="' + esc(url) + '" target="_blank" rel="sponsored noopener noreferrer" data-aff="' + esc(id) + '"' +
+      (ariaLabel ? ' aria-label="' + esc(ariaLabel) + '"' : '') + '>' + esc(label) + '</a>';
+  }
+
+  /** Paid entries and bookable landmark categories get a 🎟 Tickets action; explicitly free spots do not. */
+  function placeHasTickets(spot) {
+    if (!spot) return false;
+    if (isNumber(spot.admission_krw)) return spot.admission_krw > 0;
+    return !!AFF_TICKET_CATEGORIES[spot.category];
+  }
+
+  function planPrimaryCity(plan) {
+    if (!plan) return '';
+    if (plan.mode === 'multi_day' && plan.days && plan.days.length) {
+      for (var i = 0; i < plan.days.length; i++) {
+        if (plan.days[i].cities && plan.days[i].cities.length) return plan.days[i].cities[0];
+      }
+    }
+    if (plan.stops && plan.stops.length) return plan.stops[0].city || '';
+    return '';
+  }
+
+  function planLegs(plan) {
+    if (!plan) return [];
+    var legs = (plan.legs || []).slice();
+    if (plan.mode === 'multi_day' && plan.days) {
+      plan.days.forEach(function (d) { if (d && d.legs) legs = legs.concat(d.legs); });
+    }
+    return legs;
+  }
+
+  function planHasKtx(plan) {
+    return planLegs(plan).some(function (l) { return l && l.mode === 'ktx'; });
+  }
+
+  function affHotelLink(city) {
+    var c = city || 'Seoul';
+    if (c === 'Busan' && affUrl('agoda_busan')) return { id: 'agoda_busan', vars: null };
+    if (c === 'Seoul' && affUrl('agy_seoul')) return { id: 'agy_seoul', vars: null };
+    if (affUrl('tripcom_hotels')) return { id: 'tripcom_hotels', vars: { city: c } };
+    if (affUrl('agy_seoul')) return { id: 'agy_seoul', vars: null };
+    if (affUrl('agoda_busan')) return { id: 'agoda_busan', vars: null };
+    return null;
+  }
+
+  /** Inline row hint under #budget-body rows (one link per row, hidden unless enabled:true). */
+  function budgetRowAffHtml(key, plan) {
+    if (!state.aff || state.aff.enabled !== true) return '';
+    var id = '';
+    var vars = null;
+    var labelKey = '';
+    if (key === 'lodging') {
+      var hotel = affHotelLink(planPrimaryCity(plan) || 'Seoul');
+      if (hotel) { id = hotel.id; vars = hotel.vars; labelKey = 'affRowHotels'; }
+    } else if (key === 'flights') {
+      if (affUrl('tripcom_flights')) { id = 'tripcom_flights'; labelKey = 'affRowFlights'; }
+    } else if (key === 'origin') {
+      if (affUrl('klook_arex')) { id = 'klook_arex'; labelKey = 'affRowOrigin'; }
+    } else if (key === 'intercity') {
+      if (affUrl('tripcom_ktx')) { id = 'tripcom_ktx'; labelKey = 'affRowIntercity'; }
+      else if (affUrl('klook_korail_pass')) { id = 'klook_korail_pass'; labelKey = 'affRowIntercity'; }
+    } else if (key === 'admission') {
+      if (affUrl('klook_tickets_search')) {
+        var spots = selectedSpots();
+        var ticketSpot = spots.filter(placeHasTickets)[0];
+        id = 'klook_tickets_search';
+        vars = { q: ticketSpot ? ticketSpot.name_en : '' };
+        labelKey = 'affRowAdmission';
+      }
+    }
+    if (!id) return '';
+    var label = t(labelKey);
+    var html = affAnchor(id, 'aff-link row-aff-link', label, vars, t('affOpensNewTab', { label: label }));
+    return html ? '<small class="row-aff-hint">' + html + '</small>' : '';
+  }
+
+  /** One chip in #origin-bar: ICN → pre-book AREX; flying in from abroad → Korea eSIM. */
+  function affOriginChip() {
+    if (!state.aff || state.aff.enabled !== true) return null;
+    var o = state.origin;
+    if (o === 'icn') {
+      if (affUrl('klook_arex')) return { id: 'klook_arex', label: t('affOriginArex') };
+      if (affUrl('airalo_korea')) return { id: 'airalo_korea', label: t('affOriginEsim') };
+      if (affUrl('klook_esim')) return { id: 'klook_esim', label: t('affOriginEsim') };
+    } else if (AFF_OVERSEAS_ORIGINS[o]) {
+      if (affUrl('airalo_korea')) return { id: 'airalo_korea', label: t('affOriginEsim') };
+      if (affUrl('klook_esim')) return { id: 'klook_esim', label: t('affOriginEsim') };
+    }
+    return null;
+  }
+
+  function renderOriginAffChip() {
+    var chip = $('#origin-aff-link');
+    if (!chip) return;
+    var pick = affOriginChip();
+    var url = pick ? affUrl(pick.id) : '';
+    if (!url) {
+      chip.classList.add('hidden');
+      chip.removeAttribute('href');
+      chip.removeAttribute('data-aff');
+      chip.removeAttribute('aria-label');
+      chip.textContent = '';
+      return;
+    }
+    chip.setAttribute('href', url);
+    chip.setAttribute('target', '_blank');
+    chip.setAttribute('rel', 'sponsored noopener noreferrer');
+    chip.setAttribute('data-aff', pick.id);
+    chip.setAttribute('aria-label', t('affOpensNewTab', { label: pick.label }));
+    chip.textContent = pick.label;
+    chip.classList.remove('hidden');
+  }
+
+  /** Context buttons for the “Book what this plan needs” card — at most 3, in priority order. */
+  function affCardButtons() {
+    var trip = state.trip;
+    var plan = trip && trip.plan;
+    if (!plan || !plan.stops || !plan.stops.length) return [];
+    var spots = selectedSpots();
+    var planSpots = spots.length ? spots : (plan.stops || []);
+    var city = planPrimaryCity(plan) || 'Seoul';
+    var fromAirport = !!AFF_AIRPORT_ORIGINS[state.origin];
+    var buttons = [];
+
+    if (fromAirport && affUrl('klook_arex')) {
+      buttons.push({ id: 'klook_arex', label: t('affArexBtn'), vars: null });
+    }
+    if (fromAirport) {
+      if (affUrl('airalo_korea')) buttons.push({ id: 'airalo_korea', label: t('affEsimBtn'), vars: null });
+      else if (affUrl('klook_esim')) buttons.push({ id: 'klook_esim', label: t('affEsimBtn'), vars: null });
+    }
+    if (effectiveLodging() !== 'none' || state.mode === 'multi_day') {
+      var hotel = affHotelLink(city);
+      if (hotel) buttons.push({ id: hotel.id, label: t('affHotelsBtn', { city: cityLabel(city) }), vars: hotel.vars });
+    }
+    if (planHasKtx(plan)) {
+      if (affUrl('tripcom_ktx')) buttons.push({ id: 'tripcom_ktx', label: t('affKtxBtn'), vars: null });
+      else if (affUrl('klook_korail_pass')) buttons.push({ id: 'klook_korail_pass', label: t('affKtxBtn'), vars: null });
+    }
+    var ticketSpot = null;
+    for (var i = 0; i < planSpots.length; i++) {
+      if (placeHasTickets(planSpots[i])) { ticketSpot = planSpots[i]; break; }
+    }
+    if (ticketSpot && affUrl('klook_tickets_search')) {
+      buttons.push({ id: 'klook_tickets_search', label: t('affTicketsBtn'), vars: { q: ticketSpot.name_en || '' } });
+    }
+    var inTourCity = !!AFF_TOUR_CITIES[city] || planSpots.some(function (s) { return s && AFF_TOUR_CITIES[s.city]; });
+    if (inTourCity) {
+      if (affUrl('getyourguide_korea')) buttons.push({ id: 'getyourguide_korea', label: t('affToursBtn'), vars: null });
+      else if (affUrl('viator_korea')) buttons.push({ id: 'viator_korea', label: t('affToursBtn'), vars: null });
+    }
+    return buttons.slice(0, 3);
+  }
+
+  function renderAffiliateCard() {
+    var card = $('#affiliate-card');
+    var actions = $('#affiliate-card-actions');
+    if (!card || !actions) return;
+    if (!state.aff || state.aff.enabled !== true) {
+      actions.innerHTML = '';
+      card.classList.add('hidden');
+      return;
+    }
+    var html = affCardButtons().map(function (b) {
+      return affAnchor(b.id, 'btn btn-outline aff-link aff-card-btn', b.label, b.vars, t('affOpensNewTab', { label: b.label }));
+    }).filter(Boolean).join('');
+    actions.innerHTML = html;
+    card.classList.toggle('hidden', !html);
+  }
+
+  function renderAffiliateDisclosure() {
+    var el = $('#affiliate-disclosure');
+    if (!el) return;
+    if (!state.aff || state.aff.enabled !== true) {
+      el.classList.add('hidden');
+      el.textContent = '';
+      return;
+    }
+    var custom = state.aff.disclosure || '';
+    el.textContent = isKo() ? t('affiliateDisclosure') : (custom || AFF_DISCLOSURE_DEFAULT);
+    el.classList.remove('hidden');
+  }
+
+  /** After affiliate-offers.json arrives (or fails), refresh only the affiliate-related UI. */
+  function refreshAffiliateUi() {
+    renderAffiliateDisclosure();
+    renderOriginAffChip();
+    var results = $('#screen-results');
+    if (results && !results.classList.contains('hidden') && state.trip) {
+      renderPlaceCards();
+      renderBudget();
+      renderAffiliateCard();
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -3741,6 +4032,7 @@
     renderBudgetControls();
     renderBudget();
     renderMap();
+    renderAffiliateCard();
   }
 
   /* ------------------------------------------------------------------ */
@@ -4564,6 +4856,12 @@
     applyStaticI18n();
     renderTrialStatus();
     registerServiceWorker();
+
+    // v17 affiliate slots load in parallel; a failure/404 simply leaves them OFF.
+    var affPromise = loadAffiliateOffers();
+    affPromise.then(function () {
+      refreshAffiliateUi();
+    });
 
     fetch('./data/spots-seed.json', { cache: 'no-cache' })
       .then(function (res) {
