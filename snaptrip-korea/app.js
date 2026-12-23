@@ -54,7 +54,7 @@
    * BETA_FREE_UNTIL (Asia/Seoul). Flip this one date to a past date to switch back to the paid
    * Travel Pass flow — the 5 passes, PayPal SPB checkout and trial logic below stay intact behind it. */
   var BETA_FREE_UNTIL = '2027-01-15';
-  var APP_VERSION = '1.7.0';
+  var APP_VERSION = '1.8.0';
   var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
   var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
@@ -726,6 +726,7 @@
     alertDarkDay: { en: 'Day {day} · ', ko: '{day}일차 · ' },
     alertMultiCityHead: { en: 'Too much travel for one day — we recommend 2+ days', ko: '하루에 보기엔 이동이 많아요 — 2일 이상 일정을 권장합니다' },
     alertMultiCityBody: { en: 'This one-day plan crosses {n} cities ({cities}) and spends about {time} moving, including station transfers and KTX. Splitting it over 2 or more days is much easier — pick 2-Day or more under Multi-day above (2-day plans are included with the 3-Day Pass).', ko: '{cities} {n}개 도시를 하루에 도는 일정이에요. 역 이동·대기와 KTX를 포함해 이동에만 약 {time}이 걸려요. 2일 이상으로 나눠 보는 걸 권장합니다 — 위의 여러 날 일정에서 2일을 고를 수 있어요(2일 일정은 3일 패스에 포함).' },
+    alertMultiCityBodyOpenBeta: { en: 'This one-day plan crosses {n} cities ({cities}) and spends about {time} moving, including station transfers and KTX. Splitting it over 2 or more days is much easier — pick 2-Day or more under Multi-day above (free during Open Beta).', ko: '{cities} {n}개 도시를 하루에 도는 일정이에요. 역 이동·대기와 KTX를 포함해 이동에만 약 {time}이 걸려요. 2일 이상으로 나눠 보는 걸 권장합니다 — 위의 여러 날 일정에서 2일을 고를 수 있어요(오픈 베타 동안 무료).' },
     alertMultiCityDay: { en: 'Day {day} mixes {n} cities ({cities}) with about {time} of travel.', ko: '{day}일차는 {cities} {n}개 도시를 도는 날이에요 — 이동에만 약 {time}이 걸려요.' },
     halfDay: { en: 'Half-day', ko: '반나절' },
     fullDay: { en: 'Full day', ko: '1일' },
@@ -3612,7 +3613,7 @@
     }
     if (plan.mode !== 'multi_day' && plan.multi_city) {
       var cities = cityLabels(plan.cities || []);
-      var body = t('alertMultiCityBody', {
+      var body = t(isOpenBetaFree() ? 'alertMultiCityBodyOpenBeta' : 'alertMultiCityBody', {
         n: cities.length,
         cities: cities.join(' → '),
         time: durationLong(plan.transit_minutes || 0)
@@ -4833,7 +4834,7 @@
         var mc = cityLabels(plan.cities || []);
         lines.push(t('notesAlertLine', {
           head: t('alertMultiCityHead'),
-          body: t('alertMultiCityBody', { n: mc.length, cities: mc.join(' → '), time: durationLong(plan.transit_minutes || 0) })
+          body: t(isOpenBetaFree() ? 'alertMultiCityBodyOpenBeta' : 'alertMultiCityBody', { n: mc.length, cities: mc.join(' → '), time: durationLong(plan.transit_minutes || 0) })
         }));
       }
       plan.stops.forEach(function (stop) { appendStopLines(lines, stop); });

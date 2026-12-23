@@ -23,7 +23,7 @@
  * 1 USD ≈ 1,450 KRW (planning estimate only).
  */
 
-const ENGINE_REV = 4;
+const ENGINE_REV = 5;
 
 const FX_USD_KRW = 1450;
 
@@ -470,6 +470,64 @@ function findSpotByName(name, spots) {
     }
   }
   return best;
+}
+
+/* ------------------------------------------------------------------ */
+/* Region guard: homonym names (e.g. 모도 / Modo) across cities         */
+/* ------------------------------------------------------------------ */
+
+// Same-area pairs: the official city label and the island/province name tourists use.
+// Jeju Island is split into Jeju city and Seogwipo city in the DB, but an answer of "Jeju"
+// for a Seogwipo waterfall (Cheonjiyeon) is the same trip region, not a conflicting city.
+const CITY_SAME_AREA_GROUPS = [['jeju', 'seogwipo']];
+
+// Province-level labels narrow the region but never prove a city conflict.
+const BROAD_REGION_BASES = [
+  'gyeonggi', 'gangwon', 'chungcheongbuk', 'chungcheongnam', 'jeollabuk', 'jeollanam',
+  'gyeongsangbuk', 'gyeongsangnam', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam',
+  'gyeongbuk', 'gyeongnam', 'southgyeongsang', 'northgyeongsang', 'southjeolla', 'northjeolla',
+  'southchungcheong', 'northchungcheong', 'nationwide', 'korea', 'southkorea',
+];
+const BROAD_REGION_KO = ['경기', '강원', '충청북', '충청남', '전라북', '전라남', '경상북', '경상남', '충북', '충남', '전북', '전남', '경북', '경남', '전국'];
+
+/** Lower-case, punctuation-free city label with an administrative suffix removed ("Suwon-si" → "suwon"). */
+function normalizeCityName(value) {
+  let s = String(value == null ? '' : value).toLowerCase().normalize('NFKC').replace(/[\s\-_.,'"()]/g, '');
+  if (!s) return '';
+  s = s.replace(/(gwangyeoksi|teukbyeoljachido|teukbyeoljachi|specialselfgoverningprovince|specialselfgoverningcity|metropolitancity|specialcity)$/, '');
+  if (s.length >= 6 && s.slice(-2) === 'si') s = s.slice(0, -2);
+  else if (s.length >= 7 && s.slice(-3) === 'gun') s = s.slice(0, -3);
+  else if (s.length >= 2 && /[\uac00-\ud7af]/.test(s) && (s.slice(-1) === '시' || s.slice(-1) === '군')) s = s.slice(0, -1);
+  return s;
+}
+
+/** True when the label names a whole province/metro area ("Gyeongsangnam-do", "전라남도") rather than a city. */
+function isBroadRegionName(value) {
+  const x = normalizeCityName(value);
+  if (!x) return true;
+  if (BROAD_REGION_BASES.indexOf(x) !== -1) return true;
+  const base = x.replace(/(do|province)$/, '');
+  if (base !== x && BROAD_REGION_BASES.indexOf(base) !== -1) return true;
+  return BROAD_REGION_KO.some(function (k) { return x.indexOf(k) === 0; });
+}
+
+/**
+ * True when the AI-reported city/region and the DB spot's city can be the same place.
+ * Missing labels, province-level answers and same-island pairs (Jeju ↔ Seogwipo) pass;
+ * two clearly different specific cities (Incheon vs Jindo) do not.
+ */
+function cityNamesCompatible(aiCity, spotCity) {
+  const x = normalizeCityName(aiCity);
+  const y = normalizeCityName(spotCity);
+  if (!x || !y) return true;
+  if (x === y) return true;
+  if (x.indexOf(y) !== -1 || y.indexOf(x) !== -1) return true;
+  if (isBroadRegionName(x) || isBroadRegionName(y)) return true;
+  for (let i = 0; i < CITY_SAME_AREA_GROUPS.length; i++) {
+    const g = CITY_SAME_AREA_GROUPS[i];
+    if (g.indexOf(x) !== -1 && g.indexOf(y) !== -1) return true;
+  }
+  return false;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1821,6 +1879,14 @@ function groupSpotsByCityForItinerary(spots) {
 
 /** Flight fragment inside an intercity basis string, e.g. "1 domestic flight (est., no rail link to Jeju) · airfare ₩65,000 + airport transfers ₩20,000". */
 const FLIGHT_BASIS_RE = /(\d+) domestic flights? \(est\., no rail link to Jeju\) · airfare (₩[\d,]+)(?: \+ airport transfers (₩[\d,]+))?/;
+/** Rail fragment inside an intercity basis string, e.g. "1 KTX ride · rail ₩29,300 + station transfers ₩3,000 (subway/bus to and from the stations)" (mixed services join with " + "). */
+const RAIL_BASIS_RE = /((?:\d+ [A-Za-z][A-Za-z0-9 -]*? rides?)(?: \+ \d+ [A-Za-z][A-Za-z0-9 -]*? rides?)*) · rail (₩[\d,]+)(?: \+ station transfers (₩[\d,]+) \(subway\/bus to and from the stations\))?/;
+const RAIL_LEAD_TOKEN_RE = /(\d+) ([A-Za-z][A-Za-z0-9 -]*?) rides?/g;
+
+/** Strip one parsed fragment from a basis string and tidy the leftover separators. */
+function stripBasisFragment(basis, fragment) {
+  return basis.replace(fragment, '').replace(/^\s*·\s*/, '').replace(/\s*·\s*$/, '').replace(/\s*·\s*·\s*/g, ' · ').trim();
+}
 
 /** Sum per-day budgets into one multi-day budget (KRW + USD ranges, combined rows). */
 function combineDayBudgets(dayBudgets, fxRate, opts) {
@@ -1846,7 +1912,7 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
     (b.rows || []).forEach(function (r) {
       let row = byKey.get(r.key);
       if (!row) {
-        row = { key: r.key, label: r.label, krw_low: 0, krw_high: 0, bases: [], flight: null, count: 0 };
+        row = { key: r.key, label: r.label, krw_low: 0, krw_high: 0, bases: [], flight: null, rail: null, count: 0 };
         byKey.set(r.key, row);
       }
       row.krw_low += r.krw_low;
@@ -1855,39 +1921,62 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
       if (r.basis) {
         // Identical flight bases from two days (e.g. Seoul → Jeju and Jeju → Busan) used to be
         // deduplicated, so the combined row said "1 domestic flight" while the total charged 2.
-        // Sum the counts and amounts instead, keeping any non-flight (rail) part of the basis.
-        const fm = r.key === 'intercity' ? FLIGHT_BASIS_RE.exec(r.basis) : null;
-        if (fm) {
-          if (!row.flight) row.flight = { count: 0, air: 0, local: 0 };
-          row.flight.count += parseInt(fm[1], 10) || 0;
-          row.flight.air += parseInt(fm[2].replace(/[^\d]/g, ''), 10) || 0;
-          row.flight.local += fm[3] ? (parseInt(fm[3].replace(/[^\d]/g, ''), 10) || 0) : 0;
-          const rest = r.basis.replace(FLIGHT_BASIS_RE, '').replace(/^\s*·\s*/, '').replace(/\s*·\s*$/, '').replace(/\s*·\s*·\s*/g, ' · ').trim();
-          if (rest && row.bases.indexOf(rest) === -1) row.bases.push(rest);
-        } else if (row.bases.indexOf(r.basis) === -1) {
-          row.bases.push(r.basis);
+        // Sum the counts and amounts instead — for flights AND for rail rides (Kali v22 note:
+        // two days each showed "1 KTX ride · ..." twice). Anything non-flight/rail stays as text.
+        let rest = r.basis;
+        if (r.key === 'intercity') {
+          const rm = RAIL_BASIS_RE.exec(rest);
+          if (rm) {
+            if (!row.rail) row.rail = { services: [], rail: 0, local: 0 };
+            RAIL_LEAD_TOKEN_RE.lastIndex = 0;
+            let tm;
+            while ((tm = RAIL_LEAD_TOKEN_RE.exec(rm[1]))) {
+              const count = parseInt(tm[1], 10) || 0;
+              const label = tm[2].trim();
+              const hit = row.rail.services.filter(function (s) { return s.label.toLowerCase() === label.toLowerCase(); })[0];
+              if (hit) hit.count += count;
+              else row.rail.services.push({ label: label, count: count });
+            }
+            row.rail.rail += parseInt(rm[2].replace(/[^\d]/g, ''), 10) || 0;
+            row.rail.local += rm[3] ? (parseInt(rm[3].replace(/[^\d]/g, ''), 10) || 0) : 0;
+            rest = stripBasisFragment(rest, rm[0]);
+          }
+          const fm = FLIGHT_BASIS_RE.exec(rest);
+          if (fm) {
+            if (!row.flight) row.flight = { count: 0, air: 0, local: 0 };
+            row.flight.count += parseInt(fm[1], 10) || 0;
+            row.flight.air += parseInt(fm[2].replace(/[^\d]/g, ''), 10) || 0;
+            row.flight.local += fm[3] ? (parseInt(fm[3].replace(/[^\d]/g, ''), 10) || 0) : 0;
+            rest = stripBasisFragment(rest, fm[0]);
+          }
         }
+        if (rest && row.bases.indexOf(rest) === -1) row.bases.push(rest);
       }
     });
   });
   const rows = Array.from(byKey.values()).map(function (r) {
     const lo = Math.max(0, Math.round(r.krw_low));
     const hi = Math.max(lo, Math.round(r.krw_high));
-    let basis;
-    if (r.flight) {
-      const flightText = r.flight.count + ' domestic flight' + (r.flight.count > 1 ? 's' : '') + ' (est., no rail link to Jeju) · airfare ' + formatWon(r.flight.air) +
-        (r.flight.local > 0 ? ' + airport transfers ' + formatWon(r.flight.local) : '');
-      const otherText = r.bases.length > 1 ? r.bases.slice(0, 2).join(' · ') + (r.bases.length > 2 ? ' …' : '') : (r.bases[0] || '');
-      basis = (otherText ? otherText + ' · ' : '') + flightText;
-    } else {
-      // Drop the walk-only placeholder when another day actually rode transit (e.g. "last-mile bus …")
-      let bases = r.bases;
-      if (r.key === 'transport' && bases.length > 1) {
-        const kept = bases.filter(function (b) { return b !== 'Not needed — all stops are within walking distance'; });
-        if (kept.length) bases = kept;
-      }
-      basis = bases.length > 1 ? bases.slice(0, 2).join(' · ') + (bases.length > 2 ? ' …' : '') : bases[0] || '';
+    // Drop the walk-only placeholder when another day actually rode transit (e.g. "last-mile bus …")
+    let bases = r.bases;
+    if (r.key === 'transport' && bases.length > 1) {
+      const kept = bases.filter(function (b) { return b !== 'Not needed — all stops are within walking distance'; });
+      if (kept.length) bases = kept;
     }
+    const otherBases = bases.length > 2 ? bases.slice(0, 2).join(' · ') + ' …' : bases.join(' · ');
+    const parts = [];
+    if (otherBases) parts.push(otherBases);
+    if (r.rail && r.rail.services.length) {
+      const services = r.rail.services.slice().sort(function (a, b) { return b.count - a.count; });
+      const lead = services.map(function (s) { return s.count + ' ' + s.label + ' ride' + (s.count > 1 ? 's' : ''); }).join(' + ');
+      parts.push(lead + ' · rail ' + formatWon(r.rail.rail) +
+        (r.rail.local > 0 ? ' + station transfers ' + formatWon(r.rail.local) + ' (subway/bus to and from the stations)' : ''));
+    }
+    if (r.flight) {
+      parts.push(r.flight.count + ' domestic flight' + (r.flight.count > 1 ? 's' : '') + ' (est., no rail link to Jeju) · airfare ' + formatWon(r.flight.air) +
+        (r.flight.local > 0 ? ' + airport transfers ' + formatWon(r.flight.local) : ''));
+    }
+    const basis = parts.join(' · ');
     // Combined multi-day meal rows sum every day — say so in the label (2 meals, not "1 meal").
     let label = r.label;
     if ((r.key === 'lunch' || r.key === 'dinner') && r.count > 1) {
@@ -2206,6 +2295,9 @@ global.KPTEngine = Object.freeze({
   normalizeName,
   spotKeys,
   findSpotByName,
+  normalizeCityName,
+  isBroadRegionName,
+  cityNamesCompatible,
   weekdayOfDate,
   closedOnDate,
   orderSpots,

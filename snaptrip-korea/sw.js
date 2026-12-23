@@ -2,7 +2,7 @@
  * Caches the app shell + curated spot database so the PWA opens offline.
  * Never caches /api calls or cross-origin requests (photos never linger in caches).
  */
-const CACHE_NAME = 'snaptrip-korea-shell-v22'; // v22: Kali Day 3 P1/P2 patch — sunset/dark warning, same-day return flight, 2-Day start time, Ikseon-dong/Bukchon look-alike + aliases, Hahoe & Chinatown DB, guide UTM, double-paren fix, mobile receipt table (2026-12-23)
+const CACHE_NAME = 'snaptrip-korea-shell-v23'; // v23: R12 accuracy patch (2026-12-24) — Haeinsa DB + Hapcheon fix, Modo homonym region guard, mountain-temple / cliff-hermitage / fortress-gate prompt rules, merged multi-day KTX row, Open Beta multi-city alert copy
 
 const SHELL_ASSETS = [
   './',
