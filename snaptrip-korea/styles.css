@@ -5258,3 +5258,27 @@ html[lang="ko"] .brand-name {
 .place-guide { margin: 8px 0 0; }
 .tl-guide { margin: 5px 0 0; }
 .tl-guide .editorial-link { font-size: 12px; }
+
+/* ------------------------------------------------------------------ */
+/* v22 — mobile receipt budget table (Kali Day 3 P2: USD column clip)  */
+/* At 390px the 3-column receipt overflowed by ~9-20px and was cut off */
+/* by overflow:hidden. Tighter cell padding/font + scroll fallback.    */
+/* ------------------------------------------------------------------ */
+
+.table-wrap.receipt-card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+@media (max-width: 430px) {
+  .receipt-card .budget-table { width: 100%; }
+  .receipt-card .budget-table thead th { padding: 9px 6px; font-size: 9.5px; letter-spacing: 0.08em; }
+  .receipt-card .budget-table tbody th,
+  .receipt-card .budget-table tbody td { padding: 9px 6px; font-size: 13px; }
+  .receipt-card .budget-table tbody small { font-size: 10.5px; line-height: 1.35; }
+  .receipt-card .budget-table th.num,
+  .receipt-card .budget-table td.num { font-size: 12.5px; }
+  .receipt-card .budget-table tr.total th,
+  .receipt-card .budget-table tr.total td { padding: 11px 6px; font-size: 13.5px; }
+  .receipt-card .budget-table tr.total td.usd { font-size: 12.5px; }
+  .receipt-card .budget-table tr.budget-day-row th,
+  .receipt-card .budget-table tr.budget-day-row td { font-size: 12px; }
+  .receipt-card .budget-table tr.budget-day-row th small { font-size: 10.5px; }
+}

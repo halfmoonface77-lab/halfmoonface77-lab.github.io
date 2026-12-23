@@ -23,7 +23,7 @@
  * 1 USD ≈ 1,450 KRW (planning estimate only).
  */
 
-const ENGINE_REV = 3;
+const ENGINE_REV = 4;
 
 const FX_USD_KRW = 1450;
 
@@ -99,7 +99,8 @@ const RAIL_ROUTES = {
   'Gwangju|Seoul': { minutes: 100, krw: 42000 },
   'Seoul|Yeosu': { minutes: 170, krw: 45400 },
   'Mokpo|Seoul': { minutes: 150, krw: 48000 },
-  'Andong|Seoul': { minutes: 112, krw: 27700 },
+  // KTX-Eum Seoul ↔ Andong, 2 h 14 min – 2 h 26 min, ₩29,300 (TAGO/Korail timetable checked 2026-12-23).
+  'Andong|Seoul': { minutes: 140, krw: 29300 },
   // No direct KTX on this corridor: Korail ITX-Maum / ITX-Saemaeul, 2 h 32 min, ₩22,500 (Dec 2026 timetable).
   'Jeonju|Suwon': { minutes: 152, krw: 22500, service: 'ITX-Maum' },
 };
@@ -128,6 +129,9 @@ const DOMESTIC_FLIGHT_KRW = 65000;
 const HALF_DAY_MINUTES = 270;
 const FULL_DAY_MAX_STOPS = 7;
 const HALF_DAY_MAX_STOPS = 4;
+
+/** Outdoor sight categories where arriving after sunset means walking in the dark. */
+const OUTDOOR_DARK_CATEGORIES = ['beach', 'nature', 'park', 'hanok_village', 'village', 'traditional_street'];
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
@@ -170,6 +174,53 @@ function monthOfDate(dateStr) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return null;
   const m = parseInt(String(dateStr).slice(5, 7), 10);
   return m >= 1 && m <= 12 ? m : null;
+}
+
+/** Today's date (YYYY-MM-DD) in Asia/Seoul — used when a plan has no explicit date. */
+function kstTodayIso() {
+  const now = new Date(Date.now() + 9 * 3600 * 1000);
+  return now.getUTCFullYear() + '-' + String(now.getUTCMonth() + 1).padStart(2, '0') + '-' + String(now.getUTCDate()).padStart(2, '0');
+}
+
+/**
+ * Approximate sunset time (minutes after local midnight, KST) for a date and coordinates.
+ * Standard solar-position formula with −0.833° refraction — within a few minutes of the
+ * Korea Astronomy and Space Science Institute table (e.g. Seoul 17:19 · Jeju 17:33 on Dec 23).
+ * Returns null when the date is missing/invalid.
+ */
+function sunsetMinutesFor(dateStr, lat, lng) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+  if (!m) return null;
+  const latN = Number(lat);
+  const lngN = Number(lng);
+  if (!isFinite(latN) || !isFinite(lngN)) return null;
+  const dayUtc = Date.UTC(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+  const startUtc = Date.UTC(parseInt(m[1], 10), 0, 0);
+  const N = Math.floor((dayUtc - startUtc) / 86400000);
+  const B = (2 * Math.PI / 364) * (N - 81);
+  const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+  const decl = (23.44 * Math.PI / 180) * Math.sin(2 * Math.PI * (284 + N) / 365);
+  const latR = latN * Math.PI / 180;
+  const h0 = -0.833 * Math.PI / 180;
+  const cosH = (Math.sin(h0) - Math.sin(latR) * Math.sin(decl)) / (Math.cos(latR) * Math.cos(decl));
+  if (cosH < -1 || cosH > 1) return null;
+  const H = Math.acos(cosH) * 180 / Math.PI;
+  const solarNoonMin = 12 * 60 - eot + (135 - lngN) * 4; // 135°E = KST standard meridian
+  return Math.round(solarNoonMin + H * 4);
+}
+
+/**
+ * Name text safe to embed inside a parenthesised detail clause: "Hahoe Village (Andong)"
+ * → "Hahoe Village, Andong" so the outer "(… …)" never becomes a nested double paren.
+ */
+function inlineName(value) {
+  return String(value == null ? '' : value)
+    .replace(/\s*\(([^()]*)\)/g, ', $1')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+,/g, ',')
+    .replace(/\(\s*/g, '(')
+    .replace(/\s*\)/g, ')')
+    .trim();
 }
 
 const MONTH_INDEX = {
@@ -583,8 +634,8 @@ function ktxLegBetween(from, to, spotDistanceKm) {
   const toStationName = toStation ? toStation.name : (to.city || 'City') + ' station (est.)';
   const serviceNote = service !== 'KTX' ? ' (est., no direct KTX)' : '';
   const detail = fromStationName + ' → ' + toStationName + ' · ' + service + ' ~' + formatDurationText(railMinutes) + serviceNote +
-    ' (+ ' + accessMin + ' min from ' + (from.name_en || 'start') + ' to station, ' + waitMin + ' min wait, ' +
-    egressMin + ' min from station to ' + (to.name_en || 'stop') + ')';
+    ' (+ ' + accessMin + ' min from ' + inlineName(from.name_en || 'start') + ' to station, ' + waitMin + ' min wait, ' +
+    egressMin + ' min from station to ' + inlineName(to.name_en || 'stop') + ')';
   return {
     mode: 'ktx',
     label: service === 'KTX' ? 'KTX / intercity train' : service + ' / intercity train',
@@ -676,10 +727,14 @@ function flightLegBetween(from, to, spotDistanceKm) {
   const fare = flightKrw + access.fare_krw + egress.fare_krw;
   const depName = depAirport.name_en;
   const arrName = arrAirport.name_en;
+  // Inside the parenthesised clause use the plain airport name ("Gimpo Airport", not "Gimpo Airport (GMP)").
+  const depShort = depName.replace(/\s*\([^()]*\)\s*$/, '');
+  const arrShort = arrName.replace(/\s*\([^()]*\)\s*$/, '');
   const detail = depName + ' → ' + arrName + ' · flight ~' + formatDurationText(flightMin) + ' (' + formatWon(flightKrw) + ' est.)' +
     ' · Jeju has no rail link — fly, not KTX' +
-    ' (+ ' + access.minutes + ' min from ' + (from.name_en || 'start') + ' to ' + depName + ', ' + waitMin + ' min check-in, ' +
-    egress.minutes + ' min from ' + arrName + ' to ' + (to.name_en || 'stop') + ')';
+    ' (+ ' + access.minutes + ' min from ' + inlineName(from.name_en || 'start') + ' to ' + depShort + ', ' + waitMin + ' min check-in, ' +
+    egress.minutes + ' min from ' + arrShort + ' to ' + inlineName(to.name_en || 'stop') + ')';
+  // `to` is the origin on a same-day return leg — keep its label separate from the stop name.
   return {
     mode: 'flight',
     label: 'Domestic flight (est.)',
@@ -1054,7 +1109,7 @@ function icnArrivalLeg(originId, originMeta, firstSpot, profile, opts) {
       minutes: minutes,
       fare_krw: round100(fare),
       detail: arrPrefix + 'Seoul Station · ' + arexLabel + ' ' + arexMin + ' min (' + formatWon(arexKrw) + ') + ' +
-        access.minutes + ' min local transfer to ' + firstSpot.name_en + (access.fare_krw ? ' (' + formatWon(access.fare_krw) + ')' : ''),
+        access.minutes + ' min local transfer to ' + inlineName(firstSpot.name_en) + (access.fare_krw ? ' (' + formatWon(access.fare_krw) + ')' : ''),
       arex_krw: arexKrw,
       arex_minutes: arexMin,
       transfer_krw: access.fare_krw,
@@ -1076,7 +1131,7 @@ function icnArrivalLeg(originId, originMeta, firstSpot, profile, opts) {
       minutes: minutes,
       fare_krw: round100(fare),
       detail: arrPrefix + 'ICN transfer (~' + AREX.airport_buffer_min + ' min) · ICN → Jeju flight ~' + AREX.domestic_jeju_min +
-        ' min (' + formatWon(flightKrw) + ') + ' + access.minutes + ' min local transfer to ' + firstSpot.name_en,
+        ' min (' + formatWon(flightKrw) + ') + ' + access.minutes + ' min local transfer to ' + inlineName(firstSpot.name_en),
       arex_krw: 0,
       arex_minutes: 0,
       flight_krw: flightKrw,
@@ -1169,7 +1224,7 @@ function originLegTo(originId, firstSpot, options) {
       to_name_ko: firstSpot.name_ko || '',
       detail: origin.name_en + ' → ' + leg.to_airport + ' · flight ~' + formatDurationText(leg.flight_minutes) +
         ' (' + formatWon(leg.flight_krw) + ' est.) · Jeju has no rail link' +
-        ' (+ ' + leg.rail_wait_min + ' min check-in, ' + leg.egress_min + ' min from ' + leg.to_airport + ' to ' + firstSpot.name_en + ')'
+        ' (+ ' + leg.rail_wait_min + ' min check-in, ' + leg.egress_min + ' min from ' + leg.to_airport + ' to ' + inlineName(firstSpot.name_en) + ')'
     });
   }
   const synth = { id: 'origin-' + originId, name_en: origin.name_en, name_ko: origin.name_ko, city: origin.city, lat: origin.lat, lng: origin.lng, nearest_station: origin.nearest_station || origin.name_en };
@@ -1216,7 +1271,10 @@ function buildPlan(spots, options) {
   const stops = [];
   const legs = [];
   const closingWarnings = [];
+  const darkWarnings = [];
   const cities = [];
+  const sunsetDate = dateStr || kstTodayIso();
+  let planSunsetMin = null;
   let clock = startMin;
   let elapsed = 0;
   let prev = null;
@@ -1252,6 +1310,25 @@ function buildPlan(spots, options) {
     } else if (oc && leave > oc.close) {
       overtime = leave - oc.close;
       warnings.push('Closes at ' + formatHHMM(oc.close) + ' — this stop ends ' + overtime + ' min after closing.');
+    }
+
+    // Sunset / dark-hours warning for outdoor sights (beaches, nature, parks, outdoor villages).
+    // e.g. Hyeopjae Beach 19:27–20:27 in December is after the ~17:33 Jeju sunset.
+    let stopSunset = null;
+    let darkKind = null;
+    if (OUTDOOR_DARK_CATEGORIES.indexOf(spot.category) !== -1) {
+      stopSunset = hasCoords(spot) ? sunsetMinutesFor(sunsetDate, spot.lat, spot.lng) : null;
+      if (stopSunset !== null) {
+        if (planSunsetMin === null) planSunsetMin = stopSunset;
+        const sunsetStr = formatHHMM(stopSunset);
+        if (arrive >= stopSunset) {
+          darkKind = 'after_sunset';
+          warnings.push('After sunset (~' + sunsetStr + ') — this outdoor stop will be dark. Visit earlier or swap this stop under Recognized places above.');
+        } else if (leave > stopSunset) {
+          darkKind = 'ends_after_sunset';
+          warnings.push('Ends after sunset (~' + sunsetStr + ') — the last part of this outdoor stop is after dark.');
+        }
+      }
     }
 
     if (leg) {
@@ -1303,6 +1380,17 @@ function buildPlan(spots, options) {
         closed_on_arrival: closedOnArrival,
       });
     }
+    if (darkKind) {
+      darkWarnings.push({
+        spot_id: spot.id,
+        name_en: spot.name_en,
+        name_ko: spot.name_ko || '',
+        arrive: arriveStr,
+        leave: leaveStr,
+        sunset: formatHHMM(stopSunset),
+        kind: darkKind,
+      });
+    }
     if (spot.city && cities.indexOf(spot.city) === -1) cities.push(spot.city);
 
     clock = leave;
@@ -1310,7 +1398,62 @@ function buildPlan(spots, options) {
     prev = spot;
   }
 
-  const endMin = stops.length ? stops[stops.length - 1].leave_min : null;
+  // Same-day return flight: a one-day plan that flies across the mainland↔Jeju gap must also
+  // include a way back the same day (cost + time). Multi-day days pass noReturn:true because the
+  // return happens on the last day instead.
+  let returnLeg = null;
+  if (opts.noReturn !== true && stops.length && ordered.length) {
+    const usesFlight = legs.some(function (l) { return l.mode === 'flight'; });
+    if (usesFlight && originId) {
+      const lastSpot = ordered.filter(function (s) { return s.id === stops[stops.length - 1].spot_id; })[0] || null;
+      const originMeta = ORIGINS[originId] || null;
+      let originSynth = null;
+      if (originId === 'my_location' && opts.originCoords) {
+        originSynth = {
+          id: 'origin-my_location', name_en: 'Your location', name_ko: '현재 위치',
+          city: inferKoreaCity(opts.originCoords.lat, opts.originCoords.lng) || '',
+          lat: opts.originCoords.lat, lng: opts.originCoords.lng,
+        };
+      } else if (originMeta && hasCoords(originMeta)) {
+        originSynth = {
+          id: 'origin-' + originId, name_en: originMeta.name_en, name_ko: originMeta.name_ko || '',
+          city: originMeta.city || '', lat: originMeta.lat, lng: originMeta.lng,
+        };
+      } else if (originMeta && originMeta.type === 'overseas') {
+        originSynth = {
+          id: 'origin-' + originId, name_en: originMeta.name_en, name_ko: originMeta.name_ko || '',
+          city: 'Incheon', lat: ORIGINS.icn.lat, lng: ORIGINS.icn.lng,
+        };
+      }
+      if (lastSpot && originSynth) {
+        const back = legBetween(lastSpot, originSynth);
+        if (back.mode === 'flight') {
+          returnLeg = Object.assign({}, back, {
+            return: true,
+            origin_id: originId,
+            label: 'Return flight (est.)',
+            from_id: lastSpot.id,
+            from_name: lastSpot.name_en,
+            to_id: 'origin-' + originId,
+            to_name: originMeta ? originMeta.name_en : 'start',
+            to_name_ko: originMeta ? (originMeta.name_ko || '') : '',
+            detail: 'Return · ' + back.detail,
+          });
+          legs.push(returnLeg);
+        }
+      }
+    }
+  }
+
+  const lastLeaveMin = stops.length ? stops[stops.length - 1].leave_min : null;
+  const returnArriveMin = lastLeaveMin !== null && returnLeg ? lastLeaveMin + (returnLeg.minutes || 0) : null;
+  if (returnLeg) {
+    returnLeg.depart = formatHHMM(lastLeaveMin);
+    returnLeg.arrive = formatHHMM(returnArriveMin);
+    returnLeg.arrive_min = returnArriveMin;
+    returnLeg.next_day = returnArriveMin >= 1440;
+  }
+  const endMin = returnLeg ? returnArriveMin : lastLeaveMin;
   const totalMinutes = endMin === null ? 0 : endMin - startMin;
   const transitMinutes = legs.reduce(function (a, l) { return a + (l.minutes || 0); }, 0);
   const displayStart = stops.length ? stops[0].arrive : formatHHMM(startMin);
@@ -1324,12 +1467,17 @@ function buildPlan(spots, options) {
     start_time: formatHHMM(startMin),
     display_start_time: displayStart,
     end_time: endMin === null ? null : formatHHMM(endMin),
+    end_next_day: !!(returnLeg && returnLeg.next_day),
     total_minutes: totalMinutes,
     transit_minutes: transitMinutes,
     cities: cities,
     multi_city: cities.length > 1,
     closing_warnings: closingWarnings,
     has_closing_warning: closingWarnings.length > 0,
+    dark_warnings: darkWarnings,
+    has_dark_warning: darkWarnings.length > 0,
+    sunset_time: planSunsetMin === null ? null : formatHHMM(planSunsetMin),
+    return_leg: returnLeg,
     origin_leg: stops.length && stops[0].leg && stops[0].leg.origin ? stops[0].leg : null,
     style: BUDGET_STYLES[opts.style] ? opts.style : 'standard',
     stops: stops,
@@ -1536,7 +1684,12 @@ function buildBudget(plan, options) {
     if (lastMile.length) {
       rideParts.push('last-mile bus: ' + lastMile.map(function (b) { return b.name + ' ' + formatWon(b.krw); }).join(' + '));
     }
-    addRow('transport', 'Subway / bus', transportTotal, transportTotal, rideParts.length ? rideParts.join(' \u00B7 ') : 'No transit needed for this route');
+    if (rideParts.length) {
+      addRow('transport', 'Subway / bus', transportTotal, transportTotal, rideParts.join(' \u00B7 '));
+    } else {
+      // No subway/bus ride on this route — a ₩0 "Subway / bus" row with "No transit needed" reads as a contradiction.
+      addRow('transport', 'Local transit', 0, 0, 'Not needed — all stops are within walking distance');
+    }
   }
 
   const ktxLegs = legs.filter(function (l) { return l.mode === 'ktx' || l.mode === 'flight'; });
@@ -1693,11 +1846,12 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
     (b.rows || []).forEach(function (r) {
       let row = byKey.get(r.key);
       if (!row) {
-        row = { key: r.key, label: r.label, krw_low: 0, krw_high: 0, bases: [], flight: null };
+        row = { key: r.key, label: r.label, krw_low: 0, krw_high: 0, bases: [], flight: null, count: 0 };
         byKey.set(r.key, row);
       }
       row.krw_low += r.krw_low;
       row.krw_high += r.krw_high;
+      row.count += 1;
       if (r.basis) {
         // Identical flight bases from two days (e.g. Seoul → Jeju and Jeju → Busan) used to be
         // deduplicated, so the combined row said "1 domestic flight" while the total charged 2.
@@ -1726,11 +1880,22 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
       const otherText = r.bases.length > 1 ? r.bases.slice(0, 2).join(' · ') + (r.bases.length > 2 ? ' …' : '') : (r.bases[0] || '');
       basis = (otherText ? otherText + ' · ' : '') + flightText;
     } else {
-      basis = r.bases.length > 1 ? r.bases.slice(0, 2).join(' · ') + (r.bases.length > 2 ? ' …' : '') : r.bases[0] || '';
+      // Drop the walk-only placeholder when another day actually rode transit (e.g. "last-mile bus …")
+      let bases = r.bases;
+      if (r.key === 'transport' && bases.length > 1) {
+        const kept = bases.filter(function (b) { return b !== 'Not needed — all stops are within walking distance'; });
+        if (kept.length) bases = kept;
+      }
+      basis = bases.length > 1 ? bases.slice(0, 2).join(' · ') + (bases.length > 2 ? ' …' : '') : bases[0] || '';
+    }
+    // Combined multi-day meal rows sum every day — say so in the label (2 meals, not "1 meal").
+    let label = r.label;
+    if ((r.key === 'lunch' || r.key === 'dinner') && r.count > 1) {
+      label = r.label.replace(/\(1 meal\)/, '(' + r.count + ' meals)');
     }
     return {
       key: r.key,
-      label: r.label,
+      label: label,
       krw_low: lo,
       krw_high: hi,
       usd_low: toUsd(lo),
@@ -1845,6 +2010,7 @@ function buildItinerary(spots, options) {
       startTime: formatHHMM(dayStartMin),
       date: dayDate,
       fxRate: fxRate,
+      noReturn: true, // multi-day trips return on the last day, not every day
     };
     // The departure origin only attaches to Day 1's first stop.
     if (d === 0 && opts.originId) {
@@ -1865,13 +2031,16 @@ function buildItinerary(spots, options) {
       plan.stops[0].leg = transferLeg;
     }
 
-    const dayStartShown = transferLeg ? formatHHMM(startMin) : (plan.stops.length ? plan.display_start_time : plan.start_time);
+    // Day 1 starts when the traveller leaves the origin (09:30), not when they arrive at the first stop
+    // (display_start_time = 12:41 for Seoul → Andong). Days with an interday transfer also start at startMin.
+    const dayStartShown = transferLeg ? formatHHMM(startMin) : plan.start_time;
     const dayTotalMinutes = plan.stops.length ? plan.stops[plan.stops.length - 1].leave_min - (parseHHMM(dayStartShown) || startMin) : 0;
     const dayPlan = Object.assign({}, plan, {
       start_time: dayStartShown,
       display_start_time: dayStartShown,
       total_minutes: dayTotalMinutes,
-      effective_mode: dayTotalMinutes <= HALF_DAY_MINUTES ? 'half_day' : 'full_day',
+      // Every day of a multi-day trip is a full day (lunch + dinner), even a short Day 1 after arriving by KTX.
+      effective_mode: 'full_day',
       transit_minutes: (plan.legs || []).reduce(function (a, l) { return a + (l.minutes || 0); }, 0),
     });
     const dayBudget = buildBudget(dayPlan, {
@@ -1910,6 +2079,9 @@ function buildItinerary(spots, options) {
       multi_city: cities.length > 1,
       closing_warnings: dayPlan.closing_warnings || [],
       has_closing_warning: (dayPlan.closing_warnings || []).length > 0,
+      dark_warnings: dayPlan.dark_warnings || [],
+      has_dark_warning: (dayPlan.dark_warnings || []).length > 0,
+      sunset_time: dayPlan.sunset_time || null,
       total_stops: dayPlan.stops.length,
       stops: dayPlan.stops,
       legs: dayPlan.legs,
@@ -1937,9 +2109,11 @@ function buildItinerary(spots, options) {
   const activeDays = days.filter(function (d) { return !d.empty; });
   const allCities = [];
   const allClosing = [];
+  const allDark = [];
   days.forEach(function (day) {
     (day.cities || []).forEach(function (c) { if (allCities.indexOf(c) === -1) allCities.push(c); });
     (day.closing_warnings || []).forEach(function (w) { allClosing.push(Object.assign({ day: day.day }, w)); });
+    (day.dark_warnings || []).forEach(function (w) { allDark.push(Object.assign({ day: day.day }, w)); });
   });
   return {
     engine_rev: ENGINE_REV,
@@ -1957,6 +2131,8 @@ function buildItinerary(spots, options) {
     multi_city: allCities.length > 1,
     closing_warnings: allClosing,
     has_closing_warning: allClosing.length > 0,
+    dark_warnings: allDark,
+    has_dark_warning: allDark.length > 0,
     stops: allStops,
     legs: allLegs,
     ordered_spot_ids: orderedIds,
@@ -2017,6 +2193,10 @@ global.KPTEngine = Object.freeze({
   parseHHMM,
   formatHHMM,
   monthOfDate,
+  kstTodayIso,
+  sunsetMinutesFor,
+  inlineName,
+  OUTDOOR_DARK_CATEGORIES,
   monthsFromSpec,
   openCloseMinutes,
   hasCoords,

@@ -105,7 +105,7 @@
   "nearest_station": "Anguk Stn (Line 3) Exit 2",
   "tips_en": "Still a lived-in neighborhood: keep your voice down and don't photograph homes up close. Best around 09:00–10:00 before tour groups arrive; 10 min walk from Anguk Station Exit 2. In the Red Zone (around Bukchon-ro 11-gil) tourists may visit only 10:00–17:00 — arrive by early afternoon; sightseeing outside those hours can bring a 100,000 KRW fine. It is a residential area: keep your voice down, stay on public paths, do not photograph inside homes, and keep groups to 10 or fewer. Ginkgo and maple frame the hanok rooflines in late October–early November; go on a weekday morning for calmer photos.",
   "best_time_en": "09:00–10:00 before tour groups",
-  "blog_url": "https://www.kculture-insider.com/2026/10/seoul-ginkgo-spots-autumn-2026-best-fall-foliage-guide.html",
+  "blog_url": "https://kculture-insider.com/search?q=bukchon+hanok+village",
   "kdp_chapter": "Ch. 1 — Royal Palaces & Hanok Seoul",
   "aliases": [
    "bukchon",
@@ -115,7 +115,7 @@
    "북촌",
    "seoul-bukchon-hanok-village"
   ],
-  "last_verified": "2026-12-19"
+  "last_verified": "2026-12-23"
  },
  {
   "id": "insadong",
@@ -1079,27 +1079,34 @@
  },
  {
   "id": "ikseondong",
-  "name_en": "Ikseondong",
-  "name_ko": null,
+  "name_en": "Ikseon-dong Hanok Village",
+  "name_ko": "익선동 한옥마을",
   "city": "Seoul",
-  "category": "shopping",
+  "category": "neighborhood",
   "lat": 37.5743484,
   "lng": 126.9897057,
-  "admission_krw": null,
+  "admission_krw": 0,
   "avg_food_krw": null,
-  "duration_min": null,
-  "open_hours": null,
-  "closed_days": null,
+  "duration_min": 60,
+  "open_hours": "Open 24 hours (lanes; shops vary)",
+  "closed_days": "Open all year",
   "closed_weekdays": [],
-  "nearest_station": null,
-  "tips_en": "Named with Insadong in the 10-day itinerary as the Day 4 lunch stop after Gyeongbokgung and before the Seoul Moon balloon at dusk.",
-  "best_time_en": null,
+  "nearest_station": "Jongno 3-ga Station (Lines 1/3/5) Exit 6 — 5 min walk",
+  "tips_en": "Seoul's 1920s urban hanok alley quarter between Jongno 3-ga and Anguk — narrow flat lanes of small hanok houses converted into cafés, bakeries and shops (not the hillside residential houses of Bukchon). Free to wander; most cafés open from late morning and peak in the evening. Jongno 3-ga Station (Lines 1/3/5) Exit 6 is about a 5-minute walk.",
+  "best_time_en": "Late morning to evening",
   "blog_url": null,
   "kdp_chapter": "back_itinerary · 10-Day Itinerary",
   "aliases": [
-   "ikseondong"
+   "ikseondong",
+   "ikseon-dong",
+   "ikseon dong",
+   "ikseondong hanok village",
+   "ikseon-dong hanok village",
+   "익선동",
+   "익선동 한옥마을",
+   "서울 익선동"
   ],
-  "last_verified": "2026-12-19"
+  "last_verified": "2026-12-23"
  },
  {
   "id": "mangwon-market",
@@ -4222,27 +4229,33 @@
  {
   "id": "hahoe-village",
   "name_en": "Hahoe Village (Andong)",
-  "name_ko": null,
+  "name_ko": "안동 하회마을",
   "city": "Andong",
   "category": "landmark",
   "lat": 36.5389131,
   "lng": 128.5181474,
-  "admission_krw": null,
+  "admission_krw": 5000,
   "avg_food_krw": null,
-  "duration_min": null,
-  "open_hours": null,
-  "closed_days": null,
+  "duration_min": 90,
+  "open_hours": "09:00–17:30 (Apr–Sep) · 09:00–16:30 (Oct–Mar) — last entry",
+  "closed_days": "Open all year",
   "closed_weekdays": [],
-  "nearest_station": "Andong (about 90 km from Yangdong Village)",
-  "tips_en": "Companion half of the UNESCO listing 'Historic Villages of Korea: Hahoe and Yangdong' (2010); 124 houses in the nomination. Flatter, river-and-pine-grove walk on a bend of the Nakdong River; easier by public transport than Yangdong; Byeongsan Confucian academy nearby. The book gives no admission, hours or transit details for Hahoe — check before visiting.",
-  "best_time_en": null,
-  "blog_url": "https://www.kculture-insider.com/2026/09/andong-mask-dance-festival-2026-hahoe-travel-food-guide.html",
-  "kdp_chapter": "ch20 · Yangdong Village",
+  "nearest_station": "Andong Station → city bus 46 (~1 h) or taxi (~30 min)",
+  "tips_en": "Adults ₩5,000 (teens ₩2,500, children ₩1,500; group of 30+ ₩4,000); open 09:00–18:00 Apr–Sep and 09:00–17:00 Oct–Mar — last entry 17:30 / 16:30 (village site lists 09:00–17:30 / 16:30 last entry). Free Hahoe Byeolsingut Talnori mask-dance show: Mar–Dec Tue–Sun 14:00–15:00, Jan–Feb Sat–Sun 14:00–15:00 (no Monday show); check the day’s schedule. UNESCO World Heritage (2010) with Yangdong; 600-year-old zelkova tree, Chunghyodang and Yangjindang houses, Buyongdae cliff across the river. City bus 46 from Andong Station takes about an hour (₩1,500 card fare); a taxi is about 30 minutes. Living village — keep voices low and stay out of private courtyards.",
+  "best_time_en": "Morning before tour buses",
+  "blog_url": "https://kculture-insider.com/search?q=hahoe+village",
+  "kdp_chapter": "ch20 · Hahoe Village",
   "aliases": [
    "hahoe-village",
-   "hahoe village (andong)"
+   "hahoe village",
+   "hahoe village (andong)",
+   "andong hahoe village",
+   "hahoe",
+   "안동 하회마을",
+   "하회마을",
+   "하회"
   ],
-  "last_verified": "2026-12-19"
+  "last_verified": "2026-12-23"
  },
  {
   "id": "sokcho-fish-market-snow-crab",
@@ -35046,6 +35059,37 @@
    "samcheok jukseoru pavilion",
    "죽서루",
    "삼척 죽서루"
+  ],
+  "last_verified": "2026-12-23"
+ },
+ {
+  "id": "incheon-chinatown",
+  "name_en": "Incheon Chinatown",
+  "name_ko": "인천 차이나타운",
+  "city": "Incheon",
+  "category": "neighborhood",
+  "lat": 37.4752,
+  "lng": 126.6177,
+  "admission_krw": 0,
+  "avg_food_krw": null,
+  "duration_min": 90,
+  "open_hours": "Open 24 hours (street; shops vary)",
+  "closed_days": "Open all year",
+  "closed_weekdays": [],
+  "nearest_station": "Incheon Station (Line 1 / Suin–Bundang) Exit 1 — 2 min walk",
+  "tips_en": "Korea's first Chinatown, formed in 1883 when Incheon Port opened — free, open all day and all year. Incheon Station (Line 1 / Suin–Bundang) Exit 1 is right across the street. Walk through the red gate (Paeru) and the Chinese-style lanes, try jjajangmyeon (black-bean noodles) at one of the Chinese restaurants, and climb the stairs to Jayu Park for harbour views; Songwol-dong Fairy Tale Village is a 15-minute walk south. Most restaurants are busiest at lunch and on weekends.",
+  "best_time_en": null,
+  "blog_url": "https://kculture-insider.com/search?q=incheon+chinatown",
+  "kdp_chapter": "Regional DB · Incheon",
+  "aliases": [
+   "incheon-chinatown",
+   "incheon chinatown",
+   "incheon china town",
+   "chinatown",
+   "china town",
+   "incheon chinatown (차이나타운)",
+   "인천 차이나타운",
+   "차이나타운"
   ],
   "last_verified": "2026-12-23"
  }

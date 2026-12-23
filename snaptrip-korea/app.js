@@ -54,7 +54,7 @@
    * BETA_FREE_UNTIL (Asia/Seoul). Flip this one date to a past date to switch back to the paid
    * Travel Pass flow — the 5 passes, PayPal SPB checkout and trial logic below stay intact behind it. */
   var BETA_FREE_UNTIL = '2027-01-15';
-  var APP_VERSION = '1.6.0';
+  var APP_VERSION = '1.7.0';
   var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
   var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
@@ -302,6 +302,12 @@
     var m = String(d.getMonth() + 1).padStart(2, '0');
     var day = String(d.getDate()).padStart(2, '0');
     return d.getFullYear() + '-' + m + '-' + day;
+  }
+
+  /** Date used for the plan (opening-day warnings, seasonal hours, sunset). Test hook: window.__KPT_PLAN_DATE__. */
+  function planDate() {
+    var hook = typeof window !== 'undefined' ? window.__KPT_PLAN_DATE__ : null;
+    return (typeof hook === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(hook)) ? hook : todayLocal();
   }
 
   function hashString(str) {
@@ -657,7 +663,7 @@
     metaMeal: { en: 'meal ~{v}', ko: '식사 약 {v}' },
     metaDuration: { en: '{n} min', ko: '{n}분' },
     metaDurationEst: { en: '~60 min (est.)', ko: '약 60분 (추정)' },
-    notInDb: { en: '<strong>Not in our route database yet.</strong> Choose the closest place below to add it to your route and budget.', ko: '<strong>아직 경로 DB에 없는 장소예요.</strong> 아래에서 가장 가까운 장소를 고르면 일정과 예산에 추가됩니다.' },
+    notInDb: { en: '<strong>Not in our route database yet.</strong> Tap <em>Change place</em> and pick the closest place to add it to your route and budget.', ko: '<strong>아직 경로 DB에 없는 장소예요.</strong> <em>장소 변경</em>을 눌러 가장 가까운 장소를 고르면 일정과 예산에 추가됩니다.' },
     confirmSuggestion: { en: '<strong>Please confirm this place.</strong> Tap the right option below to add it to your route and budget.', ko: '<strong>이 장소가 맞는지 확인해 주세요.</strong> 아래에서 맞는 곳을 탭하면 일정과 예산에 추가됩니다.' },
     tourHead: { en: 'Korea Tourism Organization TourAPI', ko: '한국관광공사 TourAPI' },
     tipLabel: { en: 'Tip:', ko: '팁:' },
@@ -708,10 +714,16 @@
     warnRegularClosing: { en: 'regular closing day', ko: '정기 휴무일' },
     warnClosesOnArrival: { en: 'Likely closed when you arrive ({hours}).', ko: '도착 시점에 문을 닫을 수 있음 ({hours}).' },
     warnClosesAt: { en: 'Closes at {time} — this stop ends {min} min after closing.', ko: '{time} 마감 — 마감 시간을 {min}분 초과해요.' },
+    warnAfterSunset: { en: 'After sunset (~{sunset}) — this outdoor stop will be dark. Visit earlier or swap this stop under Recognized places above.', ko: '일몰({sunset}) 이후 — 야외 명소라 어두워요. 더 일찍 방문하거나 위의 인식된 장소에서 장소를 바꿔보세요.' },
+    warnEndsAfterSunset: { en: 'Ends after sunset (~{sunset}) — the last part of this outdoor stop is after dark.', ko: '일몰({sunset}) 이후에 끝나요 — 야외 명소의 마지막 일정은 어두워요.' },
     alertClosingHead: { en: 'Closing time exceeded', ko: '마감 시간 초과' },
     alertClosingOvertime: { en: '{name}: planned {arrive}–{leave}, which ends {min} min after the {close} closing time.', ko: '{name}: {arrive}–{leave} 일정 — 마감 {close}보다 {min}분 초과해요.' },
     alertClosingArrival: { en: '{name}: planned arrival {arrive} is after the {close} closing time — likely already closed.', ko: '{name}: 도착 예정 {arrive}은 마감 {close} 이후 — 이미 문을 닫았을 수 있어요.' },
     alertClosingDay: { en: 'Day {day} · ', ko: '{day}일차 · ' },
+    alertDarkHead: { en: 'After sunset — dark hours', ko: '일몰 이후 — 어두운 시간' },
+    alertDarkLine: { en: '{name}: planned {arrive}–{leave}, after the ~{sunset} sunset.', ko: '{name}: {arrive}–{leave} 일정 — 일몰({sunset}) 이후예요.' },
+    alertDarkLineEnds: { en: '{name}: planned {arrive}–{leave}, ends after the ~{sunset} sunset.', ko: '{name}: {arrive}–{leave} 일정 — 일몰({sunset}) 이후에 끝나요.' },
+    alertDarkDay: { en: 'Day {day} · ', ko: '{day}일차 · ' },
     alertMultiCityHead: { en: 'Too much travel for one day — we recommend 2+ days', ko: '하루에 보기엔 이동이 많아요 — 2일 이상 일정을 권장합니다' },
     alertMultiCityBody: { en: 'This one-day plan crosses {n} cities ({cities}) and spends about {time} moving, including station transfers and KTX. Splitting it over 2 or more days is much easier — pick 2-Day or more under Multi-day above (2-day plans are included with the 3-Day Pass).', ko: '{cities} {n}개 도시를 하루에 도는 일정이에요. 역 이동·대기와 KTX를 포함해 이동에만 약 {time}이 걸려요. 2일 이상으로 나눠 보는 걸 권장합니다 — 위의 여러 날 일정에서 2일을 고를 수 있어요(2일 일정은 3일 패스에 포함).' },
     alertMultiCityDay: { en: 'Day {day} mixes {n} cities ({cities}) with about {time} of travel.', ko: '{day}일차는 {cities} {n}개 도시를 도는 날이에요 — 이동에만 약 {time}이 걸려요.' },
@@ -747,6 +759,7 @@
 
     /* notes export */
     notesDayFree: { en: '   Free day — add another place or explore freely.', ko: '   여유 일정 — 장소를 더 추가하거나 자유롭게 둘러보세요.' },
+    notesReturnFlight: { en: 'Return flight (same day)', ko: '복귀 항공 (당일)' },
     notesAlertLine: { en: '{head}\n   {body}', ko: '{head}\n   {body}' },
     notesDayEstimate: { en: ' · Day estimate: ', ko: ' · 하루 예상: ' },
     notesHalfDayPlan: { en: 'Half-day plan · {date} · {start}–{end}', ko: '반나절 일정 · {date} · {start}–{end}' },
@@ -1104,6 +1117,7 @@
       return leg.rail_service && leg.rail_service !== 'KTX' ? leg.rail_service + ' / 시외 열차' : t('legKtx');
     }
     if (leg.mode === 'arex') return t('legArex');
+    if (leg.return && leg.mode === 'flight') return '복귀 항공 (추정)';
     if (leg.mode === 'ktx') return leg.rail_service && leg.rail_service !== 'KTX' ? leg.rail_service + ' / 시외 열차' : t('legKtx');
     if (leg.mode === 'walk') return t('legWalk');
     if (leg.mode === 'bus' && leg.label === 'Bus') return '버스';
@@ -1115,7 +1129,7 @@
   }
 
   function localizeLegDetail(leg) {
-    var detail = String(leg.detail || '');
+    var detail = flattenNestedParens(String(leg.detail || ''));
     if (!isKo()) return detail;
     if (leg.origin) {
       var originKo = (E.ORIGINS[leg.origin_id] && E.ORIGINS[leg.origin_id].name_ko) || leg.from_name_ko || leg.from_name || '';
@@ -1190,8 +1204,39 @@
     return m ? (m[1] + ', or the next day if ' + m[2] + ' is a public holiday') : raw;
   }
 
+  /**
+   * Safety net for nested parentheses in engine/Worker copy: "(a (b) c)" → "(a, b c)",
+   * "((x))" → "(x)". The engine already avoids nesting (inlineName), so this only catches
+   * older Worker responses still in flight (e.g. "… to Hahoe Village (Andong))" → "… Hahoe Village, Andong)").
+   */
+  function flattenNestedParens(value) {
+    var s = String(value == null ? '' : value);
+    for (var i = 0; i < 4; i++) {
+      var next = s.replace(/\(([^()]*)\(([^()]*)\)([^()]*)\)/g, function (m, a, b, c) {
+        var at = a.replace(/\s+$/, '');
+        var tail = at + (/[,\s]$/.test(at) || !at ? ' ' : ', ') + b + c;
+        return '(' + tail + ')';
+      });
+      if (next === s) break;
+      s = next;
+    }
+    return s;
+  }
+
+  /** Show a TourAPI overview up to maxLen chars, ending at a full sentence/word (never mid-word). */
+  function shortOverview(value, maxLen) {
+    var text = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+    var limit = maxLen || 280;
+    if (text.length <= limit) return text;
+    var slice = text.slice(0, limit);
+    var end = Math.max(slice.lastIndexOf('. '), slice.lastIndexOf('! '), slice.lastIndexOf('? '));
+    if (end >= 80) return slice.slice(0, end + 1).trim();
+    var cut = slice.replace(/\s+\S*$/, '').replace(/[,;:\-–—]\s*$/, '');
+    return (cut || slice).trim() + '…';
+  }
+
   function localizeWarning(warning) {
-    var text = String(warning || '');
+    var text = flattenNestedParens(String(warning || ''));
     if (!text) return text;
     // v18.1: normalize the older "(days (note))" copy from previously deployed Worker engines.
     text = text.replace(/May be closed today \(([^()]*(?:\([^()]*\)[^()]*)*)\)\. Tap Change to swap this stop\./g, function (m, days) {
@@ -1207,11 +1252,17 @@
       })
       .replace(/Closes at (\d{2}:\d{2}) — this stop ends (\d+) min after closing\./g, function (m, time, min) {
         return t('warnClosesAt', { time: time, min: min });
+      })
+      .replace(/After sunset \(~(\d{2}:\d{2})\) — this outdoor stop will be dark\. Visit earlier or swap this stop under Recognized places above\./g, function (m, sunset) {
+        return t('warnAfterSunset', { sunset: sunset });
+      })
+      .replace(/Ends after sunset \(~(\d{2}:\d{2})\) — the last part of this outdoor stop is after dark\./g, function (m, sunset) {
+        return t('warnEndsAfterSunset', { sunset: sunset });
       });
   }
 
   function localizeNote(note) {
-    var text = String(note || '');
+    var text = flattenNestedParens(String(note || ''));
     if (!isKo() || !text) return text;
     if (text === 'Matched from the file name against our demo database.') return '파일 이름으로 데모 DB와 매칭했어요.';
     if (text === 'Closest place to the photo’s GPS — please confirm.') return '사진 GPS에서 가장 가까운 장소 — 직접 확인해 주세요.';
@@ -1239,6 +1290,7 @@
     'Optional experience': '선택 체험',
     'Experiences & food': '체험·음식',
     'Subway / bus': '지하철 / 버스',
+    'Local transit': '시내 교통',
     'Taxi (city legs)': '택시 (시내 이동)',
     'KTX / intercity': 'KTX / 시외',
     'KTX first class': 'KTX 특실',
@@ -1328,6 +1380,7 @@
       .replace(/Coffee, street snack or dessert/g, '커피, 길거리 간식 또는 디저트')
       .replace(/Hanbok rental, cable car, etc\. — skip it to save/g, '한복 대여, 케이블카 등 — 아끼려면 건너뛰세요')
       .replace(/No transit needed for this route/g, '이 동선에는 대중교통이 필요 없어요')
+      .replace(/Not needed — all stops are within walking distance/g, '필요 없음 — 모든 장소가 도보 거리')
       .replace(/High-speed rail estimate/g, '고속철도 예상 요금')
       .replace(/last-mile bus:/g, '마지막 구간 버스:')
       .replace(/(\d+) KTX rides?/g, 'KTX $1회')
@@ -1343,8 +1396,13 @@
 
   function localizeBudgetRow(row, trip) {
     if (!isKo()) return { label: row.label, basis: row.basis };
+    var label = ROW_LABEL_KO[row.label] || row.label;
+    if (!ROW_LABEL_KO[row.label]) {
+      var mm = /^(Lunch|Dinner) \((\d+) meals\)$/.exec(row.label);
+      if (mm) label = (mm[1] === 'Lunch' ? '점심' : '저녁') + ' (' + mm[2] + '식)';
+    }
     return {
-      label: ROW_LABEL_KO[row.label] || row.label,
+      label: label,
       basis: localizeBasis(row, trip)
     };
   }
@@ -2696,7 +2754,7 @@
     var opts = {
       mode: state.mode,
       startTime: START_TIME,
-      date: todayLocal(),
+      date: planDate(),
       fxRate: FX,
       style: style,
       people: state.people,
@@ -2761,7 +2819,7 @@
       spot_ids: selectedSpots().map(function (s) { return s.id; }),
       mode: state.mode,
       start_time: START_TIME,
-      date: todayLocal(),
+      date: planDate(),
       fx_rate: FX
     };
     if (state.mode === 'multi_day') body.days = state.days;
@@ -2805,11 +2863,18 @@
 
   function summaryHeadline() {
     var n = state.places.length;
+    var onRoute = selectedSpots().length;
     var modeLabel;
     if (state.mode === 'half_day') modeLabel = t('modeHalfDay');
     else if (state.mode === 'multi_day') modeLabel = isKo() ? (state.days + '일') : (state.days + '-Day');
     else modeLabel = t('modeFullDay');
-    if (isKo()) return n + '곳 · ' + modeLabel;
+    // Recognized photos and stops actually on the route are counted separately when they differ
+    // (e.g. 4 recognized photos, 2 confirmed places in the route — QA Day 3).
+    if (isKo()) {
+      if (onRoute < n) return n + '곳 인식 · ' + onRoute + '곳 경로 반영 · ' + modeLabel;
+      return n + '곳 · ' + modeLabel;
+    }
+    if (onRoute < n) return n + ' recognized · ' + onRoute + ' on route · ' + modeLabel;
     return n + (n === 1 ? ' Spot · ' : ' Spots · ') + modeLabel;
   }
 
@@ -3215,7 +3280,8 @@
     }
 
     var note = place.note ? '<p class="place-note">' + esc(localizeNote(place.note)) + '</p>' : '';
-    var notInDb = !spot ? '<p class="place-tip">' + (place.suggestionId ? t('confirmSuggestion') : t('notInDb')) + '</p>' : '';
+    var hasAlt = (place.suggestionId && state.byId.has(place.suggestionId)) || (place.alternatives || []).some(function (id) { return id !== place.spotId && state.byId.has(id); });
+    var notInDb = !spot ? '<p class="place-tip">' + (hasAlt ? t('confirmSuggestion') : t('notInDb')) + '</p>' : '';
     // v21 honesty guard: only a high-confidence match may show a TourAPI block. Older Workers
     // (v7 and earlier) could attach TourAPI to a low-confidence guess (R10: Daecheon → Haeundae).
     var tour = place.confidence === 'high' && place.tourInfo ? place.tourInfo : null;
@@ -3230,7 +3296,7 @@
       }
       tourHtml = '<div class="tour-info">' + tourHead +
         (tourMetaBits.length ? '<p class="tour-info-meta">' + tourMetaBits.join(' · ') + '</p>' : '') +
-        (tour.overview ? '<p class="tour-info-overview">' + esc(String(tour.overview).slice(0, 260)) + '</p>' : '') +
+        (tour.overview ? '<p class="tour-info-overview">' + esc(shortOverview(tour.overview, 280)) + '</p>' : '') +
         '</div>';
     }
     var tipString = tipText(spot);
@@ -3265,7 +3331,7 @@
     var bottomAlt = prominentAlt ? '' : altHtml;
 
     var guide = spot && spot.blog_url
-      ? '<a class="btn btn-small btn-outline" href="' + esc(spot.blog_url) + '" target="_blank" rel="noopener noreferrer">' + icon('book-open', 'ico-sm') + '<span>' + esc(t('readGuide')) + '</span></a>'
+      ? '<a class="btn btn-small btn-outline" href="' + esc(withGuideUtm(spot.blog_url)) + '" target="_blank" rel="noopener noreferrer">' + icon('book-open', 'ico-sm') + '<span>' + esc(t('readGuide')) + '</span></a>'
       : '';
 
     var mapLink = '<a class="place-map-link" href="' + esc(mapSearchUrl(spot || place)) + '" target="_blank" rel="noopener noreferrer">' + icon('map', 'ico-sm') + '<span>' + esc(t('stopMapLink')) + '</span></a>';
@@ -3488,6 +3554,16 @@
     });
   }
 
+  function darkWarningText(w) {
+    var name = displayName(w.name_en, w.name_ko || '');
+    return t(w.kind === 'ends_after_sunset' ? 'alertDarkLineEnds' : 'alertDarkLine', {
+      name: name,
+      arrive: w.arrive,
+      leave: w.leave,
+      sunset: w.sunset || ''
+    });
+  }
+
   /** Top-of-route alerts: closing-time overruns and the too-many-cities-in-one-day advisory. */
   function renderRouteAlerts() {
     var box = $('#route-alerts');
@@ -3514,6 +3590,23 @@
       blocks.push(
         '<div class="route-alert route-alert-closing"><strong>' + esc(t('alertClosingHead')) + '</strong><ul>' +
           closing.map(function (line) { return '<li>' + esc(line) + '</li>'; }).join('') +
+        '</ul></div>'
+      );
+    }
+    var dark = [];
+    if (plan.mode === 'multi_day') {
+      (plan.days || []).forEach(function (day) {
+        (day.dark_warnings || []).forEach(function (w) {
+          dark.push(t('alertDarkDay', { day: day.day }) + darkWarningText(w));
+        });
+      });
+    } else {
+      (plan.dark_warnings || []).forEach(function (w) { dark.push(darkWarningText(w)); });
+    }
+    if (dark.length) {
+      blocks.push(
+        '<div class="route-alert route-alert-dark"><strong>' + esc(t('alertDarkHead')) + '</strong><ul>' +
+          dark.map(function (line) { return '<li>' + esc(line) + '</li>'; }).join('') +
         '</ul></div>'
       );
     }
@@ -3623,10 +3716,10 @@
     $('#route-summary').textContent = t('routeSummarySingle', {
       mode: (plan.effective_mode || plan.mode) === 'half_day' ? t('halfDay') : t('fullDay'),
       start: plan.display_start_time || plan.start_time,
-      end: plan.end_time,
+      end: (plan.end_time || '') + (plan.end_next_day ? ' (+1 day)' : ''),
       stops: stopsText(plan.stops.length)
     });
-    $('#route-date-note').textContent = t('dateNoteSingle', { date: formatDate(todayLocal(), 'long') });
+    $('#route-date-note').textContent = t('dateNoteSingle', { date: formatDate(planDate(), 'long') });
 
     if (plan.origin_leg) {
       appendOriginRow(tl, plan.origin_leg, plan.start_time);
@@ -3636,6 +3729,8 @@
       if (stop.leg && !stop.leg.origin) tl.appendChild(legHtml(stop.leg));
       tl.appendChild(stopHtml(stop));
     });
+    // Same-day return flight (Day 3 QA: 1-day Jeju plans must show how to get back).
+    if (plan.return_leg) tl.appendChild(legHtml(plan.return_leg));
 
     if (plan.skipped_spot_ids && plan.skipped_spot_ids.length) {
       var li = document.createElement('li');
@@ -4126,6 +4221,20 @@
 
   function editorialGuides() {
     return (state.guides && state.guides.guides) ? state.guides.guides : [];
+  }
+
+  /** Append utm_source=snaptrip&utm_medium=result_guide to a spot guide URL (keeps its query string). */
+  function withGuideUtm(raw) {
+    var s = String(raw == null ? '' : raw).trim();
+    if (!s) return '';
+    try {
+      var u = new URL(s, location.href);
+      if (!u.searchParams.has('utm_source')) u.searchParams.set('utm_source', 'snaptrip');
+      if (!u.searchParams.has('utm_medium')) u.searchParams.set('utm_medium', 'result_guide');
+      return u.toString();
+    } catch (err) {
+      return s + (s.indexOf('?') === -1 ? '?' : '&') + 'utm_source=snaptrip&utm_medium=result_guide';
+    }
   }
 
   /** Guide URL + utm_source=snaptrip&utm_medium=result_guide (keeps any existing query string). */
@@ -4716,7 +4825,7 @@
     } else {
       var planLen = plan.effective_mode || plan.mode;
       lines.push('SnapTrip Korea — ' + t(planLen === 'half_day' ? 'notesHalfDayPlan' : 'notesFullDayPlan', {
-        date: formatDate(todayLocal(), 'short'),
+        date: formatDate(planDate(), 'short'),
         start: plan.display_start_time || plan.start_time,
         end: plan.end_time
       }));
@@ -4728,6 +4837,10 @@
         }));
       }
       plan.stops.forEach(function (stop) { appendStopLines(lines, stop); });
+      if (plan.return_leg) {
+        var rl = plan.return_leg;
+        lines.push('   ↳ ' + t('notesReturnFlight') + ' · ' + durationText(rl.minutes) + ' · ' + (rl.fare_krw > 0 ? E.formatWon(rl.fare_krw) : t('notesFree')) + ' · ' + localizeLegDetail(rl));
+      }
     }
     lines.push('');
     var daysSuffix = plan.mode === 'multi_day' ? t('notesDaysSuffix', { n: plan.day_count }) : '';
