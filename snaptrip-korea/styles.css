@@ -4509,6 +4509,32 @@ html[lang="ko"] .brand-name {
 .alt-row { font-size: 12.5px; }
 .alt-row .chip { min-height: 36px; font-size: 12.5px; padding: 5px 10px; }
 
+/* v21: low/medium-confidence guesses surface their candidate places right under the facts */
+.alt-row.alt-row-prominent {
+  margin: 8px 0 0;
+  padding: 8px 10px 9px;
+  border: 1px dashed var(--gold);
+  border-radius: 12px;
+  background: var(--v18-tint);
+  gap: 6px;
+}
+.alt-row.alt-row-prominent > span {
+  flex-basis: 100%;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--v18-warn);
+}
+.alt-row.alt-row-prominent .chip {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-color: var(--v18-line-strong);
+  background: var(--v18-card);
+  font-size: 13px;
+}
+.alt-row.alt-row-prominent .chip:hover { border-color: var(--v18-accent); color: var(--v18-accent); }
+
 .add-place-row {
   margin-top: 12px;
   border: 1px solid var(--v18-line);

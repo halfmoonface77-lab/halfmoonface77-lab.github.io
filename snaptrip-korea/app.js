@@ -54,7 +54,7 @@
    * BETA_FREE_UNTIL (Asia/Seoul). Flip this one date to a past date to switch back to the paid
    * Travel Pass flow — the 5 passes, PayPal SPB checkout and trial logic below stay intact behind it. */
   var BETA_FREE_UNTIL = '2027-01-15';
-  var APP_VERSION = '1.5.0';
+  var APP_VERSION = '1.6.0';
   var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
   var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
@@ -658,6 +658,7 @@
     metaDuration: { en: '{n} min', ko: '{n}분' },
     metaDurationEst: { en: '~60 min (est.)', ko: '약 60분 (추정)' },
     notInDb: { en: '<strong>Not in our route database yet.</strong> Choose the closest place below to add it to your route and budget.', ko: '<strong>아직 경로 DB에 없는 장소예요.</strong> 아래에서 가장 가까운 장소를 고르면 일정과 예산에 추가됩니다.' },
+    confirmSuggestion: { en: '<strong>Please confirm this place.</strong> Tap the right option below to add it to your route and budget.', ko: '<strong>이 장소가 맞는지 확인해 주세요.</strong> 아래에서 맞는 곳을 탭하면 일정과 예산에 추가됩니다.' },
     tourHead: { en: 'Korea Tourism Organization TourAPI', ko: '한국관광공사 TourAPI' },
     tipLabel: { en: 'Tip:', ko: '팁:' },
     notThisOne: { en: 'Not this one? Try:', ko: '이 장소가 아니면:' },
@@ -3214,7 +3215,7 @@
     }
 
     var note = place.note ? '<p class="place-note">' + esc(localizeNote(place.note)) + '</p>' : '';
-    var notInDb = !spot ? '<p class="place-tip">' + t('notInDb') + '</p>' : '';
+    var notInDb = !spot ? '<p class="place-tip">' + (place.suggestionId ? t('confirmSuggestion') : t('notInDb')) + '</p>' : '';
     var tour = place.tourInfo;
     var tourHtml = '';
     if (tour) {
@@ -3254,6 +3255,12 @@
         }).join('') +
         '</div>';
     }
+    // v21: a low/medium-confidence guess puts its candidate chips right under the facts (not
+    // buried under the actions) so one tap fixes a wrong guess (e.g. Daecheon Beach for a beach).
+    var prominentAlt = altHtml && conf.cls !== 'high'
+      ? altHtml.replace('class="alt-row"', 'class="alt-row alt-row-prominent"')
+      : '';
+    var bottomAlt = prominentAlt ? '' : altHtml;
 
     var guide = spot && spot.blog_url
       ? '<a class="btn btn-small btn-outline" href="' + esc(spot.blog_url) + '" target="_blank" rel="noopener noreferrer">' + icon('book-open', 'ico-sm') + '<span>' + esc(t('readGuide')) + '</span></a>'
@@ -3279,6 +3286,7 @@
       '</div>' +
       '<div class="place-body">' +
         facts +
+        prominentAlt +
         note + meta + notInDb + tourHtml + tip +
         '<div class="place-actions">' +
           '<button type="button" class="btn btn-small btn-outline change-place-btn" data-key="' + esc(place.key) + '" aria-expanded="' + (swapOpen ? 'true' : 'false') + '">' + esc(t('changePlace')) + '</button>' +
@@ -3297,7 +3305,7 @@
             '</select>' +
           '</div>' +
         '</div>' +
-        altHtml +
+        bottomAlt +
       '</div>';
     return article;
   }
