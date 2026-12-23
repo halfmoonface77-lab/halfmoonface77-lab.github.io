@@ -3216,7 +3216,9 @@
 
     var note = place.note ? '<p class="place-note">' + esc(localizeNote(place.note)) + '</p>' : '';
     var notInDb = !spot ? '<p class="place-tip">' + (place.suggestionId ? t('confirmSuggestion') : t('notInDb')) + '</p>' : '';
-    var tour = place.tourInfo;
+    // v21 honesty guard: only a high-confidence match may show a TourAPI block. Older Workers
+    // (v7 and earlier) could attach TourAPI to a low-confidence guess (R10: Daecheon → Haeundae).
+    var tour = place.confidence === 'high' && place.tourInfo ? place.tourInfo : null;
     var tourHtml = '';
     if (tour) {
       var tourHead = '<p class="tour-info-head">' + esc(t('tourHead')) + '</p>';

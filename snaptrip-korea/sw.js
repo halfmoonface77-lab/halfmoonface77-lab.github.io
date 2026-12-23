@@ -2,7 +2,7 @@
  * Caches the app shell + curated spot database so the PWA opens offline.
  * Never caches /api calls or cross-origin requests (photos never linger in caches).
  */
-const CACHE_NAME = 'snaptrip-korea-shell-v21'; // v21: R10 accuracy patch — low/medium-confidence candidate chips up front (2026-12-23)
+const CACHE_NAME = 'snaptrip-korea-shell-v21'; // v21: R10 accuracy patch — low/medium-confidence candidate chips up front + TourAPI hidden unless confidence is high (2026-12-23)
 
 const SHELL_ASSETS = [
   './',
