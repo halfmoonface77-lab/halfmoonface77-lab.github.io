@@ -23,7 +23,7 @@
  * 1 USD ≈ 1,450 KRW (planning estimate only).
  */
 
-const ENGINE_REV = 5;
+const ENGINE_REV = 6;
 
 const FX_USD_KRW = 1450;
 
@@ -49,6 +49,11 @@ const FARES = {
   rail_min_fare_krw: 10000,
   rail_wait_min: 15,
   station_transfer_min: 15,
+  // Intercity bus link to the nearest real rail station for a city with no station of its own
+  // (e.g. Hapcheon → Dongdaegu, Damyang → Gwangju Songjeong): 2026 Korean intercity bus basis.
+  intercity_bus_speed_kmh: 55,
+  intercity_bus_min_krw: 2500,
+  intercity_bus_per_km_krw: 110,
 };
 
 /** Primary intercity rail station per city (KTX / KTX-Eum). Coordinates are station pins. */
@@ -477,9 +482,10 @@ function findSpotByName(name, spots) {
 /* ------------------------------------------------------------------ */
 
 // Same-area pairs: the official city label and the island/province name tourists use.
-// Jeju Island is split into Jeju city and Seogwipo city in the DB, but an answer of "Jeju"
-// for a Seogwipo waterfall (Cheonjiyeon) is the same trip region, not a conflicting city.
-const CITY_SAME_AREA_GROUPS = [['jeju', 'seogwipo']];
+// Jeju Island is split into Jeju city and Seogwipo city in the DB, but an answer of "Jeju" / "Jeju-do"
+// / "제주도" for a Seogwipo waterfall (Cheonjiyeon, Jeongbang) is the same trip region, not a
+// conflicting city. normalizeCityName() reduces every spelling to the same base (jeju / seogwipo / 제주 / 서귀포).
+const CITY_SAME_AREA_GROUPS = [['jeju', 'seogwipo', '제주', '서귀포']];
 
 // Province-level labels narrow the region but never prove a city conflict.
 const BROAD_REGION_BASES = [
@@ -495,6 +501,18 @@ function normalizeCityName(value) {
   let s = String(value == null ? '' : value).toLowerCase().normalize('NFKC').replace(/[\s\-_.,'"()]/g, '');
   if (!s) return '';
   s = s.replace(/(gwangyeoksi|teukbyeoljachido|teukbyeoljachi|specialselfgoverningprovince|specialselfgoverningcity|metropolitancity|specialcity)$/, '');
+  // Korean province suffixes ("제주특별자치도", "제주도", "서울특별시") → base name.
+  s = s.replace(/(특별자치도|특별자치시|광역시|특별시)$/, '');
+  // English province suffix ("Jeju-do", "Gangwon-do" → jeju / gangwon) — only for known region bases so
+  // ordinary names ending in "do" are untouched.
+  if (s.length >= 6 && s.slice(-2) === 'do') {
+    const base = s.slice(0, -2);
+    if (base === 'jeju' || BROAD_REGION_BASES.indexOf(base) !== -1) s = base;
+  }
+  if (s.length >= 2 && /[\uac00-\ud7af]/.test(s) && s.slice(-1) === '도') {
+    const base = s.slice(0, -1);
+    if (base === '제주' || BROAD_REGION_KO.some(function (k) { return base.indexOf(k) === 0; })) s = base;
+  }
   if (s.length >= 6 && s.slice(-2) === 'si') s = s.slice(0, -2);
   else if (s.length >= 7 && s.slice(-3) === 'gun') s = s.slice(0, -3);
   else if (s.length >= 2 && /[\uac00-\ud7af]/.test(s) && (s.slice(-1) === '시' || s.slice(-1) === '군')) s = s.slice(0, -1);
@@ -663,18 +681,114 @@ function stationAccessInfo(spot, station) {
 }
 
 /**
+ * Closest real intercity rail station to a stop, by straight-line distance.
+ * Used for cities that have no KTX / passenger station of their own (Hapcheon, Damyang, Sokcho, …)
+ * so the leg never invents a "<City> station (est.)" (Kali Day 4: Hapcheon station (est.),
+ * Damyang station (est.)). Returns { city, name, lat, lng, km } or null without coordinates.
+ */
+function closestRailStationFor(spot) {
+  if (!hasCoords(spot)) return null;
+  let best = null;
+  let bestKm = Infinity;
+  Object.keys(RAIL_STATIONS).forEach(function (city) {
+    const st = RAIL_STATIONS[city];
+    const km = haversineKm({ lat: spot.lat, lng: spot.lng }, { lat: st.lat, lng: st.lng });
+    if (km < bestKm) {
+      bestKm = km;
+      best = { city: city, name: st.name, lat: st.lat, lng: st.lng, km: round1(km) };
+    }
+  });
+  return best;
+}
+
+/**
+ * Cities with urban rail (metro / subway) but no KTX station of their own in RAIL_STATIONS:
+ * the nearest hub is reached by subway / city bus, not by an intercity bus.
+ */
+const METRO_RAIL_CITIES = {
+  Incheon: 1, Goyang: 1, Gwacheon: 1, Hanam: 1, Seongnam: 1, Anyang: 1, Gunpo: 1, Uiwang: 1, Ansan: 1,
+  Siheung: 1, Gwangmyeong: 1, Gimpo: 1, Osan: 1, Yongin: 1, Namyangju: 1, Uijeongbu: 1, Dongducheon: 1,
+  Yangju: 1, Paju: 1, Hwaseong: 1, Icheon: 1, Yeoju: 1, Yangpyeong: 1, Pyeongtaek: 1, Yeoncheon: 1,
+};
+
+/**
+ * Bus link between a stop in a city with no rail station and the closest real station
+ * (e.g. Hapcheon → Dongdaegu Station, Damyang → Gwangju Songjeong Station).
+ * Time and fare follow a 2026 Korean intercity bus basis; longer hops (islands, e.g. Ulleungdo)
+ * are described as bus/ferry.
+ */
+function intercityBusAccess(spot, station) {
+  if (!station || !hasCoords(spot)) {
+    return { minutes: 40, fare_krw: 3000, mode: 'bus', km: null, detail: 'intercity bus (estimate)' };
+  }
+  const km = round1(haversineKm({ lat: spot.lat, lng: spot.lng }, station));
+  if (km <= FARES.max_walk_km) {
+    return { minutes: Math.max(4, Math.round((km / FARES.walk_speed_kmh) * 60)), fare_krw: 0, mode: 'walk', km: km, detail: 'walk ' + km + ' km' };
+  }
+  const roadKm = km * 1.25;
+  return {
+    minutes: Math.round(FARES.subway_overhead_min + (roadKm / FARES.intercity_bus_speed_kmh) * 60),
+    fare_krw: Math.max(FARES.intercity_bus_min_krw, round100(km * FARES.intercity_bus_per_km_krw)),
+    mode: 'bus',
+    km: km,
+    detail: 'intercity bus ' + km + ' km',
+  };
+}
+
+/**
  * Cross-city leg: local transfer to the origin station + 15 min boarding buffer + KTX ride
  * + local transfer from the arrival station to the stop. Minutes and fares are realistic
  * (e.g. Seongsu-dong → Seoul Station ≈ 29 min, Seoul → Gyeongju KTX 2 h 10 min,
  * Gyeongju → Busan 34 min, Busan Station → Gamcheon ≈ 19 min).
+ *
+ * A city with no rail station of its own (Hapcheon, Damyang, …) uses the closest real station
+ * with an explicit intercity bus link — never a made-up "<City> station (est.)". When both
+ * ends share one hub (e.g. Incheon ↔ Seoul) there is no train ride: it is a direct city
+ * subway/bus connection instead.
  */
 function ktxLegBetween(from, to, spotDistanceKm) {
-  const fromStation = RAIL_STATIONS[from.city] || null;
-  const toStation = RAIL_STATIONS[to.city] || null;
-  const access = stationAccessInfo(from, fromStation);
-  const egress = stationAccessInfo(to, toStation);
+  const fromOwn = RAIL_STATIONS[from.city] || null;
+  const toOwn = RAIL_STATIONS[to.city] || null;
+  const fromNear = fromOwn ? null : closestRailStationFor(from);
+  const toNear = toOwn ? null : closestRailStationFor(to);
+  const fromStation = fromOwn || (fromNear ? { name: fromNear.name, lat: fromNear.lat, lng: fromNear.lng, city: fromNear.city } : null);
+  const toStation = toOwn || (toNear ? { name: toNear.name, lat: toNear.lat, lng: toNear.lng, city: toNear.city } : null);
+
+  // Same hub on both ends (Incheon ↔ Seoul, two towns nearest one station): no rail ride exists —
+  // a direct intercity subway / bus is the honest option.
+  if (fromStation && toStation && fromStation.name === toStation.name) {
+    const roadKm = round1(spotDistanceKm * 1.25);
+    const minutes = Math.round(FARES.subway_overhead_min + (roadKm / FARES.subway_speed_kmh) * 60);
+    const metroCity = from.city === 'Seoul' || to.city === 'Seoul' ? 'Seoul' : (from.city || to.city || '');
+    return {
+      mode: 'subway',
+      label: 'Subway / bus',
+      minutes: minutes,
+      fare_krw: localAccessFare(metroCity),
+      taxi_krw: null,
+      taxi_minutes: null,
+      distance_km: round1(spotDistanceKm),
+      rail_krw: 0,
+      rail_minutes: 0,
+      rail_wait_min: 0,
+      access_min: 0,
+      access_krw: 0,
+      egress_min: 0,
+      egress_krw: 0,
+      detail: inlineName(from.name_en || 'start') + ' → ' + inlineName(to.name_en || 'stop') + ' · subway/bus ~' + formatDurationText(minutes) + ' (same rail hub: ' + fromStation.name + ')',
+      from_id: from.id,
+      to_id: to.id,
+      from_name: from.name_en,
+      to_name: to.name_en,
+    };
+  }
+
+  const access = fromOwn || METRO_RAIL_CITIES[from.city] ? stationAccessInfo(from, fromStation) : intercityBusAccess(from, fromStation);
+  const egress = toOwn || METRO_RAIL_CITIES[to.city] ? stationAccessInfo(to, toStation) : intercityBusAccess(to, toStation);
   const railKm = fromStation && toStation ? round1(haversineKm(fromStation, toStation)) : round1(spotDistanceKm);
-  const routeKey = [from.city || '?', to.city || '?'].sort().join('|');
+  const railFromCity = fromOwn ? from.city : (fromNear ? fromNear.city : from.city);
+  const railToCity = toOwn ? to.city : (toNear ? toNear.city : to.city);
+  const routeKey = [railFromCity || '?', railToCity || '?'].sort().join('|');
   const route = RAIL_ROUTES[routeKey] || null;
   const service = route && route.service ? route.service : 'KTX';
   const railMinutes = route && route.minutes
@@ -688,12 +802,23 @@ function ktxLegBetween(from, to, spotDistanceKm) {
   const egressMin = egress.minutes;
   const minutes = accessMin + waitMin + railMinutes + egressMin;
   const fare = railKrw + access.fare_krw + egress.fare_krw;
-  const fromStationName = fromStation ? fromStation.name : (from.city || 'City') + ' station (est.)';
-  const toStationName = toStation ? toStation.name : (to.city || 'City') + ' station (est.)';
+  const fromStationName = fromStation ? fromStation.name : ((from.city || 'City') + ' Intercity Bus Terminal');
+  const toStationName = toStation ? toStation.name : ((to.city || 'City') + ' Intercity Bus Terminal');
   const serviceNote = service !== 'KTX' ? ' (est., no direct KTX)' : '';
+  const fromMetro = !fromOwn && !!METRO_RAIL_CITIES[from.city];
+  const toMetro = !toOwn && !!METRO_RAIL_CITIES[to.city];
+  const accessPhrase = fromOwn
+    ? accessMin + ' min from ' + inlineName(from.name_en || 'start') + ' to station'
+    : fromMetro
+      ? accessMin + ' min subway/bus from ' + inlineName(from.name_en || 'start') + ' to ' + fromStationName + ' (nearest KTX station to ' + from.city + ')'
+      : accessMin + ' min ' + (fromNear && fromNear.km >= 80 ? 'bus/ferry' : 'intercity bus') + ' from ' + inlineName(from.name_en || 'start') + ' to ' + fromStationName + ' (' + (from.city || 'this city') + ' has no rail station)';
+  const egressPhrase = toOwn
+    ? egressMin + ' min from station to ' + inlineName(to.name_en || 'stop')
+    : toMetro
+      ? egressMin + ' min subway/bus from ' + toStationName + ' to ' + inlineName(to.name_en || 'stop') + ' (nearest KTX station to ' + to.city + ')'
+      : egressMin + ' min ' + (toNear && toNear.km >= 80 ? 'bus/ferry' : 'intercity bus') + ' from ' + toStationName + ' to ' + inlineName(to.name_en || 'stop') + ' (' + (to.city || 'this city') + ' has no rail station)';
   const detail = fromStationName + ' → ' + toStationName + ' · ' + service + ' ~' + formatDurationText(railMinutes) + serviceNote +
-    ' (+ ' + accessMin + ' min from ' + inlineName(from.name_en || 'start') + ' to station, ' + waitMin + ' min wait, ' +
-    egressMin + ' min from station to ' + inlineName(to.name_en || 'stop') + ')';
+    ' (+ ' + accessPhrase + ', ' + waitMin + ' min wait, ' + egressPhrase + ')';
   return {
     mode: 'ktx',
     label: service === 'KTX' ? 'KTX / intercity train' : service + ' / intercity train',
@@ -710,6 +835,8 @@ function ktxLegBetween(from, to, spotDistanceKm) {
     access_krw: access.fare_krw,
     egress_min: egressMin,
     egress_krw: egress.fare_krw,
+    access_mode: fromOwn ? access.mode : 'bus',
+    egress_mode: toOwn ? egress.mode : 'bus',
     rail_wait_min: waitMin,
     from_station: fromStationName,
     to_station: toStationName,
@@ -1177,7 +1304,7 @@ function icnArrivalLeg(originId, originMeta, firstSpot, profile, opts) {
     });
   }
 
-  if (firstSpot.city === 'Jeju') {
+  if (isJejuSpot(firstSpot)) {
     const jejuAirport = ORIGINS.jeju;
     const access = stationAccessInfo(firstSpot, jejuAirport);
     const flightKrw = profile.key === 'budget' ? 55000 : profile.key === 'luxury' ? 120000 : AREX.domestic_jeju_krw;
@@ -1204,6 +1331,22 @@ function icnArrivalLeg(originId, originMeta, firstSpot, profile, opts) {
   const ktx = ktxLegBetween(seoulStation, firstSpot, round1(haversineKm(seoulStation, firstSpot)));
   const minutes = arexMin + AREX.wait_min + ktx.minutes;
   const fare = arexKrw + ktx.fare_krw;
+  if (ktx.mode === 'subway' || ktx.mode === 'walk') {
+    // Incheon / Seoul-metro city (no KTX of its own, same station hub as Seoul): AREX + local subway/bus.
+    return Object.assign(base, {
+      mode: 'arex',
+      label: arexLabel + ' + subway',
+      minutes: minutes,
+      fare_krw: round100(fare),
+      detail: arrPrefix + 'Seoul Station · ' + arexLabel + ' ' + arexMin + ' min (' + formatWon(arexKrw) + ') + ' + ktx.detail,
+      arex_krw: arexKrw,
+      arex_minutes: arexMin,
+      transfer_krw: ktx.fare_krw,
+      transfer_min: ktx.minutes,
+      transfer_detail: ktx.detail,
+      rail_wait_min: AREX.wait_min
+    });
+  }
   const styled = applyStyleToOriginLeg(ktx, profile);
   return Object.assign(base, {
     mode: 'ktx',
@@ -1260,7 +1403,7 @@ function originLegTo(originId, firstSpot, options) {
   if (originId === 'icn') {
     return icnArrivalLeg('icn', origin, firstSpot, profile, opts);
   }
-  if (originId === 'jeju' && firstSpot.city !== 'Jeju') {
+  if (originId === 'jeju' && !isJejuSpot(firstSpot)) {
     // Jeju has no rail link: fly to the mainland airport closest to the stop, then local transfer.
     const jejuSynth = { id: 'origin-jeju', name_en: origin.name_en, name_ko: origin.name_ko, city: 'Jeju', lat: origin.lat, lng: origin.lng, nearest_station: origin.nearest_station };
     const leg = applyStyleToOriginLeg(flightLegBetween(jejuSynth, firstSpot, round1(haversineKm(origin, firstSpot))), profile);
@@ -1912,18 +2055,29 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
     (b.rows || []).forEach(function (r) {
       let row = byKey.get(r.key);
       if (!row) {
-        row = { key: r.key, label: r.label, krw_low: 0, krw_high: 0, bases: [], flight: null, rail: null, count: 0 };
+        row = { key: r.key, label: r.label, krw_low: 0, krw_high: 0, bases: [], flight: null, rail: null, admission: null, count: 0 };
         byKey.set(r.key, row);
       }
       row.krw_low += r.krw_low;
       row.krw_high += r.krw_high;
       row.count += 1;
       if (r.basis) {
-        // Identical flight bases from two days (e.g. Seoul → Jeju and Jeju → Busan) used to be
-        // deduplicated, so the combined row said "1 domestic flight" while the total charged 2.
-        // Sum the counts and amounts instead — for flights AND for rail rides (Kali v22 note:
-        // two days each showed "1 KTX ride · ..." twice). Anything non-flight/rail stays as text.
         let rest = r.basis;
+        // Admission: sum the per-day counts instead of printing "1 no admission info · 2 no admission info"
+        // (Kali Day 4: the 2-Day Admission row repeated its wording).
+        if (r.key === 'admission') {
+          if (!row.admission) row.admission = { paid: [], free: 0, unknown: 0 };
+          String(r.basis).split(' + ').forEach(function (part) {
+            const piece = part.trim();
+            if (!piece) return;
+            let am = /^(\d+) free$/.exec(piece);
+            if (am) { row.admission.free += parseInt(am[1], 10) || 0; return; }
+            am = /^(\d+) no admission info$/.exec(piece);
+            if (am) { row.admission.unknown += parseInt(am[1], 10) || 0; return; }
+            if (row.admission.paid.indexOf(piece) === -1) row.admission.paid.push(piece);
+          });
+          rest = '';
+        }
         if (r.key === 'intercity') {
           const rm = RAIL_BASIS_RE.exec(rest);
           if (rm) {
@@ -1977,6 +2131,14 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
         (r.flight.local > 0 ? ' + airport transfers ' + formatWon(r.flight.local) : ''));
     }
     const basis = parts.join(' · ');
+    // Admission wording: one summed line ("1 free + 3 no admission info"), never repeated.
+    let basisOut = basis;
+    if (r.key === 'admission' && r.admission) {
+      const bits = r.admission.paid.slice();
+      if (r.admission.free > 0) bits.push(r.admission.free + ' free');
+      if (r.admission.unknown > 0) bits.push(r.admission.unknown + ' no admission info');
+      basisOut = bits.join(' + ');
+    }
     // Combined multi-day meal rows sum every day — say so in the label (2 meals, not "1 meal").
     let label = r.label;
     if ((r.key === 'lunch' || r.key === 'dinner') && r.count > 1) {
@@ -1989,7 +2151,7 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
       krw_high: hi,
       usd_low: toUsd(lo),
       usd_high: toUsd(hi),
-      basis: basis,
+      basis: basisOut,
     };
   });
   const krwLow = rows.reduce(function (a, r) { return a + r.krw_low; }, 0);
@@ -2306,6 +2468,8 @@ global.KPTEngine = Object.freeze({
   localAccessFare,
   taxiFareKrw,
   stationAccessInfo,
+  closestRailStationFor,
+  intercityBusAccess,
   isJejuSpot,
   nearestMainlandAirport,
   airportTransferInfo,

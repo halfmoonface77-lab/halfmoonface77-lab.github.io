@@ -54,7 +54,7 @@
    * BETA_FREE_UNTIL (Asia/Seoul). Flip this one date to a past date to switch back to the paid
    * Travel Pass flow — the 5 passes, PayPal SPB checkout and trial logic below stay intact behind it. */
   var BETA_FREE_UNTIL = '2027-01-15';
-  var APP_VERSION = '1.8.0';
+  var APP_VERSION = '1.9.0';
   var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
   var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
@@ -2423,6 +2423,71 @@
     return out.slice(0, 3);
   }
 
+  // v24 (Kali Day 4): a confirm chip must be able to be the same photo as the AI's answer — same region,
+  // same kind of place, and for a confident (high) AI answer a name that really overlaps. Without this,
+  // a correct "Juknokwon" or "Jeongbang Waterfall" card offered unrelated spots (Ulsan Taehwagang
+  // National Garden, Cheonjiyeon/Cheonjeyeon Waterfall) as "Please confirm" chips.
+  var GENERIC_PLACE_TOKENS = {
+    waterfall: 1, falls: 1, beach: 1, temple: 1, palace: 1, market: 1, village: 1, park: 1, garden: 1,
+    mountain: 1, gate: 1, bridge: 1, street: 1, cafe: 1, hall: 1, pond: 1, lake: 1, island: 1, museum: 1,
+    tower: 1, fortress: 1, castle: 1, shrine: 1, forest: 1, valley: 1, cave: 1, cliff: 1, bay: 1, harbor: 1,
+    harbour: 1, station: 1, city: 1, national: 1, the: 1, of: 1, and: 1, in: 1, grand: 1, old: 1, new: 1,
+    south: 1, korea: 1, korean: 1, jeju: 1, seoul: 1, busan: 1, daegu: 1, gyeongju: 1, incheon: 1,
+    '폭포': 1, '해변': 1, '사찰': 1, '시장': 1, '마을': 1, '공원': 1, '산': 1, '성': 1, '문': 1, '다리': 1,
+    '거리': 1, '호수': 1, '섬': 1, '박물관': 1, '탑': 1, '궁': 1, '정원': 1
+  };
+  var CATEGORY_FAMILIES = {
+    nature: ['nature', 'park', 'beach'], park: ['park', 'nature'], beach: ['beach', 'nature'],
+    temple: ['temple'], landmark: ['landmark', 'royal_palace', 'traditional_street', 'hanok_village'],
+    royal_palace: ['royal_palace', 'landmark'],
+    hanok_village: ['hanok_village', 'neighborhood', 'traditional_street', 'village'],
+    neighborhood: ['neighborhood', 'hanok_village', 'shopping_street', 'traditional_street', 'village'],
+    traditional_street: ['traditional_street', 'neighborhood', 'shopping_street', 'hanok_village'],
+    shopping_street: ['shopping_street', 'shopping', 'market', 'traditional_street', 'neighborhood'],
+    market: ['market', 'food_market', 'shopping_street', 'shopping'], food_market: ['market', 'food_market', 'food'],
+    museum: ['museum'], village: ['village', 'hanok_village', 'neighborhood'],
+    cafe_district: ['cafe_district', 'cafe', 'shopping_street']
+  };
+  function categoriesCompatible(aiCat, dbCat) {
+    if (!aiCat || !dbCat || aiCat === dbCat) return true;
+    var fa = CATEGORY_FAMILIES[aiCat];
+    var fb = CATEGORY_FAMILIES[dbCat];
+    if (!fa || !fb) return true; // an unfamiliar AI label never blocks a chip
+    for (var i = 0; i < fa.length; i++) if (fa[i] === dbCat || fb.indexOf(fa[i]) !== -1) return true;
+    for (var j = 0; j < fb.length; j++) if (fb[j] === aiCat) return true;
+    return false;
+  }
+  function distinctiveTokens(text) {
+    var words = String(text || '').toLowerCase().normalize('NFKC').match(/[a-z0-9가-힣]+/g) || [];
+    return words.filter(function (w) { return w.length >= 2 && !GENERIC_PLACE_TOKENS[w]; });
+  }
+  function namesLookAlike(primary, spot) {
+    var a = distinctiveTokens(primary);
+    var b = [];
+    [spot.name_en, spot.name_ko, spot.id].concat(Array.isArray(spot.aliases) ? spot.aliases : []).forEach(function (n) {
+      b = b.concat(distinctiveTokens(n));
+    });
+    for (var i = 0; i < a.length; i++) {
+      for (var j = 0; j < b.length; j++) {
+        if (a[i] === b[j]) return true;
+        // shared 4-letter prefix catches spelling variants such as Juknokwon / Juknokwan
+        if (a[i].length >= 4 && b[j].length >= 4 && a[i].slice(0, 4) === b[j].slice(0, 4)) return true;
+      }
+    }
+    return false;
+  }
+  function confirmAltPlausible(spot, photo, confidence) {
+    if (!spot) return false;
+    // A low/medium guess already uses alternatives as "did you mean" candidates from any city
+    // (R10: Busan Haeundae guess → Daecheon Beach in Boryeong was the right tap).
+    if (confidence !== 'high') return true;
+    // A confident answer that is not in the DB must not offer other places as confirm chips:
+    // same region, same kind of place, and a name that really overlaps.
+    if (photo.city && E.cityNamesCompatible && !E.cityNamesCompatible(photo.city, spot.city)) return false;
+    if (!categoriesCompatible(photo.category || '', spot.category || '')) return false;
+    return namesLookAlike(photo.place_name_en || photo.place_name_ko || '', spot);
+  }
+
   function buildPlacesFromLive(data) {
     var photos = (data.photos || []).slice().sort(function (a, b) {
       return (Number(a.index) || 0) - (Number(b.index) || 0);
@@ -2431,6 +2496,7 @@
       var src = state.photos[i];
       var thumb = src && src.dataUrl ? src.dataUrl : null;
       var spot = p.spot_id ? state.byId.get(p.spot_id) : null;
+      var photoConfidence = p.confidence || 'medium';
       if (spot) {
         var place = placeFromSpot(spot, {
           confidence: p.confidence || 'medium',
@@ -2439,12 +2505,15 @@
           thumbnail: thumb,
           gpsAssisted: !!p.gps_assisted
         });
-        place.alternatives = namesToSpotIds(p.alternatives, spot.id);
+        place.alternatives = namesToSpotIds(p.alternatives, spot.id).filter(function (id) {
+          return confirmAltPlausible(state.byId.get(id), p, 'medium');
+        });
         return place;
       }
       var suggested = p.suggested_spot_id ? state.byId.get(p.suggested_spot_id) : null;
       var altIds = namesToSpotIds(p.alternatives, suggested ? suggested.id : null);
       if (suggested && altIds.indexOf(suggested.id) === -1) altIds.unshift(suggested.id);
+      altIds = altIds.filter(function (id) { return confirmAltPlausible(state.byId.get(id), p, photoConfidence); });
       return {
         key: 'place-' + (++state.placeSeq),
         spotId: null,
@@ -2455,7 +2524,7 @@
         source: p.source === 'curated_db' && suggested ? 'curated_db' : 'ai_estimate',
         note: p.notes || '',
         alternatives: altIds.slice(0, 3),
-        suggestionId: suggested ? suggested.id : null,
+        suggestionId: suggested && altIds.indexOf(suggested.id) !== -1 ? suggested.id : null,
         thumbnail: thumb,
         gpsAssisted: !!p.gps_assisted,
         tourInfo: p.tour_info || null
@@ -3229,12 +3298,30 @@
     return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q || 'Korea');
   }
 
+  // Sentence abbreviations that must not end a tip sentence ("National Treasure No. 18", "St. John").
+  var TIP_ABBREV_RE = /\b(?:No|Nos|St|Mr|Mrs|Ms|Dr|Prof|Rev|Mt|Ft|Jr|Sr|vs|etc|est|approx|e\.g|i\.e|ca)\.$/i;
+
+  /** First sentence of a tip (20–150 chars), never cutting after No. / St. / Dr. / etc. */
+  function firstTipSentence(raw) {
+    for (var i = 20; i <= 150 && i < raw.length; i++) {
+      var ch = raw.charAt(i);
+      if (ch !== '.' && ch !== '!' && ch !== '?') continue;
+      var next = raw.charAt(i + 1);
+      if (next && next !== ' ') continue;
+      var head = raw.slice(0, i + 1);
+      if (ch === '.' && TIP_ABBREV_RE.test(head)) continue;
+      return head;
+    }
+    return raw.length > 150 ? raw.slice(0, 150) + '…' : raw;
+  }
+
   function tipText(spot) {
     if (!spot || !spot.tips_en) return '';
-    var raw = String(spot.tips_en).replace(/\s+/g, ' ').trim();
+    // Strip a trailing provenance note like "(Source: Wikidata/Wikipedia)" — never shown in a tip.
+    var raw = String(spot.tips_en).replace(/\s*\(Source:[^()]*(?:\([^()]*\)[^()]*)*\)\s*$/, '').replace(/\s+/g, ' ').trim();
+    if (!raw) return '';
     if (isKo() && TIP_KO[spot.id]) return TIP_KO[spot.id];
-    var m = /^(.{20,150}?[.!?])(\s|$)/.exec(raw);
-    var short = m ? m[1] : (raw.length > 150 ? raw.slice(0, 150) + '…' : raw);
+    var short = firstTipSentence(raw);
     return isKo() ? t('tipOriginalPrefix') + short : short;
   }
 
@@ -3249,10 +3336,14 @@
       : icon(cat.icon, 'ico-xl');
 
     // v18 seal card: 2-digit pin number + a quiet Korean-style seal pill (high → Verified, low → Best guess).
+    // v24 (Kali Day 4): "Verified" only for a curated-DB (or sample) record — a high-confidence AI
+    // estimate that is not in our curated DB is a match, never "Verified".
     var num = (index + 1 < 10 ? '0' : '') + (index + 1);
-    var sealKey = conf.cls === 'high' ? 'sealVerified' : (conf.cls === 'medium' ? 'sealMatch' : 'sealGuess');
+    var dbBacked = place.source !== 'ai_estimate';
+    var sealKey = conf.cls === 'high' && dbBacked ? 'sealVerified' : (conf.cls === 'high' ? 'sealMatch' : (conf.cls === 'medium' ? 'sealMatch' : 'sealGuess'));
+    var sealIcon = conf.cls === 'high' && dbBacked ? 'shield-check' : (conf.cls === 'high' || conf.cls === 'medium' ? 'check' : 'alert');
     var badges = '<span class="badge badge-num">' + num + '</span>' +
-      '<span class="seal seal-' + conf.cls + '">' + icon(conf.cls === 'high' ? 'shield-check' : (conf.cls === 'medium' ? 'check' : 'alert'), 'ico-xs') + esc(t(sealKey)) + '</span>';
+      '<span class="seal seal-' + conf.cls + '">' + icon(sealIcon, 'ico-xs') + esc(t(sealKey)) + '</span>';
     var facts =
       '<p class="place-facts">' +
         (conf.cls === 'high' ? '<span class="place-fact">' + icon(cat.icon, 'ico-xs') + ' ' + esc(categoryLabel(cat)) + '</span>' : '') +
