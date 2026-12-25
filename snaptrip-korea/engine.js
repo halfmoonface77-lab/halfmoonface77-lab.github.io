@@ -23,7 +23,7 @@
  * 1 USD ≈ 1,450 KRW (planning estimate only).
  */
 
-const ENGINE_REV = 6;
+const ENGINE_REV = 7;
 
 const FX_USD_KRW = 1450;
 
@@ -84,6 +84,19 @@ const RAIL_STATIONS = {
 };
 
 /**
+ * Gyeongchun Line stations — ITX-Cheongchun / metro, NOT KTX or SRT. Gapyeong and Chuncheon
+ * have no high-speed rail stop: a trip to the rest of the country changes at Seoul (KTX to
+ * Seoul Station, then subway to Yongsan / Cheongnyangni for the ITX-Cheongchun).
+ * (Kali Day 5: the app printed a fake "Gyeongju Station (KTX) → Gapyeong Station · KTX ~1 h 52 min".)
+ */
+const GYEONGCHUN_STATIONS = {
+  Gapyeong: { line: 'Gyeongchun Line', service: 'ITX-Cheongchun', hub: 'Seoul', seoulStop: 'Yongsan / Cheongnyangni' },
+  Chuncheon: { line: 'Gyeongchun Line', service: 'ITX-Cheongchun', hub: 'Seoul', seoulStop: 'Yongsan / Cheongnyangni' },
+};
+const GYEONGCHUN_TRANSFER_MIN = 20; // Seoul Station → Yongsan / Cheongnyangni subway
+const GYEONGCHUN_TRANSFER_KRW = 1550;
+
+/**
  * Published KTX / KTX-Eum durations & standard-class adult fares for the main corridors
  * (1 Sep 2026 integrated fare table, checked 2026-12-21). Key = two city names sorted and
  * joined with `|`. `krw: null` means the duration is listed but the fare uses the distance
@@ -108,6 +121,11 @@ const RAIL_ROUTES = {
   'Andong|Seoul': { minutes: 140, krw: 29300 },
   // No direct KTX on this corridor: Korail ITX-Maum / ITX-Saemaeul, 2 h 32 min, ₩22,500 (Dec 2026 timetable).
   'Jeonju|Suwon': { minutes: 152, krw: 22500, service: 'ITX-Maum' },
+  // Gyeongchun Line: ITX-Cheongchun (no KTX). Yongsan ↔ Gapyeong 55–60 min ₩6,900, Gapyeong ↔ Chuncheon
+  // 18 min ₩3,000, Yongsan ↔ Chuncheon 74–80 min ₩9,800 (Korail timetable checked 2026-12-25).
+  'Gapyeong|Seoul': { minutes: 56, krw: 6900, service: 'ITX-Cheongchun' },
+  'Chuncheon|Seoul': { minutes: 78, krw: 9800, service: 'ITX-Cheongchun' },
+  'Chuncheon|Gapyeong': { minutes: 18, krw: 3000, service: 'ITX-Cheongchun' },
 };
 
 /**
@@ -776,10 +794,14 @@ function ktxLegBetween(from, to, spotDistanceKm) {
       egress_min: 0,
       egress_krw: 0,
       detail: inlineName(from.name_en || 'start') + ' → ' + inlineName(to.name_en || 'stop') + ' · subway/bus ~' + formatDurationText(minutes) + ' (same rail hub: ' + fromStation.name + ')',
+      from_station: fromStation.name,
+      to_station: toStation.name,
       from_id: from.id,
       to_id: to.id,
       from_name: from.name_en,
       to_name: to.name_en,
+      from_city: from.city || '',
+      to_city: to.city || '',
     };
   }
 
@@ -790,21 +812,11 @@ function ktxLegBetween(from, to, spotDistanceKm) {
   const railToCity = toOwn ? to.city : (toNear ? toNear.city : to.city);
   const routeKey = [railFromCity || '?', railToCity || '?'].sort().join('|');
   const route = RAIL_ROUTES[routeKey] || null;
-  const service = route && route.service ? route.service : 'KTX';
-  const railMinutes = route && route.minutes
-    ? route.minutes
-    : Math.max(25, Math.round((railKm / FARES.rail_speed_kmh) * 60 + FARES.rail_overhead_min));
-  const railKrw = route && route.krw
-    ? route.krw
-    : Math.max(FARES.rail_min_fare_krw, round100(railKm * FARES.rail_per_km_krw));
   const waitMin = FARES.rail_wait_min;
   const accessMin = access.minutes;
   const egressMin = egress.minutes;
-  const minutes = accessMin + waitMin + railMinutes + egressMin;
-  const fare = railKrw + access.fare_krw + egress.fare_krw;
   const fromStationName = fromStation ? fromStation.name : ((from.city || 'City') + ' Intercity Bus Terminal');
   const toStationName = toStation ? toStation.name : ((to.city || 'City') + ' Intercity Bus Terminal');
-  const serviceNote = service !== 'KTX' ? ' (est., no direct KTX)' : '';
   const fromMetro = !fromOwn && !!METRO_RAIL_CITIES[from.city];
   const toMetro = !toOwn && !!METRO_RAIL_CITIES[to.city];
   const accessPhrase = fromOwn
@@ -817,7 +829,56 @@ function ktxLegBetween(from, to, spotDistanceKm) {
     : toMetro
       ? egressMin + ' min subway/bus from ' + toStationName + ' to ' + inlineName(to.name_en || 'stop') + ' (nearest KTX station to ' + to.city + ')'
       : egressMin + ' min ' + (toNear && toNear.km >= 80 ? 'bus/ferry' : 'intercity bus') + ' from ' + toStationName + ' to ' + inlineName(to.name_en || 'stop') + ' (' + (to.city || 'this city') + ' has no rail station)';
-  const detail = fromStationName + ' → ' + toStationName + ' · ' + service + ' ~' + formatDurationText(railMinutes) + serviceNote +
+
+  // Gyeongchun Line (ITX-Cheongchun / metro) is not KTX: Gapyeong and Chuncheon have no KTX stop.
+  // A trip between the Gyeongchun Line and the rest of the country changes at Seoul — KTX to
+  // Seoul Station, subway to Yongsan / Cheongnyangni, then ITX-Cheongchun. Never print a fake
+  // "Gyeongju Station (KTX) → Gapyeong Station · KTX ~1 h 52 min" (Kali Day 5 P2).
+  const fromGC = GYEONGCHUN_STATIONS[railFromCity] || null;
+  const toGC = GYEONGCHUN_STATIONS[railToCity] || null;
+  let service = route && route.service ? route.service : 'KTX';
+  let railMinutes;
+  let railKrw;
+  let railPhrase;
+  let serviceNote = '';
+  const viaGC = !route && ((fromGC && !toGC && railToCity !== fromGC.hub) || (toGC && !fromGC && railFromCity !== toGC.hub));
+  if (viaGC) {
+    const fromIsGC = !!fromGC;
+    const gcCity = fromIsGC ? railFromCity : railToCity;
+    const mainCity = fromIsGC ? railToCity : railFromCity;
+    const mainStation = fromIsGC ? toStation : fromStation;
+    const mainRoute = RAIL_ROUTES[[mainCity, 'Seoul'].sort().join('|')] || null;
+    const mainKm = mainStation ? round1(haversineKm(mainStation, RAIL_STATIONS.Seoul)) : round1(spotDistanceKm);
+    const mainMinutes = mainRoute && mainRoute.minutes ? mainRoute.minutes : Math.max(25, Math.round((mainKm / FARES.rail_speed_kmh) * 60 + FARES.rail_overhead_min));
+    const mainKrw = mainRoute && mainRoute.krw ? mainRoute.krw : Math.max(FARES.rail_min_fare_krw, round100(mainKm * FARES.rail_per_km_krw));
+    const feedRoute = RAIL_ROUTES[[gcCity, 'Seoul'].sort().join('|')];
+    service = 'KTX + ' + feedRoute.service;
+    railMinutes = mainMinutes + GYEONGCHUN_TRANSFER_MIN + feedRoute.minutes;
+    railKrw = mainKrw + GYEONGCHUN_TRANSFER_KRW + feedRoute.krw;
+    serviceNote = ' (no KTX to ' + gcCity + ')';
+    const transferTxt = GYEONGCHUN_TRANSFER_MIN + ' min, ' + formatWon(GYEONGCHUN_TRANSFER_KRW);
+    railPhrase = fromIsGC
+      ? feedRoute.service + ' (Gyeongchun Line) ~' + formatDurationText(feedRoute.minutes) + ' + transfer Yongsan / Cheongnyangni → Seoul Station (' + transferTxt + ') + KTX ~' + formatDurationText(mainMinutes)
+      : 'KTX ~' + formatDurationText(mainMinutes) + ' + transfer Seoul Station → Yongsan / Cheongnyangni (' + transferTxt + ') + ' + feedRoute.service + ' (Gyeongchun Line) ~' + formatDurationText(feedRoute.minutes);
+  } else {
+    const published = !!(route && route.minutes && route.krw);
+    railMinutes = route && route.minutes
+      ? route.minutes
+      : Math.max(25, Math.round((railKm / FARES.rail_speed_kmh) * 60 + FARES.rail_overhead_min));
+    railKrw = route && route.krw
+      ? route.krw
+      : Math.max(FARES.rail_min_fare_krw, round100(railKm * FARES.rail_per_km_krw));
+    const gcInfo = fromGC || toGC;
+    if (service !== 'KTX') {
+      serviceNote = gcInfo
+        ? ' (' + gcInfo.service + ' from ' + gcInfo.seoulStop + ' — no KTX)'
+        : (published ? ' (no direct KTX)' : ' (est., no direct KTX)');
+    }
+    railPhrase = service + ' ~' + formatDurationText(railMinutes);
+  }
+  const minutes = accessMin + waitMin + railMinutes + egressMin;
+  const fare = railKrw + access.fare_krw + egress.fare_krw;
+  const detail = fromStationName + ' → ' + toStationName + ' · ' + railPhrase + serviceNote +
     ' (+ ' + accessPhrase + ', ' + waitMin + ' min wait, ' + egressPhrase + ')';
   return {
     mode: 'ktx',
@@ -845,6 +906,8 @@ function ktxLegBetween(from, to, spotDistanceKm) {
     to_id: to.id,
     from_name: from.name_en,
     to_name: to.name_en,
+    from_city: from.city || '',
+    to_city: to.city || '',
   };
 }
 
@@ -946,6 +1009,8 @@ function flightLegBetween(from, to, spotDistanceKm) {
     to_id: to.id,
     from_name: from.name_en,
     to_name: to.name_en,
+    from_city: from.city || '',
+    to_city: to.city || '',
   };
 }
 
@@ -967,6 +1032,8 @@ function legBetween(from, to) {
       to_id: to.id,
       from_name: from.name_en,
       to_name: to.name_en,
+      from_city: from.city || '',
+      to_city: to.city || '',
     };
   }
   const distance = round1(haversineKm(from, to));
@@ -999,6 +1066,8 @@ function legBetween(from, to) {
       to_id: to.id,
       from_name: from.name_en,
       to_name: to.name_en,
+      from_city: from.city || '',
+      to_city: to.city || '',
     };
   }
 
@@ -1017,6 +1086,8 @@ function legBetween(from, to) {
       to_id: to.id,
       from_name: from.name_en,
       to_name: to.name_en,
+      from_city: from.city || '',
+      to_city: to.city || '',
     };
   }
 
@@ -1030,10 +1101,14 @@ function legBetween(from, to) {
     taxi_minutes: taxiMinutes,
     distance_km: distance,
     detail: (from.nearest_station || 'Nearest station') + ' \u2192 ' + (to.nearest_station || 'Nearest station'),
+    from_station: from.nearest_station || 'Nearest station',
+    to_station: to.nearest_station || 'Nearest station',
     from_id: from.id,
     to_id: to.id,
     from_name: from.name_en,
     to_name: to.name_en,
+    from_city: from.city || '',
+    to_city: to.city || '',
   };
 }
 
@@ -1348,9 +1423,10 @@ function icnArrivalLeg(originId, originMeta, firstSpot, profile, opts) {
     });
   }
   const styled = applyStyleToOriginLeg(ktx, profile);
+  const railLabel = styled.rail_service && styled.rail_service !== 'KTX' ? styled.rail_service : 'KTX';
   return Object.assign(base, {
     mode: 'ktx',
-    label: arexLabel + ' + KTX',
+    label: arexLabel + ' + ' + railLabel,
     minutes: minutes,
     fare_krw: round100(fare + (styled.fare_krw - ktx.fare_krw)),
     detail: arrPrefix + 'Seoul Station · ' + arexLabel + ' ' + arexMin + ' min (' + formatWon(arexKrw) + ') + ' + ktx.detail,
@@ -1864,7 +1940,6 @@ function buildBudget(plan, options) {
     if (info) lastMile.push({ name: s.name_en, krw: info.fare_krw });
   });
   const lastMileTotal = lastMile.reduce(function (a, b) { return a + b.krw; }, 0);
-  const fareNote = 'Seoul subway ' + formatWon(FARES.seoul_subway_krw) + ' / bus ' + formatWon(FARES.seoul_bus_krw) + ' \u00B7 Busan metro ' + formatWon(FARES.busan_subway_krw);
 
   let transportTotal;
   if (profile.transport === 'taxi') {
@@ -1880,7 +1955,25 @@ function buildBudget(plan, options) {
     transportTotal = transitTotal + lastMileTotal;
     const rideParts = [];
     if (transitLegs.length) {
-      rideParts.push(transitLegs.length + ' ride' + (transitLegs.length > 1 ? 's' : '') + ' \u00B7 ' + fareNote);
+      // v25 (Kali Day 5 P3): name the city/mode that was actually ridden. Before, a Busan-only
+      // transfer printed the whole rate table — "1 ride · Seoul subway ₩1,550 / bus ₩1,500 ·
+      // Busan metro ₩1,600" — which told the visitor neither what the ride was nor its fare.
+      const groups = [];
+      transitLegs.forEach(function (l) {
+        const city = l.to_city || l.from_city || '';
+        const kind = city === 'Busan' ? 'Busan metro/bus' : (city === 'Seoul' ? 'Seoul subway/bus' : (city ? city + ' city bus' : 'subway/bus'));
+        let g = null;
+        for (let i = 0; i < groups.length; i++) if (groups[i].kind === kind) g = groups[i];
+        if (!g) { g = { kind: kind, fare: l.fare_krw || 0, count: 0 }; groups.push(g); }
+        g.count += 1;
+      });
+      if (groups.length === 1) {
+        const g = groups[0];
+        rideParts.push(g.count + ' ' + g.kind + ' ride' + (g.count > 1 ? 's' : '') + ' \u00B7 ' + formatWon(g.fare));
+      } else {
+        rideParts.push(transitLegs.length + ' ride' + (transitLegs.length > 1 ? 's' : '') + ' (mixed): ' +
+          groups.map(function (g) { return g.count + ' ' + g.kind + ' ' + formatWon(g.fare); }).join(' + '));
+      }
     }
     if (lastMile.length) {
       rideParts.push('last-mile bus: ' + lastMile.map(function (b) { return b.name + ' ' + formatWon(b.krw); }).join(' + '));
@@ -1921,7 +2014,11 @@ function buildBudget(plan, options) {
       else {
         const counts = {};
         railLegs.forEach(function (l) { const sv = l.rail_service || 'KTX'; counts[sv] = (counts[sv] || 0) + 1; });
-        lead = Object.keys(counts).map(function (sv) { return counts[sv] + ' ' + sv + ' ride' + (counts[sv] > 1 ? 's' : ''); }).join(' + ');
+        lead = Object.keys(counts).map(function (sv) {
+          const n = counts[sv];
+          if (sv.indexOf(' + ') !== -1) return n + ' rail ride' + (n > 1 ? 's' : '') + ' (' + sv + ')';
+          return n + ' ' + sv + ' ride' + (n > 1 ? 's' : '');
+        }).join(' + ');
       }
       basisParts.push(lead + ' \u00B7 rail ' + formatWon(railTotal) +
         (railLocal > 0 ? ' + station transfers ' + formatWon(railLocal) + ' (subway/bus to and from the stations)' : ''));

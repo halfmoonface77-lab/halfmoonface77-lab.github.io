@@ -54,7 +54,7 @@
    * BETA_FREE_UNTIL (Asia/Seoul). Flip this one date to a past date to switch back to the paid
    * Travel Pass flow — the 5 passes, PayPal SPB checkout and trial logic below stay intact behind it. */
   var BETA_FREE_UNTIL = '2027-01-15';
-  var APP_VERSION = '1.9.0';
+  var APP_VERSION = '1.10.0';
   var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
   var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
@@ -1366,6 +1366,7 @@
       return basis
         .replace(/(\d+) KTX first-class rides?/g, 'KTX 특실 $1회')
         .replace(/(\d+) KTX rides?/g, 'KTX $1회')
+        .replace(/(\d+) rail rides? \(([^)]+)\)/g, '철도 $1회 ($2)')
         .replace(/(\d+) (ITX-[A-Za-z]+) rides?/g, '$2 $1회')
         .replace(/(\d+) domestic flights?/g, '국내선 항공 $1회')
         .replace(/ \(est\., no rail link to Jeju\)/g, ' (추정 · 제주는 철도 없음)')
@@ -1388,6 +1389,11 @@
       .replace(/ \+ station transfers /g, ' + 역 이동 ')
       .replace(/\(subway\/bus to and from the stations\)/g, '(역까지·역에서 지하철/버스)')
       .replace(/rail /g, '철도 ')
+      .replace(/(\d+) Seoul subway\/bus rides?/g, '서울 지하철/버스 $1회')
+      .replace(/(\d+) Busan metro\/bus rides?/g, '부산 도시철도/버스 $1회')
+      .replace(/(\d+) ([A-Za-z-]+) city bus rides?/g, '$2 시내버스 $1회')
+      .replace(/(\d+) subway\/bus rides?/g, '대중교통 $1회')
+      .replace(/\(mixed\)/g, '(혼합)')
       .replace(/(\d+) rides/g, '탑승 $1회')
       .replace(/(\d+) ride\b/g, '탑승 $1회')
       .replace(/Seoul subway/g, '서울 지하철')
@@ -2402,6 +2408,7 @@
       spotId: spot.id,
       name_en: spot.name_en,
       name_ko: spot.name_ko,
+      city: spot.city || '',
       category: spot.category,
       confidence: o.confidence || 'high',
       source: o.source || 'curated_db',
@@ -2487,6 +2494,19 @@
     if (!categoriesCompatible(photo.category || '', spot.category || '')) return false;
     return namesLookAlike(photo.place_name_en || photo.place_name_ko || '', spot);
   }
+  // v25 (Kali Day 5 P2): "Not this one? Try:" chips on a verified (high-confidence curated-DB) card.
+  // A verified card stays in its own region and kind of place: Namiseom (Gapyeong) must not offer
+  // Seoul Forest, and Haedong Yonggungsa (Busan) must not offer Naksansa (Yangyang). Before, the
+  // DB-card filter passed a hardcoded 'medium', so every alternative slipped through.
+  function notThisAltPlausible(spot, photo, confidence, anchorSpot) {
+    if (!spot) return false;
+    if (confidence !== 'high') return true;
+    var region = (anchorSpot && anchorSpot.city) || (photo && photo.city) || '';
+    if (region && E.cityNamesCompatible && !E.cityNamesCompatible(region, spot.city)) return false;
+    var kind = (photo && photo.category) || (anchorSpot && anchorSpot.category) || '';
+    if (!categoriesCompatible(kind, spot.category || '')) return false;
+    return true;
+  }
 
   function buildPlacesFromLive(data) {
     var photos = (data.photos || []).slice().sort(function (a, b) {
@@ -2506,7 +2526,7 @@
           gpsAssisted: !!p.gps_assisted
         });
         place.alternatives = namesToSpotIds(p.alternatives, spot.id).filter(function (id) {
-          return confirmAltPlausible(state.byId.get(id), p, 'medium');
+          return notThisAltPlausible(state.byId.get(id), p, photoConfidence, spot);
         });
         return place;
       }
@@ -2519,6 +2539,7 @@
         spotId: null,
         name_en: p.place_name_en || 'Unknown place',
         name_ko: p.place_name_ko || '',
+        city: p.city || '',
         category: p.category || 'landmark',
         confidence: p.confidence || 'low',
         source: p.source === 'curated_db' && suggested ? 'curated_db' : 'ai_estimate',
@@ -3312,7 +3333,10 @@
       if (ch === '.' && TIP_ABBREV_RE.test(head)) continue;
       return head;
     }
-    return raw.length > 150 ? raw.slice(0, 150) + '…' : raw;
+    if (raw.length <= 150) return raw;
+    // v25: never cut a tip mid-word/mid-sentence-number — break at the last word boundary.
+    var cut = raw.slice(0, 150).replace(/[\s,;:—–-]+\S*$/, '');
+    return (cut || raw.slice(0, 150)) + '…';
   }
 
   function tipText(spot) {
@@ -3347,6 +3371,7 @@
     var facts =
       '<p class="place-facts">' +
         (conf.cls === 'high' ? '<span class="place-fact">' + icon(cat.icon, 'ico-xs') + ' ' + esc(categoryLabel(cat)) + '</span>' : '') +
+        (place.city ? '<span class="place-fact place-city">' + icon('map-pin', 'ico-xs') + ' ' + esc(cityLabel(place.city)) + '</span>' : '') +
         '<span class="place-fact conf-fact ' + conf.cls + '">' + esc(confidenceLabel(conf)) + '</span>' +
         (place.source === 'sample' ? '' : '<span class="place-fact">' + esc(sourceText(place.source)) + '</span>') +
         (place.gpsAssisted ? '<span class="place-fact">' + esc(t('badgeGpsAssisted')) + '</span>' : '') +
@@ -4751,6 +4776,7 @@
       place.spotId = spot.id;
       place.name_en = spot.name_en;
       place.name_ko = spot.name_ko;
+      place.city = spot.city || '';
       place.category = spot.category;
       place.source = 'curated_db';
       place.confidence = 'high';
