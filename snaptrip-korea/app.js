@@ -54,7 +54,7 @@
    * BETA_FREE_UNTIL (Asia/Seoul). Flip this one date to a past date to switch back to the paid
    * Travel Pass flow — the 5 passes, PayPal SPB checkout and trial logic below stay intact behind it. */
   var BETA_FREE_UNTIL = '2027-01-15';
-  var APP_VERSION = '1.10.0';
+  var APP_VERSION = '1.11.0';
   var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
   var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
@@ -2955,9 +2955,13 @@
   function summaryHeadline() {
     var n = state.places.length;
     var onRoute = selectedSpots().length;
+    var plan = state.trip && state.trip.plan;
     var modeLabel;
     if (state.mode === 'half_day') modeLabel = t('modeHalfDay');
     else if (state.mode === 'multi_day') modeLabel = isKo() ? (state.days + '일') : (state.days + '-Day');
+    // v26 (Kali Day 6 P3): a short 1-spot plan is shown as Half-day in the route summary — make
+    // the headline use the same effective mode instead of a fixed "1-Day".
+    else if (plan && plan.effective_mode === 'half_day') modeLabel = t('modeHalfDay');
     else modeLabel = t('modeFullDay');
     // Recognized photos and stops actually on the route are counted separately when they differ
     // (e.g. 4 recognized photos, 2 confirmed places in the route — QA Day 3).

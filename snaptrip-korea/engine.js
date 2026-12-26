@@ -23,7 +23,7 @@
  * 1 USD ≈ 1,450 KRW (planning estimate only).
  */
 
-const ENGINE_REV = 7;
+const ENGINE_REV = 8;
 
 const FX_USD_KRW = 1450;
 
@@ -466,12 +466,55 @@ function nameIndexFor(spots) {
  * Works against the FULL database (1,000+ spots): O(1) exact lookup on the cached
  * index first, then one cached-key fuzzy pass (substring + ratio rules) as fallback.
  */
+// Type words an AI answer often appends to a Korean place name ("Tapsa Temple", "Baekyangsa
+// Temple", "Sudeoksa Daeungjeon", "Buseoksa Muryangsujeon Hall"). Stripping one trailing type
+// word and looking the remainder up in the EXACT index only (never a fuzzy guess) lets the
+// curated DB match instead of falling through to a wrong-city TourAPI lookup
+// (R11 Geumsansa · R16 Seonamsa · R20 Tapsa → Jeju Bultapsa · R22 Baekyangsa Temple).
+const NAME_MODIFIERS_EN = ['temple', 'palace', 'fortress', 'hall', 'pavilion', 'shrine', 'gate', 'village', 'beach', 'market',
+  'museum', 'garden', 'park', 'bridge', 'tower', 'waterfall', 'falls', 'island', 'mountain', 'nationalpark', 'cave', 'forest',
+  'valley', 'hermitage', 'station', 'observatory', 'square', 'street', 'alley', 'resort', 'complex', 'stadium', 'memorial',
+  'library', 'gallery', 'theater', 'theatre', 'aquarium', 'ruins', 'site', 'plaza', 'rock', 'peak', 'pond', 'lake', 'river',
+  'port', 'harbor', 'harbour', 'house', 'daeungjeon', 'geungnakjeon', 'gakhwangjeon'];
+const NAME_MODIFIERS_KO = ['사찰', '사원', '절', '대웅전', '극락전', '각황전', '궁궐', '성곽', '누각', '정자', '전각', '박물관', '시장',
+  '공원', '해변', '해수욕장', '폭포', '다리', '마을', '호수', '섬', '유적지', '유적', '사적', '명소', '국립공원'];
+
+/** Exact-index core names after removing one trailing type word ("tapsatemple" → "tapsa"). */
+function coreNameVariants(q) {
+  const out = [];
+  for (let i = 0; i < NAME_MODIFIERS_EN.length; i++) {
+    const m = NAME_MODIFIERS_EN[i];
+    if (q.length - m.length >= 4 && q.slice(-m.length) === m) out.push({ core: q.slice(0, -m.length), modifier: m });
+  }
+  for (let i = 0; i < NAME_MODIFIERS_KO.length; i++) {
+    const m = NAME_MODIFIERS_KO[i];
+    if (q.length - m.length >= 2 && q.slice(-m.length) === m) out.push({ core: q.slice(0, -m.length), modifier: m });
+  }
+  return out;
+}
+
+// A natural-site record (island, mountain, valley …) only takes a strip when the type word is
+// also a natural feature: "Jindo Island" → Jindo, but "Jindo Bridge" / "Ansan Temple" never
+// collapse onto the island or mountain record.
+const NATURE_MODIFIERS = ['island', 'mountain', 'nationalpark', 'cave', 'forest', 'valley', 'waterfall', 'falls', 'rock', 'peak',
+  'pond', 'lake', 'river', 'beach', 'park', 'garden', 'hermitage', '섬', '호수', '국립공원', '폭포', '해변', '해수욕장', '공원', '유적', '유적지', '사적'];
+
 function findSpotByName(name, spots) {
   const q = normalizeName(name);
   if (!q || !Array.isArray(spots) || !spots.length) return null;
   const index = nameIndexFor(spots);
   const exactHit = index.exact.get(q);
   if (exactHit) return exactHit;
+  // Core-key modifier strip (v26 / R21–R22): "Tapsa Temple" → "tapsa", "Baekyangsa Temple" →
+  // "baekyangsa", "수덕사 대웅전" → "수덕사". Exact hit only — a fuzzy guess would re-open the
+  // homonym mistakes (e.g. Buseoksa) this index already guards.
+  const cores = coreNameVariants(q);
+  for (let i = 0; i < cores.length; i++) {
+    const coreHit = index.exact.get(cores[i].core);
+    if (!coreHit) continue;
+    if ((coreHit.category === 'nature' || coreHit.category === 'beach' || coreHit.category === 'park') && NATURE_MODIFIERS.indexOf(cores[i].modifier) === -1) continue;
+    return coreHit;
+  }
   let best = null;
   let bestLen = 0;
   const entries = index.entries;
@@ -1843,6 +1886,20 @@ function addTripGlobalRows(budget, opts, ctx) {
   return budget;
 }
 
+/**
+ * Name the city / mode actually ridden for a subway or bus leg.
+ * Seoul and Incheon are one metropolitan transit network (Seoul Metro · AREX · city buses), so a
+ * Seoul ↔ Incheon ride is a Seoul subway/bus ride — never an "Incheon city bus" (Kali Day 6).
+ */
+function transitRideKind(leg) {
+  const a = leg && leg.from_city ? leg.from_city : '';
+  const b = leg && leg.to_city ? leg.to_city : '';
+  if (a === 'Seoul' || b === 'Seoul') return 'Seoul subway/bus';
+  if (a === 'Busan' || b === 'Busan') return 'Busan metro/bus';
+  const city = b || a;
+  return city ? city + ' city bus' : 'subway/bus';
+}
+
 /** buildBudget(plan, { fxRate, style, people, experiences, lodging, nights, flights }) → rows[] (KRW + USD ranges) and totals for ONE person. */
 function buildBudget(plan, options) {
   const opts = options || {};
@@ -1960,8 +2017,7 @@ function buildBudget(plan, options) {
       // Busan metro ₩1,600" — which told the visitor neither what the ride was nor its fare.
       const groups = [];
       transitLegs.forEach(function (l) {
-        const city = l.to_city || l.from_city || '';
-        const kind = city === 'Busan' ? 'Busan metro/bus' : (city === 'Seoul' ? 'Seoul subway/bus' : (city ? city + ' city bus' : 'subway/bus'));
+        const kind = transitRideKind(l);
         let g = null;
         for (let i = 0; i < groups.length; i++) if (groups[i].kind === kind) g = groups[i];
         if (!g) { g = { kind: kind, fare: l.fare_krw || 0, count: 0 }; groups.push(g); }
@@ -2120,8 +2176,11 @@ function groupSpotsByCityForItinerary(spots) {
 /** Flight fragment inside an intercity basis string, e.g. "1 domestic flight (est., no rail link to Jeju) · airfare ₩65,000 + airport transfers ₩20,000". */
 const FLIGHT_BASIS_RE = /(\d+) domestic flights? \(est\., no rail link to Jeju\) · airfare (₩[\d,]+)(?: \+ airport transfers (₩[\d,]+))?/;
 /** Rail fragment inside an intercity basis string, e.g. "1 KTX ride · rail ₩29,300 + station transfers ₩3,000 (subway/bus to and from the stations)" (mixed services join with " + "). */
-const RAIL_BASIS_RE = /((?:\d+ [A-Za-z][A-Za-z0-9 -]*? rides?)(?: \+ \d+ [A-Za-z][A-Za-z0-9 -]*? rides?)*) · rail (₩[\d,]+)(?: \+ station transfers (₩[\d,]+) \(subway\/bus to and from the stations\))?/;
-const RAIL_LEAD_TOKEN_RE = /(\d+) ([A-Za-z][A-Za-z0-9 -]*?) rides?/g;
+// A composite service leg reads "1 rail ride (KTX + ITX-Cheongchun)" — the bracketed service list
+// is part of the label (v26 / Kali Day 6: the old pattern stopped before the bracket, left the
+// fragment un-parsed and printed "1 rail ride (KTX + ITX-Cheongchun) + · 1 ITX-Cheongchun ride").
+const RAIL_BASIS_RE = /((?:\d+ [A-Za-z][A-Za-z0-9 -]*? rides?(?: \([A-Za-z][A-Za-z0-9 +-]*\))?)(?: \+ \d+ [A-Za-z][A-Za-z0-9 -]*? rides?(?: \([A-Za-z][A-Za-z0-9 +-]*\))?)*) · rail (₩[\d,]+)(?: \+ station transfers (₩[\d,]+) \(subway\/bus to and from the stations\))?/;
+const RAIL_LEAD_TOKEN_RE = /(\d+) ([A-Za-z][A-Za-z0-9 -]*?) rides?(?: \(([A-Za-z][A-Za-z0-9 +-]*)\))?/g;
 
 /** Strip one parsed fragment from a basis string and tidy the leftover separators. */
 function stripBasisFragment(basis, fragment) {
@@ -2184,9 +2243,10 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
             while ((tm = RAIL_LEAD_TOKEN_RE.exec(rm[1]))) {
               const count = parseInt(tm[1], 10) || 0;
               const label = tm[2].trim();
-              const hit = row.rail.services.filter(function (s) { return s.label.toLowerCase() === label.toLowerCase(); })[0];
+              const tag = tm[3] ? tm[3].trim() : '';
+              const hit = row.rail.services.filter(function (s) { return s.label.toLowerCase() === label.toLowerCase() && (s.tag || '').toLowerCase() === tag.toLowerCase(); })[0];
               if (hit) hit.count += count;
-              else row.rail.services.push({ label: label, count: count });
+              else row.rail.services.push({ label: label, tag: tag, count: count });
             }
             row.rail.rail += parseInt(rm[2].replace(/[^\d]/g, ''), 10) || 0;
             row.rail.local += rm[3] ? (parseInt(rm[3].replace(/[^\d]/g, ''), 10) || 0) : 0;
@@ -2219,7 +2279,7 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
     if (otherBases) parts.push(otherBases);
     if (r.rail && r.rail.services.length) {
       const services = r.rail.services.slice().sort(function (a, b) { return b.count - a.count; });
-      const lead = services.map(function (s) { return s.count + ' ' + s.label + ' ride' + (s.count > 1 ? 's' : ''); }).join(' + ');
+      const lead = services.map(function (s) { return s.count + ' ' + s.label + ' ride' + (s.count > 1 ? 's' : '') + (s.tag ? ' (' + s.tag + ')' : ''); }).join(' + ');
       parts.push(lead + ' · rail ' + formatWon(r.rail.rail) +
         (r.rail.local > 0 ? ' + station transfers ' + formatWon(r.rail.local) + ' (subway/bus to and from the stations)' : ''));
     }

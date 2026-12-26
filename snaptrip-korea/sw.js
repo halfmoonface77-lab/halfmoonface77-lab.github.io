@@ -2,7 +2,7 @@
  * Caches the app shell + curated spot database so the PWA opens offline.
  * Never caches /api calls or cross-origin requests (photos never linger in caches).
  */
-const CACHE_NAME = 'snaptrip-korea-shell-v25'; // v25: Kali Day 5 + R15–R18 patch (2026-12-25) — Dongpirang Mural Village DB (1,399), Namiseom/Haedong Yonggungsa verified fees & hours, Gapyeong Gyeongchun Line / ITX-Cheongchun (no fake Gapyeong KTX), verified-card alt chips region/type filter, city on place cards, Donggung tip + sentence fallback, transit ride wording, Buseoksa/Jukseoru/Cheongganjeong/Mural prompt rebalance, tips hygiene
+const CACHE_NAME = 'snaptrip-korea-shell-v26'; // v26: Kali Day 6 + R21–R22 patch (2026-12-26) — Sudeoksa/Suncheonman wetland/Sinheungsa DB enrichment + aliases, Daehan Dawon Korean name (대한다원), Naejangsan → Jeongeup · Baekyangsa → Jangseong, core-key modifier strip (Tapsa/Baekyangsa Temple), Sudeoksa vs Buseoksa + wetland vs garden prompt cues, multi-day rail basis parenthesis fix, Seoul↔Incheon metro ride wording, half-day headline, Namiseom Chuncheon-si in the first tip sentence
 
 const SHELL_ASSETS = [
   './',
