@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0B2E34">
+<title>스탑픽 간호용어 v1.1.2 (검수용 테스트 빌드) · 설치 파일</title>
+<style>
+  :root{
+    --teal:#2EC4B6; --teal-strong:#0B7D74; --navy:#0B2E34; --mint:#E8F8F5;
+    --bg:#F4FAF9; --card:#fff; --line:#DDEAE8; --muted:#5B6E71; --ink:#12292D;
+    --amber:#B36B00; --amber-bg:#FFF8E8; --amber-line:#EBCB8B;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Roboto,sans-serif;
+       line-height:1.6;}
+  .hero{background:linear-gradient(150deg,#0B2E34 0%,#0E454B 55%,#0C7C72 100%);color:#fff;padding:20px 18px 22px;}
+  .inner{max-width:600px;margin:0 auto}
+  .brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:.88rem;letter-spacing:.02em;color:#D9F6F2}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 3px rgba(46,196,182,.25);display:inline-block}
+  h1{font-size:1.6rem;line-height:1.28;margin:12px 0 6px;letter-spacing:-.02em}
+  .testchip{display:inline-block;font-size:.76rem;font-weight:700;color:#5A3700;background:#FFD166;border-radius:999px;padding:3px 10px;margin:0 0 8px}
+  .meta{margin:2px 0 0;color:#C5ECE7;font-size:.85rem}
+  .wrap{max-width:600px;margin:0 auto;padding:16px 14px 44px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 16px 16px;margin:0 0 12px;box-shadow:0 1px 2px rgba(11,46,52,.04)}
+  .card h2{font-size:1.05rem;margin:0 0 12px;letter-spacing:-.01em;display:flex;align-items:center;gap:7px}
+  .dl-card{padding:16px 16px 14px;margin-top:14px}
+  .dl-label{margin:0 0 8px;font-size:.78rem;font-weight:700;color:var(--muted);letter-spacing:.03em}
+  a.dl{display:block;text-align:center;background:linear-gradient(135deg,#0E8F84,#0B6F68);color:#fff;text-decoration:none;
+       padding:17px 16px;border-radius:14px;font-size:1.08rem;font-weight:800;letter-spacing:.01em;box-shadow:0 8px 20px rgba(11,111,104,.25)}
+  a.dl:active{opacity:.88;transform:translateY(1px)}
+  a.dl small{display:block;font-weight:500;font-size:.78rem;opacity:.9;margin-top:4px}
+  .kakao{margin-top:12px;background:var(--amber-bg);border:1px solid var(--amber-line);border-radius:12px;padding:10px 12px;font-size:.85rem;color:#5F430E;line-height:1.55}
+  .kakao b{color:#744600}
+  .apk-meta{margin:10px 0 0;font-size:.74rem;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+  ol.steps{margin:0;padding:0;list-style:none;counter-reset:step}
+  ol.steps li{counter-increment:step;position:relative;padding:0 0 12px 38px;font-size:.94rem;color:#335055;min-height:28px}
+  ol.steps li:last-child{padding-bottom:0}
+  ol.steps li::before{content:counter(step);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;
+                      background:var(--mint);border:1px solid #BFE8E3;color:var(--teal-strong);font-weight:800;font-size:.82rem;
+                      display:flex;align-items:center;justify-content:center}
+  ol.steps li b{color:var(--ink)}
+  .note{margin:11px 0 0;font-size:.82rem;color:var(--muted);line-height:1.55}
+  .note b{color:#335055}
+  ul.checks{margin:0;padding:0;list-style:none}
+  ul.checks li{display:flex;gap:10px;padding:0 0 13px;font-size:.92rem;color:#335055}
+  ul.checks li:last-child{padding-bottom:0}
+  .ck{flex:0 0 auto;width:24px;height:24px;border-radius:8px;background:var(--navy);color:#fff;font-weight:700;font-size:.78rem;
+      display:flex;align-items:center;justify-content:center;margin-top:1px}
+  ul.checks li b{display:block;color:var(--ink);font-size:.95rem;margin-bottom:1px}
+  ul.checks li p{margin:0;line-height:1.55}
+  .mini-badge{display:inline-block;font-size:.72rem;font-weight:700;color:#7A4700;background:#FFE9B8;border:1px solid #F0C36A;border-radius:999px;padding:1px 7px}
+  a.sheet{display:flex;align-items:center;gap:12px;background:var(--navy);color:#fff;text-decoration:none;border-radius:16px;padding:16px 16px;margin:0 0 12px}
+  a.sheet:active{opacity:.9}
+  .sheet-ico{flex:0 0 auto;width:40px;height:40px;border-radius:12px;background:rgba(46,196,182,.22);display:flex;align-items:center;justify-content:center;font-size:1.25rem}
+  .sheet-txt{flex:1 1 auto;min-width:0}
+  .sheet-txt b{display:block;font-size:1rem;line-height:1.35}
+  .sheet-txt small{display:block;font-size:.78rem;color:#C5ECE7;margin-top:2px;line-height:1.45}
+  .arrow{flex:0 0 auto;font-size:1.2rem;color:#8FE3DA}
+  footer{padding:8px 4px 0;color:var(--muted);font-size:.78rem;line-height:1.6;text-align:center}
+  @media (max-width:380px){ h1{font-size:1.4rem} .card{padding:16px 13px 14px} }
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="inner">
+    <div class="brand"><span class="dot"></span>스탑픽 간호용어 · 검수용</div>
+    <h1>스탑픽 간호용어 v1.1.2</h1>
+    <div><span class="testchip">검수용 테스트 빌드</span></div>
+    <p class="meta">스탑픽 간호용어 v1.1.2 (검수용 테스트 빌드) · 안드로이드 전용 · 29.0 MB</p>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="card dl-card">
+    <p class="dl-label">설치 파일 (APK)</p>
+    <a class="dl" href="./StopPickNurse_v1.1.2.apk" download="StopPickNurse_v1.1.2.apk">
+      설치 파일 받기 (APK)
+      <small>StopPickNurse_v1.1.2.apk · 29.0 MB</small>
+    </a>
+    <div class="kakao"><b>카카오톡에서 열었다면?</b> 오른쪽 위 <b>⋮</b>(또는 <b>⋯</b>) → <b>다른 브라우저로 열기</b> → <b>크롬</b>을 고른 뒤 위 버튼을 눌러 주세요. 카톡 안에서는 APK 다운로드가 막혀 있어요.</div>
+    <p class="apk-meta">버전 1.1.2 (versionCode 5) · com.kaliquest.stoppick.nurse · 2026-12-28 빌드</p>
+  </section>
+
+  <section class="card">
+    <h2>📲 안드로이드 설치 방법</h2>
+    <ol class="steps">
+      <li><b>크롬에서 다운로드</b> — 위 버튼을 눌러 APK 파일을 받습니다.</li>
+      <li><b>'출처를 알 수 없는 앱 허용'</b> — 받은 파일을 누르면 크롬의 설치 허용을 한 번 켜 달라고 합니다.</li>
+      <li><b>설치</b> — 설치를 누르고 앱을 엽니다.</li>
+    </ol>
+    <p class="note">Play 스토어를 거치지 않는 검수용 파일이라, 설치 중 <b>Play 프로텍트</b> 경고가 나오면 <b>무시하고 설치</b>를 눌러 주세요.</p>
+    <p class="note">처음 실행하면 <b>사용 기록</b>과 <b>다른 앱 위에 표시</b> 권한을 켜 달라고 안내해요. 쇼츠·릴스를 감지해 잠금 카드를 띄우는 데 꼭 필요합니다. 아이폰(iOS)에서는 설치되지 않고, 안드로이드 8.0 이상에서 동작해요.</p>
+  </section>
+
+  <section class="card">
+    <h2>🔎 검수 포인트</h2>
+    <ul class="checks">
+      <li><span class="ck">1</span><div><b>릴스/쇼츠 잠금 카드 동작</b><p>앱에서 권한을 켠 뒤 유튜브 쇼츠나 인스타그램 릴스를 열면, 5초 잠금 카드가 뜨고 이어서 4지선다 퀴즈와 정답 확인이 나오는지 봐 주세요.</p></div></li>
+      <li><span class="ck">2</span><div><b>용어 뜻·발음·예문</b><p>400개 카드의 한글 뜻, 발음(한글 독음), 영문·한글 예문이 정확하고 자연스러운지 봐 주세요.</p></div></li>
+      <li><span class="ck">3</span><div><b>고위험 혼동 15건</b><p>TID/TIW, QD/QOD, QH/QHS, OD/OS/OU, U/IU처럼 <span class="mini-badge">⚠ 고위험 혼동</span> 배지가 붙은 카드의 뜻 구분이 맞는지 특히 꼼꼼히 봐 주세요.</p></div></li>
+      <li><span class="ck">4</span><div><b>UI 가독성</b><p>잠금 화면에서 글자 크기·줄바꿈·겹침이나 잘림이 없는지, 버튼과 화면 흐름이 보기 편한지 봐 주세요.</p></div></li>
+    </ul>
+    <p class="note">의견은 용어 번호(예: N-0154)와 함께 알려 주시면 바로 반영할게요.</p>
+  </section>
+
+  <a class="sheet" href="./terms.html">
+    <span class="sheet-ico">📋</span>
+    <span class="sheet-txt"><b>400개 용어 검수표 바로 보기</b><small>검색 · 고위험 혼동 15건 필터 · 예문·어원까지 한 화면에서</small></span>
+    <span class="arrow">→</span>
+  </a>
+
+  <footer>
+    <p>이 페이지는 검수용으로 만든 임시 페이지이며 검색에 노출되지 않습니다.<br>스탑픽 간호용어 v1.1.2 · 2026-12-28 · Kali Quest</p>
+  </footer>
+</div>
+</body>
+</html>
