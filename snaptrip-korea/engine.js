@@ -23,7 +23,7 @@
  * 1 USD ≈ 1,450 KRW (planning estimate only).
  */
 
-const ENGINE_REV = 8;
+const ENGINE_REV = 9;
 
 const FX_USD_KRW = 1450;
 
@@ -1998,6 +1998,9 @@ function buildBudget(plan, options) {
   });
   const lastMileTotal = lastMile.reduce(function (a, b) { return a + b.krw; }, 0);
 
+  // The origin leg is also read here (v27) so a station→first-stop transit ride already priced in
+  // "Getting there" is not described as "all stops are within walking distance".
+  const originLeg = opts.originLeg || (plan && plan.origin_leg) || null;
   let transportTotal;
   if (profile.transport === 'taxi') {
     // Luxury: city legs by taxi (meter estimate), split between travellers. Last-mile bus stays per person.
@@ -2038,7 +2041,12 @@ function buildBudget(plan, options) {
       addRow('transport', 'Subway / bus', transportTotal, transportTotal, rideParts.join(' \u00B7 '));
     } else {
       // No subway/bus ride on this route — a ₩0 "Subway / bus" row with "No transit needed" reads as a contradiction.
-      addRow('transport', 'Local transit', 0, 0, 'Not needed — all stops are within walking distance');
+      // v27 (Kali Day 7 P3): when Getting there already rode local transit to the first stop (e.g. Busan
+      // Station → Haeundae Beach), do not claim that all stops are within walking distance.
+      const originLocal = originLeg && (Number(originLeg.egress_krw) > 0 || Number(originLeg.access_krw) > 0 || originLeg.egress_mode === 'transit' || originLeg.access_mode === 'transit');
+      addRow('transport', 'Local transit', 0, 0, originLocal
+        ? 'No rides between stops — the station → first stop ride is included in Getting there'
+        : 'Not needed — all stops are within walking distance');
     }
   }
 
@@ -2087,7 +2095,6 @@ function buildBudget(plan, options) {
   }
 
   // 4) Origin leg → first stop (AREX / taxi / KTX / walk / subway)
-  const originLeg = opts.originLeg || (plan && plan.origin_leg) || null;
   if (originLeg && originLeg.fare_krw > 0) {
     const shared = originLeg.mode === 'taxi';
     const fare = shared ? Math.round(originLeg.fare_krw / people) : originLeg.fare_krw;
@@ -2271,7 +2278,7 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
     // Drop the walk-only placeholder when another day actually rode transit (e.g. "last-mile bus …")
     let bases = r.bases;
     if (r.key === 'transport' && bases.length > 1) {
-      const kept = bases.filter(function (b) { return b !== 'Not needed — all stops are within walking distance'; });
+      const kept = bases.filter(function (b) { return b !== 'Not needed — all stops are within walking distance' && b !== 'No rides between stops — the station → first stop ride is included in Getting there'; });
       if (kept.length) bases = kept;
     }
     const otherBases = bases.length > 2 ? bases.slice(0, 2).join(' · ') + ' …' : bases.join(' · ');

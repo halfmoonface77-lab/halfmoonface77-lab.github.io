@@ -2,7 +2,7 @@
  * Caches the app shell + curated spot database so the PWA opens offline.
  * Never caches /api calls or cross-origin requests (photos never linger in caches).
  */
-const CACHE_NAME = 'snaptrip-korea-shell-v26'; // v26: Kali Day 6 + R21–R22 patch (2026-12-26) — Sudeoksa/Suncheonman wetland/Sinheungsa DB enrichment + aliases, Daehan Dawon Korean name (대한다원), Naejangsan → Jeongeup · Baekyangsa → Jangseong, core-key modifier strip (Tapsa/Baekyangsa Temple), Sudeoksa vs Buseoksa + wetland vs garden prompt cues, multi-day rail basis parenthesis fix, Seoul↔Incheon metro ride wording, half-day headline, Namiseom Chuncheon-si in the first tip sentence
+const CACHE_NAME = 'snaptrip-korea-shell-v27'; // v27: Kali Day 7 + R24–R26 patch (2026-12-27) — temple look-alike guard (R22–R24) + Hahoe/Ojukheon look-alike guard (R25–R26), TourAPI corroboration gate, R25–R26 DB enrichment (ojukheon · ganjeolgot city Ulsan · bulguksa name_ko/duration/stairs · seokguram aliases), Day 7 tip first sentences (Haeundae Light Festival · Namsan remodeling · Gyeongbokgung guard), hero Est matches the receipt total, Local transit inclusive wording
 
 const SHELL_ASSETS = [
   './',

@@ -54,7 +54,7 @@
    * BETA_FREE_UNTIL (Asia/Seoul). Flip this one date to a past date to switch back to the paid
    * Travel Pass flow — the 5 passes, PayPal SPB checkout and trial logic below stay intact behind it. */
   var BETA_FREE_UNTIL = '2027-01-15';
-  var APP_VERSION = '1.11.0';
+  var APP_VERSION = '1.12.0';
   var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
   var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
@@ -324,11 +324,6 @@
   function usdRange(lo, hi) {
     if (lo === hi) return '$' + lo;
     return '$' + lo + '–' + hi;
-  }
-
-  /** Headline range rounded to the nearest ₩1,000 (receipt table keeps exact arithmetic). */
-  function krwRangeRounded(lo, hi) {
-    return krwRange(Math.round(Number(lo) / 1000) * 1000, Math.round(Number(hi) / 1000) * 1000);
   }
 
   function categoryInfo(cat) {
@@ -1383,6 +1378,7 @@
       .replace(/Hanbok rental, cable car, etc\. — skip it to save/g, '한복 대여, 케이블카 등 — 아끼려면 건너뛰세요')
       .replace(/No transit needed for this route/g, '이 동선에는 대중교통이 필요 없어요')
       .replace(/Not needed — all stops are within walking distance/g, '필요 없음 — 모든 장소가 도보 거리')
+      .replace(/No rides between stops — the station → first stop ride is included in Getting there/g, '장소 간 이동 없음 — 역에서 첫 장소까지의 이동은 "가는 방법"에 포함')
       .replace(/High-speed rail estimate/g, '고속철도 예상 요금')
       .replace(/last-mile bus:/g, '마지막 구간 버스:')
       .replace(/(\d+) KTX rides?/g, 'KTX $1회')
@@ -2986,7 +2982,9 @@
     if (kpiEl) {
       var bits = [];
       if (plan && plan.total_minutes > 0) bits.push('~' + durationLong(plan.total_minutes));
-      if (b && b.total) bits.push((isKo() ? '예상 ' : 'Est. ') + krwRangeRounded(b.total.krw_low, b.total.krw_high) + ' (' + usdRange(b.total.usd_low, b.total.usd_high) + ')');
+      // v27 (Kali Day 7 P3): the hero estimate is the exact receipt total — the old ₩1,000 rounding made
+      // the headline differ from the budget table's total row.
+      if (b && b.total) bits.push((isKo() ? '예상 ' : 'Est. ') + krwRange(b.total.krw_low, b.total.krw_high) + ' (' + usdRange(b.total.usd_low, b.total.usd_high) + ')');
       if (plan && plan.mode === 'multi_day' && plan.active_days) {
         bits.push(isKo() ? ('일정 있는 날 ' + plan.active_days + '일') : (plan.active_days + (plan.active_days === 1 ? ' active day' : ' active days')));
       }
