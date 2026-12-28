@@ -30,13 +30,15 @@ export const PAYMENT_CONFIG = {
   portone: {
     // 포트원 콘솔 > 결제 연동 > 연동 정보 > 식별코드 · API Keys (V2 API) 의 Store ID
     storeId: 'store-799156a4-2337-486b-ac27-7d2b9b88bbcd',
-    // 현재 채널의 PG 모듈 — 'inicis_v2'(KG이니시스) 또는 'kicc_v2'(이지페이 KICC)
-    pg: 'inicis_v2',
+    // 지금 테스트 결제창을 띄울 PG 모듈 — 'kicc_v2'(이지페이 KICC) 또는 'inicis_v2'(KG이니시스)
+    // 2026-12-28: 이지페이(KICC) 사이트 구축 심사(테스트결제창 노출 확인) 대응으로 KICC 테스트 채널을 기본으로 쓴다.
+    // KG이니시스 심사용으로는 주소 끝에 ?pg=inicis 를 붙이면 KG이니시스 테스트 채널로 열린다(?pg=kicc 는 KICC).
+    pg: 'kicc_v2',
     // 포트원 콘솔 > 결제 연동 > 채널 관리 > 테스트 채널
-    //  · KG이니시스 (inicis_v2, MID INIpayTest) — 사주 500원 기본 채널
-    testChannelKey: 'channel-key-9cea128e-e32d-43c5-97cf-c9d289789421',
-    //  · 이지페이(KICC) (kicc_v2, MID T0022470) — 예비 테스트 채널
-    kiccTestChannelKey: 'channel-key-269be820-ad8c-4475-b583-cd965783ea1e',
+    //  · 이지페이(KICC) (kicc_v2, MID T0022470) — 현재 기본 테스트 채널
+    testChannelKey: 'channel-key-269be820-ad8c-4475-b583-cd965783ea1e',
+    //  · KG이니시스 (inicis_v2, MID INIpayTest) — ?pg=inicis 일 때 쓰는 예비 테스트 채널
+    inicisTestChannelKey: 'channel-key-9cea128e-e32d-43c5-97cf-c9d289789421',
     // 실연동 채널 키 — PG 계약 후 콘솔의 실연동 채널에서 복사해 넣는다(지금은 비어 있음)
     liveChannelKey: '',
     impKey: '', // 포트원 V1 레거시(사용 안 함)
@@ -54,10 +56,24 @@ export function isTestMode() {
   return PAYMENT_CONFIG.mode !== 'live';
 }
 
+/** 지금 쓸 포트원 PG 모듈 — 주소의 ?pg=kicc / ?pg=inicis 로 심사 기관별 테스트 채널을 바꿔 열 수 있다 */
+export function activePortonePg() {
+  let override = '';
+  try {
+    if (typeof location !== 'undefined' && location.search) override = new URLSearchParams(location.search).get('pg') || '';
+  } catch {
+    override = '';
+  }
+  if (override === 'inicis' || override === 'inicis_v2') return 'inicis_v2';
+  if (override === 'kicc' || override === 'kicc_v2') return 'kicc_v2';
+  return PAYMENT_CONFIG.portone.pg;
+}
+
 /** 현재 모드에서 쓸 포트원 채널 키 (테스트 채널 / 실연동 채널) */
 export function portoneChannelKey() {
   const p = PAYMENT_CONFIG.portone;
-  return isTestMode() ? p.testChannelKey : p.liveChannelKey;
+  if (!isTestMode()) return p.liveChannelKey;
+  return activePortonePg() === 'inicis_v2' ? p.inicisTestChannelKey : p.testChannelKey;
 }
 
 function readUnlocks() {
@@ -270,13 +286,16 @@ async function payWithPortOne({ productId, productName, sajuKey, orderId, amount
     redirectUrl: portOneRedirectUrl({ productId: ids.join(','), bundle: !!bundle }),
   };
   if (bundle) {
+    // 상품 단가는 합계를 상품 수로 나눈 몫 — 단가×수량 합이 totalAmount 와 같아야 한다
+    const share = Math.round(amount / ids.length);
     payload.products = ids.map((id) => ({
       id,
       name: (productNames && productNames[id]) || `궁금하면 500원 · ${id}`,
-      amount,
+      amount: share,
+      quantity: 1,
     }));
   }
-  if (PAYMENT_CONFIG.portone.pg === 'inicis_v2') {
+  if (activePortonePg() === 'inicis_v2') {
     // 500원권 결제라 KG이니시스 V2 에 '1,000원 미만 결제 허용' 옵션을 넘긴다 (PC: below1000 / 모바일: below1000=Y)
     payload.bypass = { inicis_v2: { acceptmethod: ['below1000'], P_RESERVED: ['below1000=Y'] } };
   }

@@ -36,6 +36,7 @@ import {
   isTestMode,
   confirmRedirectPayment,
   completePortOneRedirect,
+  activePortonePg,
 } from './payment.js';
 import { isAiEnabled, fetchAiReport, getAiCache, clearAiEntry, aiCacheId, aiErrorText, aiRetryHelpful, fetchSituationReport, getRxCache, clearRxEntry, rxCacheId as rxAiCacheId, fetchSituationFollowUp } from './ai.js';
 import { todayPicks, pickShareText } from './todayPicks.js';
@@ -2433,54 +2434,67 @@ function loadBuyer() {
   return loadJSON(BUYER_KEY) || {};
 }
 
-/** KG이니시스 V2 결제창은 이름·휴대폰·이메일을 요구한다 — 시트 안에 함께 받는다 */
+/** KG이니시스 V2 PC 결제는 이름·휴대폰·이메일이 모두 필수, 이지페이(KICC)는 선택이라 입력칸을 비워도 결제창이 열린다 */
+function buyerFieldsRequired() {
+  return activePortonePg() === 'inicis_v2';
+}
+
 function buyerFieldsHTML() {
   const saved = loadBuyer();
   const name = saved.fullName || (state.input && state.input.name) || '';
+  const opt = buyerFieldsRequired() ? '' : ' (선택)';
   return `
     <div class="buyer-fields">
-      <p class="buyer-title">결제하시는 분 정보 <span>영수증·결제 안내에 쓰여요</span></p>
+      <p class="buyer-title">결제하시는 분 정보 <span>${buyerFieldsRequired() ? '' : '선택 · '}영수증·결제 안내에 쓰여요</span></p>
       <div class="field">
-        <label for="buyer-name">이름</label>
+        <label for="buyer-name">이름${opt}</label>
         <input id="buyer-name" data-buyer="fullName" type="text" autocomplete="name" maxlength="30" placeholder="예: 홍길동" value="${esc(name)}" />
       </div>
       <div class="field">
-        <label for="buyer-phone">휴대폰 번호</label>
+        <label for="buyer-phone">휴대폰 번호${opt}</label>
         <input id="buyer-phone" data-buyer="phoneNumber" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="010-1234-5678" value="${esc(saved.phoneNumber || '')}" />
       </div>
       <div class="field">
-        <label for="buyer-email">이메일</label>
+        <label for="buyer-email">이메일${opt}</label>
         <input id="buyer-email" data-buyer="email" type="email" inputmode="email" autocomplete="email" maxlength="50" placeholder="name@example.com" value="${esc(saved.email || '')}" />
       </div>
     </div>`;
 }
 
-/** 시트에 입력한 구매자 정보를 검증한다 (KG이니시스 V2 PC 결제는 이름·휴대폰·이메일이 모두 필수) */
+/** 시트에 입력한 구매자 정보를 검증한다 (KG이니시스 V2 PC 결제는 이름·휴대폰·이메일이 모두 필수, KICC는 입력한 값만 검증) */
 function readBuyer() {
   const grab = (key) => {
     const el = modalRoot.querySelector(`[data-buyer="${key}"]`);
     return el ? el.value.trim() : '';
   };
+  const required = buyerFieldsRequired();
   const fullName = grab('fullName');
   const phoneNumber = grab('phoneNumber').replace(/[^0-9]/g, '');
   const email = grab('email');
-  if (!fullName) return { ok: false, field: 'fullName', error: '결제하시는 분 이름을 입력해 주세요.' };
-  if (new TextEncoder().encode(fullName).length > 30) {
-    return { ok: false, field: 'fullName', error: '이름은 30바이트(한글 약 10자)까지 입력할 수 있어요.' };
+  if (required && !fullName) return { ok: false, field: 'fullName', error: '결제하시는 분 이름을 입력해 주세요.' };
+  const nameLimit = required ? 30 : 20; // KG이니시스 30바이트 / KICC 20바이트
+  if (fullName && new TextEncoder().encode(fullName).length > nameLimit) {
+    return { ok: false, field: 'fullName', error: `이름은 ${nameLimit}바이트(한글 약 ${Math.floor(nameLimit / 3)}자)까지 입력할 수 있어요.` };
   }
-  if (!/^01[016789]\d{7,8}$/.test(phoneNumber)) {
+  if ((required || phoneNumber) && !/^01[016789]\d{7,8}$/.test(phoneNumber)) {
     return { ok: false, field: 'phoneNumber', error: '휴대폰 번호를 정확히 입력해 주세요 (예: 010-1234-5678).' };
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 50) {
+  if ((required || email) && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 50)) {
     return { ok: false, field: 'email', error: '이메일 주소를 정확히 입력해 주세요 (예: name@example.com).' };
   }
-  const customer = { fullName, phoneNumber, email };
-  try {
-    localStorage.setItem(BUYER_KEY, JSON.stringify(customer));
-  } catch {
-    /* 저장 불가 환경 무시 */
+  const customer = {};
+  if (fullName) customer.fullName = fullName;
+  if (phoneNumber) customer.phoneNumber = phoneNumber;
+  if (email) customer.email = email;
+  const hasAny = Object.keys(customer).length > 0;
+  if (hasAny) {
+    try {
+      localStorage.setItem(BUYER_KEY, JSON.stringify(customer));
+    } catch {
+      /* 저장 불가 환경 무시 */
+    }
   }
-  return { ok: true, customer };
+  return { ok: true, customer: hasAny ? customer : undefined };
 }
 
 function focusBuyerField(field) {
