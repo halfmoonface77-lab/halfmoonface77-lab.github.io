@@ -2,7 +2,8 @@
  * Caches the app shell + curated spot database so the PWA opens offline.
  * Never caches /api calls or cross-origin requests (photos never linger in caches).
  */
-const CACHE_NAME = 'snaptrip-korea-shell-v27'; // v27: Kali Day 7 + R24–R26 patch (2026-12-27) — temple look-alike guard (R22–R24) + Hahoe/Ojukheon look-alike guard (R25–R26), TourAPI corroboration gate, R25–R26 DB enrichment (ojukheon · ganjeolgot city Ulsan · bulguksa name_ko/duration/stairs · seokguram aliases), Day 7 tip first sentences (Haeundae Light Festival · Namsan remodeling · Gyeongbokgung guard), hero Est matches the receipt total, Local transit inclusive wording
+const CACHE_NAME = 'snaptrip-korea-shell-v28'; // v28: Kali Day 8 + R28 patch (2026-12-28) — Ojukheon guard (hongsalmun / bamboo gate), Seokguram rock-carved Buddha guard, Gyeonggijeon / Dodamsambong DB, Oryukdo Skywalk DB, Myeongdong night-market copy + evening best-time note, `apart · Opens later` spacing
+const SHELL_CACHE_PREFIX = 'snaptrip-korea-shell-';
 
 const SHELL_ASSETS = [
   './',
@@ -55,11 +56,16 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  // v28 (Kali Day 8 P3): an old shell cache (e.g. the previous v26/v27 shell) could survive when
+  // an outgoing worker kept writing to it during the switch. Delete every stale snaptrip-korea-shell-*
+  // cache — before and after claim — and leave other apps' caches on this shared origin alone.
+  const purge = () => caches.keys().then((keys) => Promise.all(
+    keys.filter((k) => k !== CACHE_NAME && k.indexOf(SHELL_CACHE_PREFIX) === 0).map((k) => caches.delete(k))
+  ));
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+    purge()
       .then(() => self.clients.claim())
+      .then(purge)
   );
 });
 
@@ -78,10 +84,11 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.indexOf('/api/') !== -1) return;
 
   const putInCache = (res) => {
-    if (res && res.ok) {
-      const copy = res.clone();
-      caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-    }
+    if (!res || !res.ok) return res;
+    // An outgoing worker that is no longer the active worker must not (re)create its old cache.
+    if (self.registration && self.registration.active && self.registration.active !== self) return res;
+    const copy = res.clone();
+    caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
     return res;
   };
 

@@ -54,7 +54,8 @@
    * BETA_FREE_UNTIL (Asia/Seoul). Flip this one date to a past date to switch back to the paid
    * Travel Pass flow — the 5 passes, PayPal SPB checkout and trial logic below stay intact behind it. */
   var BETA_FREE_UNTIL = '2027-01-15';
-  var APP_VERSION = '1.12.0';
+  var APP_VERSION = '1.13.0';
+  var SW_CACHE_NAME = 'snaptrip-korea-shell-v28';
   var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
   var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
@@ -711,6 +712,7 @@
     warnClosesAt: { en: 'Closes at {time} — this stop ends {min} min after closing.', ko: '{time} 마감 — 마감 시간을 {min}분 초과해요.' },
     warnAfterSunset: { en: 'After sunset (~{sunset}) — this outdoor stop will be dark. Visit earlier or swap this stop under Recognized places above.', ko: '일몰({sunset}) 이후 — 야외 명소라 어두워요. 더 일찍 방문하거나 위의 인식된 장소에서 장소를 바꿔보세요.' },
     warnEndsAfterSunset: { en: 'Ends after sunset (~{sunset}) — the last part of this outdoor stop is after dark.', ko: '일몰({sunset}) 이후에 끝나요 — 야외 명소의 마지막 일정은 어두워요.' },
+    warnBestEvening: { en: 'Best time: {best} — this stop is planned {time}, before then. Visit later or swap this stop under Recognized places above.', ko: '추천 시간: {best} — 이 장소는 {time} 일정이라 그보다 이른 시간이에요. 더 늦게 방문하거나 위의 인식된 장소에서 장소를 바꿔보세요.' },
     alertClosingHead: { en: 'Closing time exceeded', ko: '마감 시간 초과' },
     alertClosingOvertime: { en: '{name}: planned {arrive}–{leave}, which ends {min} min after the {close} closing time.', ko: '{name}: {arrive}–{leave} 일정 — 마감 {close}보다 {min}분 초과해요.' },
     alertClosingArrival: { en: '{name}: planned arrival {arrive} is after the {close} closing time — likely already closed.', ko: '{name}: 도착 예정 {arrive}은 마감 {close} 이후 — 이미 문을 닫았을 수 있어요.' },
@@ -1007,7 +1009,7 @@
     'namsan-seoul-tower': '남산 오르미 엘리베이터 + 케이블카 왕복(약 ₩15,000) 또는 01A 셔틀버스. 전망대 성인 ₩29,000(2026). 2027년 1~3월 리모델링 휴관 예정.',
     'haeundae-beach': '부산 대표 해변 — 무료. 해변열차·스카이캡슐은 미포에서 출발. 해운대역 3·5번 출구에서 도보 약 10분.',
     changdeokgung: '유네스코 궁궐 + 후원(비밀의 정원) 시간제 투어 +₩5,000. 월요일 휴무. ₩10,000 궁궐 통합권 사용 가능.',
-    myeongdong: '길거리 음식 카트는 오전 늦게부터 — 화장품 가게 무료 샘플, 세금 환급엔 여권 챙기기. 17시 이후 가장 활기차요.',
+    myeongdong: '길거리 음식 카트는 15~17시경 열려(주말은 더 이름) 17시 이후가 가장 활기차요. 화장품 가게는 10시경부터 — 무료 샘플·세금 환급엔 여권 챙기기.',
     'starfield-library': '무료. 코엑스 몰 B1의 거대한 책장 홀 — 오전이 한결 조용해요. 봉은사·코엑스 아쿠아리움과 묶기 좋아요.',
     'lotte-world-tower': '서울스카이 전망대(117~123층) — 온라인 예약 추천, 성인 ₩33,000. 118층 유리 바닥 스카이 데크.',
     'gamcheon-culture-village': '무료 언덕 예술 마을. 토성역 6번 출구에서 마을버스 사하1-1·서구2·서구2-2 타고 감정초등학교 하차 후 도보 5분. 오전 9:30 전에 가세요.',
@@ -1254,6 +1256,9 @@
       })
       .replace(/Ends after sunset \(~(\d{2}:\d{2})\) — the last part of this outdoor stop is after dark\./g, function (m, sunset) {
         return t('warnEndsAfterSunset', { sunset: sunset });
+      })
+      .replace(/Best time: (.+?) — this stop is planned (\d{2}:\d{2}–\d{2}:\d{2}), before then\. Visit later or swap this stop under Recognized places above\./g, function (m, best, time) {
+        return t('warnBestEvening', { best: best, time: time });
       });
   }
 
@@ -3590,7 +3595,7 @@
     var distance = '';
     // Walk legs already say "0.6 km on foot" — don't print the same distance again on the next line.
     if (isNumber(leg.distance_km) && leg.mode !== 'walk') {
-      distance = '<span class="taxi-alt-line">' + esc(t('kmApart', { km: leg.distance_km })) + wait + '</span>';
+      distance = '<span class="taxi-alt-line">' + esc(t('kmApart', { km: leg.distance_km })) + (wait ? ' · ' + wait : '') + '</span>';
     } else if (wait) {
       distance = '<span class="taxi-alt-line">' + wait + '</span>';
     }
@@ -5059,14 +5064,33 @@
   /* ------------------------------------------------------------------ */
 
   function registerServiceWorker() {
+    purgeStaleShellCaches();
     if (!('serviceWorker' in navigator)) return;
     var secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
     if (!secure) return;
     var doRegister = function () {
-      navigator.serviceWorker.register('./sw.js').catch(function () { /* offline support is optional */ });
+      navigator.serviceWorker.register('./sw.js').then(purgeStaleShellCaches).catch(function () { /* offline support is optional */ });
     };
+    if (navigator.serviceWorker.addEventListener) {
+      navigator.serviceWorker.addEventListener('controllerchange', purgeStaleShellCaches);
+    }
     if (document.readyState === 'complete') doRegister();
     else window.addEventListener('load', doRegister);
+  }
+
+  // v28 (Kali Day 8 P3): old shell caches (snaptrip-korea-shell-v26 …) can survive when an old
+  // service worker keeps writing to them after the new one activates. The page itself drops every
+  // stale snaptrip-korea-shell-* cache (never other apps' caches on the shared github.io origin);
+  // sw.js activate does the same. Only this app's shell prefix is touched.
+  function purgeStaleShellCaches() {
+    if (typeof caches === 'undefined' || !caches || !caches.keys) return;
+    try {
+      caches.keys().then(function (keys) {
+        keys.forEach(function (k) {
+          if (k.indexOf('snaptrip-korea-shell-') === 0 && k !== SW_CACHE_NAME) caches.delete(k).catch(function () {});
+        });
+      }).catch(function () {});
+    } catch (e) { /* cache API unavailable */ }
   }
 
   /* ------------------------------------------------------------------ */

@@ -23,7 +23,7 @@
  * 1 USD ≈ 1,450 KRW (planning estimate only).
  */
 
-const ENGINE_REV = 9;
+const ENGINE_REV = 10;
 
 const FX_USD_KRW = 1450;
 
@@ -155,6 +155,12 @@ const HALF_DAY_MAX_STOPS = 4;
 
 /** Outdoor sight categories where arriving after sunset means walking in the dark. */
 const OUTDOOR_DARK_CATEGORIES = ['beach', 'nature', 'park', 'hanok_village', 'village', 'traditional_street'];
+
+// v28 (Kali Day 8 P2): best_time_en values that point to after-dark — a night market, a night view
+// or evening lights ("After 17:00 when street food carts open", "Evening — open until 21:00",
+// "Sunset to night for the city lights", "Night …", "Dusk …"). When the plan puts the whole visit
+// before 17:00 the stop carries a best-time note (Myeongdong night market at 10:00–11:30).
+const EVENING_BEST_TIME_RE = /^(?:after\s*(?:1[7-9]|2[0-3]):\d{2}\b|evening\b|sunset\b|night\b|dusk\b|after\s+sunset\b)/i;
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
@@ -1649,6 +1655,13 @@ function buildPlan(spots, options) {
           warnings.push('Ends after sunset (~' + sunsetStr + ') — the last part of this outdoor stop is after dark.');
         }
       }
+    }
+
+    // v28 best-time note: an after-dark place (night market, night view) scheduled to end by 17:00.
+    // The stop stays in the plan; the note tells the visitor to come later or swap it.
+    const bestTimeText = String(spot.best_time_en || '').trim();
+    if (bestTimeText && EVENING_BEST_TIME_RE.test(bestTimeText) && leave <= 17 * 60) {
+      warnings.push('Best time: ' + bestTimeText + ' — this stop is planned ' + formatHHMM(arrive) + '–' + formatHHMM(leave) + ', before then. Visit later or swap this stop under Recognized places above.');
     }
 
     if (leg) {
