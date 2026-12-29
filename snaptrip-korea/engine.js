@@ -23,7 +23,7 @@
  * 1 USD ≈ 1,450 KRW (planning estimate only).
  */
 
-const ENGINE_REV = 10;
+const ENGINE_REV = 11;
 
 const FX_USD_KRW = 1450;
 
@@ -161,6 +161,11 @@ const OUTDOOR_DARK_CATEGORIES = ['beach', 'nature', 'park', 'hanok_village', 'vi
 // "Sunset to night for the city lights", "Night …", "Dusk …"). When the plan puts the whole visit
 // before 17:00 the stop carries a best-time note (Myeongdong night market at 10:00–11:30).
 const EVENING_BEST_TIME_RE = /^(?:after\s*(?:1[7-9]|2[0-3]):\d{2}\b|evening\b|sunset\b|night\b|dusk\b|after\s+sunset\b)/i;
+// v29 (Kali Day 9 P3): "Late afternoon …" / "Late afternoon to sunset" values (Haeundae Beach,
+// Daereungwon, Suncheon Bay, Jukseoru, Daepo Jusangjeolli) mean golden light before sunset. A visit
+// that ends by 16:00 is too early and carries the same Best-time note (Cheonggyecheon evening /
+// Daereungwon sunset photo).
+const LATE_AFTERNOON_BEST_TIME_RE = /^(?:late\s+afternoon\b|afternoon\s+to\s+sunset\b)/i;
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
@@ -552,7 +557,7 @@ function findSpotByName(name, spots) {
 // Jeju Island is split into Jeju city and Seogwipo city in the DB, but an answer of "Jeju" / "Jeju-do"
 // / "제주도" for a Seogwipo waterfall (Cheonjiyeon, Jeongbang) is the same trip region, not a
 // conflicting city. normalizeCityName() reduces every spelling to the same base (jeju / seogwipo / 제주 / 서귀포).
-const CITY_SAME_AREA_GROUPS = [['jeju', 'seogwipo', '제주', '서귀포']];
+const CITY_SAME_AREA_GROUPS = [['jeju', 'seogwipo', '제주', '서귀포'], ['changwon', 'jinhae', 'jinhaegu', '창원', '진해']];
 
 // Province-level labels narrow the region but never prove a city conflict.
 const BROAD_REGION_BASES = [
@@ -1659,8 +1664,10 @@ function buildPlan(spots, options) {
 
     // v28 best-time note: an after-dark place (night market, night view) scheduled to end by 17:00.
     // The stop stays in the plan; the note tells the visitor to come later or swap it.
+    // v29: a late-afternoon/sunset place scheduled to end by 16:00 gets the same note.
     const bestTimeText = String(spot.best_time_en || '').trim();
-    if (bestTimeText && EVENING_BEST_TIME_RE.test(bestTimeText) && leave <= 17 * 60) {
+    if (bestTimeText && ((EVENING_BEST_TIME_RE.test(bestTimeText) && leave <= 17 * 60) ||
+        (LATE_AFTERNOON_BEST_TIME_RE.test(bestTimeText) && leave <= 16 * 60))) {
       warnings.push('Best time: ' + bestTimeText + ' — this stop is planned ' + formatHHMM(arrive) + '–' + formatHHMM(leave) + ', before then. Visit later or swap this stop under Recognized places above.');
     }
 

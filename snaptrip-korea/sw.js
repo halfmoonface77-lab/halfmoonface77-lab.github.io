@@ -2,7 +2,7 @@
  * Caches the app shell + curated spot database so the PWA opens offline.
  * Never caches /api calls or cross-origin requests (photos never linger in caches).
  */
-const CACHE_NAME = 'snaptrip-korea-shell-v28'; // v28: Kali Day 8 + R28 patch (2026-12-28) — Ojukheon guard (hongsalmun / bamboo gate), Seokguram rock-carved Buddha guard, Gyeonggijeon / Dodamsambong DB, Oryukdo Skywalk DB, Myeongdong night-market copy + evening best-time note, `apart · Opens later` spacing
+const CACHE_NAME = 'snaptrip-korea-shell-v29'; // v29: Kali Day 9 patch (2026-12-29) — Ojukheon sign-only guard + Gyeonggijeon counterpart chip, Gyeonggijeon reverse guard, Homigot Hand of Harmony name fix, Yeojwacheon · Homigot Sunrise Square DB, Cheonggyecheon · Daereungwon metadata + best-time (evening / late-afternoon), Changwon↔Jinhae city group, Start over clears search
 const SHELL_CACHE_PREFIX = 'snaptrip-korea-shell-';
 
 const SHELL_ASSETS = [

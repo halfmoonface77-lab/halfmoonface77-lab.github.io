@@ -54,8 +54,8 @@
    * BETA_FREE_UNTIL (Asia/Seoul). Flip this one date to a past date to switch back to the paid
    * Travel Pass flow — the 5 passes, PayPal SPB checkout and trial logic below stay intact behind it. */
   var BETA_FREE_UNTIL = '2027-01-15';
-  var APP_VERSION = '1.13.0';
-  var SW_CACHE_NAME = 'snaptrip-korea-shell-v28';
+  var APP_VERSION = '1.14.0';
+  var SW_CACHE_NAME = 'snaptrip-korea-shell-v29';
   var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
   var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
@@ -5053,6 +5053,12 @@
     state.mapOpen = false;
     state.mapInstance = null;
     state.mapLayer = null;
+    // v29 (Kali Day 9 P3): Start over clears the place search boxes too — the add-place search
+    // and any per-card swap filter kept the previous query inside the hidden results screen.
+    var addSearchEl = $('#add-place-search');
+    if (addSearchEl) addSearchEl.value = '';
+    var filterEls = document && document.querySelectorAll ? document.querySelectorAll('.place-filter') : [];
+    for (var fi = 0; fi < filterEls.length; fi++) filterEls[fi].value = '';
     renderPhotoList();
     clearHash();
     showScreen('upload');
