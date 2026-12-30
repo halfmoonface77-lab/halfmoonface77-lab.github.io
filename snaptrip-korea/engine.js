@@ -23,7 +23,7 @@
  * 1 USD ≈ 1,450 KRW (planning estimate only).
  */
 
-const ENGINE_REV = 11;
+const ENGINE_REV = 12;
 
 const FX_USD_KRW = 1450;
 
@@ -1921,6 +1921,11 @@ function transitRideKind(leg) {
 }
 
 /** buildBudget(plan, { fxRate, style, people, experiences, lodging, nights, flights }) → rows[] (KRW + USD ranges) and totals for ONE person. */
+/** v30: natural wording for admission rows whose fee is not in the DB ("1 stop with admission not listed"). */
+function admissionNotListedPhrase(count) {
+  return count + (count === 1 ? ' stop with admission not listed' : ' stops with admission not listed');
+}
+
 function buildBudget(plan, options) {
   const opts = options || {};
   const fxRate = Number(opts.fxRate) > 0 ? Number(opts.fxRate) : (plan && Number(plan.fx_rate)) || FX_USD_KRW;
@@ -1975,7 +1980,7 @@ function buildBudget(plan, options) {
   const unknownAdmission = stops.length - paid.length - freeStops.length;
   const admParts = paid.map(function (s) { return s.name_en + ' ' + formatWon(s.admission_krw); });
   if (freeStops.length > 0) admParts.push(freeStops.length + ' free');
-  if (unknownAdmission > 0) admParts.push(unknownAdmission + ' no admission info');
+  if (unknownAdmission > 0) admParts.push(admissionNotListedPhrase(unknownAdmission));
   addRow('admission', 'Admission', admission, admission, admParts.join(' + '));
 
   // 2) Meals (meal factors depend on the budget style; standard keeps the original numbers)
@@ -2255,7 +2260,8 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
             if (!piece) return;
             let am = /^(\d+) free$/.exec(piece);
             if (am) { row.admission.free += parseInt(am[1], 10) || 0; return; }
-            am = /^(\d+) no admission info$/.exec(piece);
+            // v30 wording "1 stop with admission not listed"; the old "1 no admission info" is still parsed.
+            am = /^(\d+) stops? with admission not listed$/.exec(piece) || /^(\d+) no admission info$/.exec(piece);
             if (am) { row.admission.unknown += parseInt(am[1], 10) || 0; return; }
             if (row.admission.paid.indexOf(piece) === -1) row.admission.paid.push(piece);
           });
@@ -2315,12 +2321,12 @@ function combineDayBudgets(dayBudgets, fxRate, opts) {
         (r.flight.local > 0 ? ' + airport transfers ' + formatWon(r.flight.local) : ''));
     }
     const basis = parts.join(' · ');
-    // Admission wording: one summed line ("1 free + 3 no admission info"), never repeated.
+    // Admission wording: one summed line ("1 free + 3 stops with admission not listed"), never repeated.
     let basisOut = basis;
     if (r.key === 'admission' && r.admission) {
       const bits = r.admission.paid.slice();
       if (r.admission.free > 0) bits.push(r.admission.free + ' free');
-      if (r.admission.unknown > 0) bits.push(r.admission.unknown + ' no admission info');
+      if (r.admission.unknown > 0) bits.push(admissionNotListedPhrase(r.admission.unknown));
       basisOut = bits.join(' + ');
     }
     // Combined multi-day meal rows sum every day — say so in the label (2 meals, not "1 meal").

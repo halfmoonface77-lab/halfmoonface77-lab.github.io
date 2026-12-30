@@ -54,8 +54,8 @@
    * BETA_FREE_UNTIL (Asia/Seoul). Flip this one date to a past date to switch back to the paid
    * Travel Pass flow — the 5 passes, PayPal SPB checkout and trial logic below stay intact behind it. */
   var BETA_FREE_UNTIL = '2027-01-15';
-  var APP_VERSION = '1.14.0';
-  var SW_CACHE_NAME = 'snaptrip-korea-shell-v29';
+  var APP_VERSION = '1.15.0';
+  var SW_CACHE_NAME = 'snaptrip-korea-shell-v30';
   var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
   var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
@@ -609,6 +609,7 @@
     toastChooseImages: { en: 'Please choose image files (JPG, PNG, WebP…).', ko: '이미지 파일을 선택해 주세요 (JPG, PNG, WebP…).' },
     toastSkippedExtra: { en: 'Up to {n} photos at once — extra files were skipped.', ko: '한 번에 최대 {n}장 — 넘는 파일은 건너뛰었어요.' },
     toastPhotoReadyOne: { en: '1 photo ready · 768px on-device resize', ko: '사진 1장 준비 완료 · 기기에서 768px로 축소' },
+    toastHalfDayFits: { en: 'This plan fits in a Half-day — add another place to fill a full day.', ko: '이 일정은 반나절이면 다 둘러봐요 — 장소를 더 추가하면 1일 일정을 채울 수 있어요.' },
     toastPhotoReadyMany: { en: '{n} photos ready · 768px on-device resize', ko: '사진 {n}장 준비 완료 · 기기에서 768px로 축소' },
     toastTrialReset: { en: 'Trial reset — {n} free photos available again.', ko: '체험 초기화 — 무료 사진 {n}장이 다시 생겼어요.' },
     toastPickPlace: { en: 'Pick a place for each photo to build your route.', ko: '사진마다 장소를 골라야 동선을 만들 수 있어요.' },
@@ -751,7 +752,7 @@
     taxiAltNoteCityFlight: { en: 'City legs by taxi instead: about {v} — excludes {n} long-distance KTX/flight leg(s), which are NOT included in this taxi estimate (daytime meter, before the 22:00 night surcharge).', ko: '시내 구간만 택시로 이동하면 약 {v} — 장거리 KTX·항공 {n}구간은 이 택시비 계산에 포함되지 않아요 (주간 미터 기준, 22시 야간 할증 전).' },
     budgetNote: { en: '1 USD ≈ ₩{fx} · Seoul subway ₩1,550 / bus ₩1,500 · Busan metro ₩1,600 · Taxi base ₩4,800 (first 1.6 km) · Estimates only — prices checked Dec 2026. Estimated from 2026 visitor data. Actual prices and hours may vary.', ko: '1 USD ≈ ₩{fx} · 서울 지하철 ₩1,550 / 버스 ₩1,500 · 부산 도시철도 ₩1,600 · 택시 기본요금 ₩4,800 (1.6 km까지) · 추정치 — 2026년 12월 요금 확인. 2026년 방문객 데이터 기준 추정. 실제 요금과 운영시간은 달라질 수 있어요.' },
     basisFree: { en: '{n} free', ko: '무료 {n}곳' },
-    basisNoAdmission: { en: '{n} no admission info', ko: '입장료 정보 없음 {n}곳' },
+    basisNoAdmission: { en: '{n} with admission not listed', ko: '입장료 정보 없음 {n}곳' },
     bootScriptsFailed: { en: 'The app scripts could not be loaded. Please reload the page.', ko: '앱 스크립트를 불러오지 못했어요. 페이지를 새로고침해 주세요.' },
     bootDbFailed: { en: 'We couldn’t load the Korea spot database. Check your connection and reload the page.', ko: '한국 관광지 DB를 불러오지 못했어요. 연결을 확인하고 페이지를 새로고침해 주세요.' },
 
@@ -2965,12 +2966,15 @@
     else if (plan && plan.effective_mode === 'half_day') modeLabel = t('modeHalfDay');
     else modeLabel = t('modeFullDay');
     // Recognized photos and stops actually on the route are counted separately when they differ
-    // (e.g. 4 recognized photos, 2 confirmed places in the route — QA Day 3).
+    // (e.g. 4 recognized photos, 2 confirmed places in the route — QA Day 3). v30 (Kali Day 10):
+    // when some photos are not on route, drop the day-length suffix — the period toggle and the
+    // route summary already show the plan length, and "4 recognized · 2 on route · 1-Day" read as
+    // if all four photos were on the one-day plan.
     if (isKo()) {
-      if (onRoute < n) return n + '곳 인식 · ' + onRoute + '곳 경로 반영 · ' + modeLabel;
+      if (onRoute < n) return n + '곳 인식 · ' + onRoute + '곳 경로 반영';
       return n + '곳 · ' + modeLabel;
     }
-    if (onRoute < n) return n + ' recognized · ' + onRoute + ' on route · ' + modeLabel;
+    if (onRoute < n) return n + ' recognized · ' + onRoute + ' on route';
     return n + (n === 1 ? ' Spot · ' : ' Spots · ') + modeLabel;
   }
 
@@ -3034,7 +3038,21 @@
     el.textContent = noticeText(state.notice);
   }
 
+  // v30 (Kali Day 10): a short full-day plan is shown as Half-day in the headline and route summary
+  // (v26). The period toggle now agrees: when the plan's effective mode is half_day the Half-day
+  // tab is the pressed one, never "1 Spot · Half-day" above a pressed 1-Day tab.
+  function effectivePeriodMode() {
+    var plan = state.trip && state.trip.plan;
+    if (state.mode !== 'multi_day' && plan && plan.effective_mode === 'half_day') return 'half_day';
+    return state.mode;
+  }
+  function shortPlanIsHalfDay() {
+    var plan = state.trip && state.trip.plan;
+    return !!(state.mode !== 'multi_day' && plan && plan.effective_mode === 'half_day');
+  }
+
   function renderModeToggle() {
+    var periodMode = effectivePeriodMode();
     $$('#mode-toggle .mode-btn').forEach(function (btn) {
       if (btn.getAttribute('data-multi-toggle')) {
         var multiActive = state.mode === 'multi_day' || state.multiOpen;
@@ -3043,7 +3061,7 @@
         btn.setAttribute('aria-expanded', (state.mode === 'multi_day' || state.multiOpen) ? 'true' : 'false');
         return;
       }
-      var active = btn.getAttribute('data-mode') === state.mode;
+      var active = btn.getAttribute('data-mode') === periodMode;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
@@ -4851,12 +4869,16 @@
       state.multiOpen = true;
     } else {
       if (mode !== 'half_day' && mode !== 'full_day') return;
-      if (state.mode === mode) return;
+      if (state.mode === mode) {
+        if (mode === 'full_day' && shortPlanIsHalfDay()) toast(t('toastHalfDayFits'));
+        return;
+      }
       state.mode = mode;
       state.multiOpen = false;
     }
     rebuildTrip();
     renderResults();
+    if (mode === 'full_day' && shortPlanIsHalfDay()) toast(t('toastHalfDayFits'));
   }
 
   /* ------------------------------------------------------------------ */
@@ -5059,6 +5081,11 @@
     if (addSearchEl) addSearchEl.value = '';
     var filterEls = document && document.querySelectorAll ? document.querySelectorAll('.place-filter') : [];
     for (var fi = 0; fi < filterEls.length; fi++) filterEls[fi].value = '';
+    // v30 (Kali Day 10 P3): an in-flight toast from the previous trip ("1 photo ready · 768px
+    // on-device resize") used to stay on the upload screen after Start over — clear it too.
+    if (state.toastTimer) { clearTimeout(state.toastTimer); state.toastTimer = null; }
+    var toastEl = $('#toast');
+    if (toastEl) { toastEl.className = 'toast'; toastEl.textContent = ''; }
     renderPhotoList();
     clearHash();
     showScreen('upload');
