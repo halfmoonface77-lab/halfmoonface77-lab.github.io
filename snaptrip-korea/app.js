@@ -54,8 +54,8 @@
    * BETA_FREE_UNTIL (Asia/Seoul). Flip this one date to a past date to switch back to the paid
    * Travel Pass flow — the 5 passes, PayPal SPB checkout and trial logic below stay intact behind it. */
   var BETA_FREE_UNTIL = '2027-01-15';
-  var APP_VERSION = '1.15.0';
-  var SW_CACHE_NAME = 'snaptrip-korea-shell-v30';
+  var APP_VERSION = '1.16.0';
+  var SW_CACHE_NAME = 'snaptrip-korea-shell-v31';
   var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
   var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
@@ -3043,6 +3043,10 @@
   // tab is the pressed one, never "1 Spot · Half-day" above a pressed 1-Day tab.
   function effectivePeriodMode() {
     var plan = state.trip && state.trip.plan;
+    // v31 (Kali Day 11 P3): when recognized photos exist but none is on the route (0 on route —
+    // the place is not in the DB yet), there is no plan length to show: press neither day tab
+    // instead of a misleading "1-Day [pressed]" above "1 recognized · 0 on route".
+    if (state.mode !== 'multi_day' && state.places.length && !selectedSpots().length) return null;
     if (state.mode !== 'multi_day' && plan && plan.effective_mode === 'half_day') return 'half_day';
     return state.mode;
   }
@@ -3061,7 +3065,7 @@
         btn.setAttribute('aria-expanded', (state.mode === 'multi_day' || state.multiOpen) ? 'true' : 'false');
         return;
       }
-      var active = btn.getAttribute('data-mode') === periodMode;
+      var active = !!periodMode && btn.getAttribute('data-mode') === periodMode;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
