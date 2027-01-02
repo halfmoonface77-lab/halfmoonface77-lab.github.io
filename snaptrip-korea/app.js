@@ -54,8 +54,8 @@
    * BETA_FREE_UNTIL (Asia/Seoul). Flip this one date to a past date to switch back to the paid
    * Travel Pass flow — the 5 passes, PayPal SPB checkout and trial logic below stay intact behind it. */
   var BETA_FREE_UNTIL = '2027-01-15';
-  var APP_VERSION = '1.16.0';
-  var SW_CACHE_NAME = 'snaptrip-korea-shell-v31';
+  var APP_VERSION = '1.17.0';
+  var SW_CACHE_NAME = 'snaptrip-korea-shell-v32';
   var FEEDBACK_MAILTO = 'halfmoonface7777@gmail.com';
   var REPORT_ISSUE_TYPES = ['wrong_place', 'transport_cost', 'hours_fee', 'other'];
 
@@ -3397,9 +3397,11 @@
     var sealIcon = conf.cls === 'high' && dbBacked ? 'shield-check' : (conf.cls === 'high' || conf.cls === 'medium' ? 'check' : 'alert');
     var badges = '<span class="badge badge-num">' + num + '</span>' +
       '<span class="seal seal-' + conf.cls + '">' + icon(sealIcon, 'ico-xs') + esc(t(sealKey)) + '</span>';
+    // v32 (Kali Day 12 P2): the category label is shown on every card (high, medium and low) — the
+    // Day-12 AI-estimate cards (Likely match) had no category next to the city, while high cards did.
     var facts =
       '<p class="place-facts">' +
-        (conf.cls === 'high' ? '<span class="place-fact">' + icon(cat.icon, 'ico-xs') + ' ' + esc(categoryLabel(cat)) + '</span>' : '') +
+        '<span class="place-fact">' + icon(cat.icon, 'ico-xs') + ' ' + esc(categoryLabel(cat)) + '</span>' +
         (place.city ? '<span class="place-fact place-city">' + icon('map-pin', 'ico-xs') + ' ' + esc(cityLabel(place.city)) + '</span>' : '') +
         '<span class="place-fact conf-fact ' + conf.cls + '">' + esc(confidenceLabel(conf)) + '</span>' +
         (place.source === 'sample' ? '' : '<span class="place-fact">' + esc(sourceText(place.source)) + '</span>') +

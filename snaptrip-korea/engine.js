@@ -23,7 +23,7 @@
  * 1 USD ≈ 1,450 KRW (planning estimate only).
  */
 
-const ENGINE_REV = 13;
+const ENGINE_REV = 14;
 
 const FX_USD_KRW = 1450;
 
@@ -2068,7 +2068,10 @@ function buildBudget(plan, options) {
       // No subway/bus ride on this route — a ₩0 "Subway / bus" row with "No transit needed" reads as a contradiction.
       // v27 (Kali Day 7 P3): when Getting there already rode local transit to the first stop (e.g. Busan
       // Station → Haeundae Beach), do not claim that all stops are within walking distance.
-      const originLocal = originLeg && (Number(originLeg.egress_krw) > 0 || Number(originLeg.access_krw) > 0 || originLeg.egress_mode === 'transit' || originLeg.access_mode === 'transit');
+      // v32 (Kali Day 12 P3): a same-city origin leg (Seoul Station → Samseong Stn, 1,550 KRW) is a
+      // subway/bus leg itself (mode subway/bus, no access/egress fields) — "Getting there" already
+      // carries that ride, so the ₩0 Local transit row must not say "all stops are within walking distance".
+      const originLocal = originLeg && (Number(originLeg.egress_krw) > 0 || Number(originLeg.access_krw) > 0 || originLeg.egress_mode === 'transit' || originLeg.access_mode === 'transit' || originLeg.mode === 'subway' || originLeg.mode === 'bus');
       addRow('transport', 'Local transit', 0, 0, originLocal
         ? 'No rides between stops — the station → first stop ride is included in Getting there'
         : 'Not needed — all stops are within walking distance');
